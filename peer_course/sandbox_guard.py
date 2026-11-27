@@ -1,7 +1,7 @@
 """Keeping a demonstration class's guests inside it.
 
 Joining with a six-digit code and a name logs in an account nobody vouched
-for. That is the point -- a room full of people cannot each make a CWL account
+for. That is the point -- a room full of people cannot each make an account
 to watch a demo -- but it means the two doors out of a course have to be shut,
 because everything else about Agora's permissions rests on membership and a
 guest is a member of exactly one course.
@@ -33,5 +33,5 @@ def guest_course_id(user):
 
 REFUSAL = (
     "You joined a demonstration class with a code, so this account can only "
-    "be used in that class. Sign in with your CWL to use Agora properly."
+    "be used in that class. Sign in with your own Agora account to use Agora properly."
 )

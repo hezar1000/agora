@@ -592,8 +592,8 @@ class ReachabilityTests(TestCase):
 
         self.assertIn(reverse("course:sandbox_join"), body)
         self.assertIn(reverse("course:sandbox_start"), body)
-        # Below CWL, not instead of it.
-        self.assertLess(body.index("Log in with CWL"), body.index(reverse("course:sandbox_start")))
+        # Below signing in, not instead of it.
+        self.assertLess(body.index('id="login-form"'), body.index(reverse("course:sandbox_start")))
 
     def test_neither_door_is_on_the_login_page_when_switched_off(self):
         with override_settings(GUEST_SESSIONS_ENABLED=False):

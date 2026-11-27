@@ -1563,9 +1563,9 @@ function getTempSelectedLists() {
                     opacity: 0.85; margin-top: 2px;
                   }
                 </style>
-                <p>Enter the email address to send the CSV export to. Ensure this is a UBC email:</p>
+                <p>Enter the email address to send the CSV export to{% if institution.email_domain %}. Use your {{ institution.email_domain }} address{% endif %}:</p>
                 <div class="input-group">
-                    <input aria-label="your.email@ubc.ca" type="email" class="form-control" id="tempExportEmail" placeholder="your.email@ubc.ca">
+                    <input aria-label="Email address for the export" type="email" class="form-control" id="tempExportEmail" placeholder="{{ institution.example_email }}">
                     <button type="button" class="btn btn-outline-secondary" onclick="handleTempEmailCSVExport('{{ course.id }}', 'points_only')">
                         Email Points Only
                     </button>

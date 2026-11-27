@@ -619,11 +619,11 @@ class MFAWebSocketGateTests(TestCase):
             websocket_mfa_is_verified(other.pk, self.device.persistent_id)
         )
 
-    def test_passwordless_cwl_account_is_exempt(self):
-        cwl = User.objects.create_user("cwl-socket-user")
-        cwl.set_unusable_password()
-        cwl.save(update_fields=["password"])
-        self.assertTrue(websocket_mfa_is_verified(cwl.pk, None))
+    def test_passwordless_account_is_exempt(self):
+        passwordless = User.objects.create_user("passwordless-socket-user")
+        passwordless.set_unusable_password()
+        passwordless.save(update_fields=["password"])
+        self.assertTrue(websocket_mfa_is_verified(passwordless.pk, None))
 
     def test_inactive_account_is_rejected_even_if_passwordless(self):
         inactive = User.objects.create_user("inactive-socket-user")
@@ -927,10 +927,9 @@ class MFALogoutControlTests(TestCase):
 
 @override_settings(MFA_ENFORCED=True)
 class WhoIsExemptTests(TestCase):
-    def test_a_cwl_account_is_never_asked(self):
-        # _resolve_saml_user calls set_unusable_password on every account it
-        # binds, and UBC's sign-in already carries a second factor.
-        user = User.objects.create_user("cwl-person")
+    def test_an_account_without_a_password_is_never_asked(self):
+        # Nothing to protect with a second factor until it has a password.
+        user = User.objects.create_user("passwordless-person")
         user.set_unusable_password()
         user.save()
 
@@ -944,7 +943,7 @@ class WhoIsExemptTests(TestCase):
 
         self.assertFalse(mfa.needs_enrolment(guest))
 
-    def test_a_cwl_account_with_an_old_totp_device_is_still_exempt(self):
+    def test_a_passwordless_account_with_an_old_totp_device_is_still_exempt(self):
         user = User.objects.create_user("former-password-account")
         user.set_unusable_password()
         user.save(update_fields=["password"])

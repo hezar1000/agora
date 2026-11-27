@@ -1,5 +1,6 @@
 from django.urls import include, re_path
 from .views import HomeViews
+from .institution_views import institution_settings
 from peer_lecture import views
 
 urlpatterns = [
@@ -7,6 +8,7 @@ urlpatterns = [
     re_path(r"^polling/", include('peer_lecture.urls_polling')),
     re_path(r"^message/", include('peer_lecture.urls_message')),
     re_path(r"^agora_dash/$", HomeViews.agora_dash, name="agora_dash"),
+    re_path(r"^institution/$", institution_settings, name="institution"),
     re_path(r"^sound/(?P<course_id>[0-9]+)/$", HomeViews.sound_only, name="sound_only"),
     re_path(r"^polls/$", HomeViews.polls, name="polls"),
     re_path(r"^random_student/$", HomeViews.random_student, name="random_student"),

@@ -26,6 +26,7 @@ from peer_course.models import (
     CourseParticipation,
     CourseSession,
     HandRaise,
+    default_course_timezone,
 )
 
 PREFIX = "DEMO "
@@ -128,6 +129,7 @@ class Command(BaseCommand):
     def _build(self, name, preset, instructor, lectures, students, rng):
         course = Course.objects.create(
             displayname=name,
+            course_timezone=default_course_timezone(),
             browsable=False,
             archived=False,
             show_participation_grade=True,

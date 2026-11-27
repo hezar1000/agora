@@ -63,10 +63,6 @@ def _is_exempt(request):
     # Health checks answer to the load balancer, not to a person.
     if path.startswith("/health/"):
         return True
-    # The SAML endpoints must work for accounts that will never need any of
-    # this; a CWL sign-in that lands on the enrolment page is a bug.
-    if path.startswith("/sso/"):
-        return True
     return False
 
 

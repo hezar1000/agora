@@ -208,8 +208,8 @@
                 <div class="terms-content" style="height: 150px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; margin-bottom: 1rem;">
                   
                   <p>
-                    Welcome! Before you start using Agora, please review these guidelines carefully. If you have any questions, contact 
-                    <a href="mailto:agora.help@ubc.ca">agora.help@ubc.ca</a> for clarifications. Understanding these guidelines helps you know what to expect from Agora and what is expected from you.
+                    Welcome! Before you start using Agora, please review these guidelines carefully.{% if institution.support_email %} If you have any questions, contact
+                    <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a> for clarifications.{% endif %} Understanding these guidelines helps you know what to expect from Agora and what is expected from you.
                   </p>
 
                   <h5>Your Personal Information</h5>
@@ -225,8 +225,8 @@
                     </li>
                     <li>
                       <strong>Need help opting out?</strong> 
-                      If you are having trouble or need help, please reach out to 
-                      <a href="mailto:agora.help@ubc.ca">agora.help@ubc.ca</a>.
+                      If you are having trouble or need help, please reach out to
+                      {% if institution.support_email %}<a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>{% else %}your instructor{% endif %}.
                     </li>
                   </ul>
 
@@ -242,12 +242,12 @@
                     </li>
                   </ul>
                   <p>
-                    All this information is used to support your learning and participation in class. We keep this information only as long as needed to serve its educational purpose, following UBC’s guidelines for retention.
+                    All this information is used to support your learning and participation in class. We keep this information only as long as needed to serve its educational purpose, following {{ institution.display_name }}’s guidelines for retention.
                   </p>
 
                   <h5>Follow the Rules</h5>
                   <p>
-                    By using Agora, you agree to follow the rules outlined here and other UBC policies, such as the Academic Integrity and Student Code of Conduct. These rules help ensure that everyone uses the system fairly and respectfully.
+                    By using Agora, you agree to follow the rules outlined here and {{ institution.display_name }}’s policies{% if institution.policies_name %}, including {% if institution.policies_url %}<a href="{{ institution.policies_url }}" target="_blank" rel="noopener">{{ institution.policies_name }}</a>{% else %}{{ institution.policies_name }}{% endif %}{% endif %}. These rules help ensure that everyone uses the system fairly and respectfully.
                   </p>
 
                 </div>

@@ -9,7 +9,7 @@
   <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
 
   <style>
-    body { background-color: #002145; }
+    body { background-color: {{ institution.brand_colour|default:"#1f3a5f" }}; }
     .about-column { max-width: 800px; margin: 0 auto; padding: 2em 16px; }
     .about-title { font-size: 4em; font-weight: 700; text-align: center; margin: 0.5em 0; }
     .about-title a { color: #fff; }
@@ -52,7 +52,9 @@
 
         <p><strong>Getting Started:</strong> To begin, <a href="{% url 'account:login' %}">Log In/Try a Temp Account</a> or <a href="{% url 'account:signup' %}">Sign Up</a>. Instructors can create and schedule a session in seconds, while students join instantly with a session code.</p>
 
-        <p>For more information or to contribute contact the development team at <a href="mailto:agora-support@ubc.ca">agora-support@ubc.ca</a>.</p>
+        {% if institution.support_email %}
+        <p>For help with Agora{% if institution.name %} at {{ institution.name }}{% endif %}, write to <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>.</p>
+        {% endif %}
       </div>
   </main>
 </body>

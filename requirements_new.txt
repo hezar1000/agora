@@ -15,10 +15,9 @@ channels-redis==4.3.0
 daphne==4.2.3
 redis==8.1.0
 
-# Configuration, database, and authentication
+# Configuration and database
 django-environ==0.14.0
 psycopg[binary,pool]==3.3.4
-python3-saml==1.16.0
 
 # Agora model/view dependencies
 beautifulsoup4==4.15.0
@@ -43,8 +42,6 @@ cryptography==50.0.1
 hyperlink==21.0.0
 idna==3.19
 incremental==24.11.0
-isodate==0.7.2
-lxml==6.1.2
 msgpack==1.2.1
 pycparser==3.0
 pyOpenSSL==26.4.0
@@ -58,5 +55,4 @@ txaio==26.6.1
 typing-extensions==4.16.0
 tzdata==2026.3; sys_platform == "win32"
 ujson==5.13.0
-xmlsec==1.3.17
 zope.interface==8.6

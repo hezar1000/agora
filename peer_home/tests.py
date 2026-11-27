@@ -102,7 +102,7 @@ class AgoraLiveSelectionTests(TestCase):
             browsable=False,
             archived=False,
             auto_start=False,
-            course_timezone="America/Vancouver",
+            course_timezone="America/Phoenix",
             allow_bonus=False,
         )
         self.instructor_member = CourseMember.objects.create(
@@ -568,7 +568,7 @@ class ScheduleEnteredAheadLifecycleTests(TestCase):
             browsable=False,
             archived=False,
             auto_start=True,
-            course_timezone="America/Vancouver",
+            course_timezone="America/Phoenix",
         )
         self.current = CourseSession.objects.create(
             course=self.course,
@@ -659,7 +659,7 @@ class StudentStatusPollTests(TestCase):
             browsable=False,
             archived=False,
             auto_start=False,
-            course_timezone="America/Vancouver",
+            course_timezone="America/Phoenix",
             allow_bonus=False,
             # A course that may call a student twice tells them so once
             # they have spoken; that note is part of the status payload.

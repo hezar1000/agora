@@ -229,7 +229,7 @@ class SandboxViews:
     def join(request):
         """Join a demonstration class with its code and a name.
 
-        No account, no CWL, no enrolment code read out letter by letter. The
+        No account, no sign-up, no enrolment code read out letter by letter. The
         account this makes belongs to the demonstration class and is deleted
         with it; it is refused everywhere else.
         """

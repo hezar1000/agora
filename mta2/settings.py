@@ -214,8 +214,7 @@ INSTALLED_APPS = [
     "peer_account",
     "peer_course.apps.PeerCourseConfig",
     "peer_lecture",
-    # Second factor for password accounts. Accounts that sign in through CWL
-    # never reach it -- UBC's own sign-in already carries one.
+    # Second factor for password accounts.
     "django_otp",
     "django_otp.plugins.otp_totp",
     "django_otp.plugins.otp_static",
@@ -361,7 +360,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-ca"
 
-TIME_ZONE = "America/Vancouver"
+# The server's own zone, for logs and anything not tied to a course. Each
+# course shows its times in its own zone (see Institution settings).
+TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "UTC")
 
 USE_I18N = True
 
@@ -413,8 +414,8 @@ LOGGING = {
         },
     },
     # Without a root handler, any logger not named below discards its records.
-    # mta2.views and the peer_* applications fall in that gap, so their
-    # deliberate warnings -- rejected SAML assertions among them -- are written
+    # The peer_* applications fall in that gap, so their
+    # deliberate warnings -- refused sign-ins among them -- are written
     # and then dropped, leaving a failure with no diagnostic at all.
     "root": {"handlers": ["console"], "level": LOG_LEVEL},
     "loggers": {
@@ -488,42 +489,7 @@ _CSP_DIRECTIVES = [
 ]
 
 
-# SAML2 authentication
-SAML2_INTEGRATION_ENABLED = env_bool("SAML2_INTEGRATION_ENABLED", False)
-if SAML2_INTEGRATION_ENABLED:
-    LOGIN_URL = "account:login"
-    from .saml_settings import *
-
-    # form-action is enforced against redirect targets, not just a form's own
-    # action. Sign-in posts here and is then redirected to the identity
-    # provider, so without the provider's origin the browser blocks that
-    # navigation silently: the button appears to do nothing and the only trace
-    # is a console violation. Derived from the configured provider rather than
-    # hard-coded, so another deployment allows its own and nothing more.
-    from urllib.parse import urlsplit as _urlsplit
-
-    def _provider_origins(providers):
-        """Origins the provider will redirect the browser to, from its config."""
-        origins = set()
-        for provider in (providers or {}).values():
-            idp = (provider or {}).get("idp") or {}
-            for service in ("singleSignOnService", "singleLogoutService"):
-                url = (idp.get(service) or {}).get("url", "")
-                parts = _urlsplit(url)
-                if parts.scheme in {"https", "http"} and parts.netloc:
-                    origins.add("%s://%s" % (parts.scheme, parts.netloc))
-        return sorted(origins)
-
-    _idp_origins = _provider_origins(globals().get("SAML_PROVIDERS"))
-    if _idp_origins:
-        _CSP_DIRECTIVES = [
-            "%s %s" % (directive, " ".join(_idp_origins))
-            if directive.startswith("form-action ")
-            else directive
-            for directive in _CSP_DIRECTIVES
-        ]
-else:
-    LOGIN_URL = "account:login"
+LOGIN_URL = "account:login"
 
 CONTENT_SECURITY_POLICY = "; ".join(_CSP_DIRECTIVES)
 
@@ -538,10 +504,8 @@ OPEN_COURSE_CREATION = env_bool("OPEN_COURSE_CREATION", False)
 
 PRODUCT = "agora"
 
-# Anyone who signs in with a password must carry a second factor. Accounts
-# that authenticate through CWL have an unusable password and never see any
-# of this, and neither do demonstration-class guests, who have no password
-# either.
+# Anyone who signs in with a password must carry a second factor.
+# Demonstration-class guests have no password and never see any of this.
 #
 # The switch exists on purpose: this gates every password sign-in, so it has
 # to be possible to turn off from the env file without waiting for a deploy.

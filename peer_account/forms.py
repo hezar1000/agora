@@ -1,6 +1,7 @@
 # peer_account/forms.py
 from django import forms
 from django.forms import ModelForm
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.password_validation import validate_password
@@ -65,17 +66,14 @@ class UserEditForm(ModelForm):
                 self.fields["username"].disabled = True
                 self.fields["username"].help_text = "Please ask a site administrator to revise this identity."
 
-        # The registrar's name, and not this person's to change: the SAML
-        # assertion consumer rewrites first_name and last_name from UBC on
-        # every single sign-in, so an editable box here promised something it
-        # could not keep. The edit survived until the next lecture and then
-        # reverted -- in front of the class. A preferred name lives on the
-        # profile instead, where nothing overwrites it.
+        # The name on the account identifies this person to their instructors
+        # and is not theirs to change. The name they are called by lives on
+        # the profile as a preferred name instead.
         if not self.can_edit_identity:
             for name in ("first_name", "last_name"):
                 self.fields[name].disabled = True
             self.fields["first_name"].help_text = (
-                "As UBC has it. To change the name your instructor sees, "
+                "As recorded on your account. To change the name your instructor sees, "
                 "set a preferred name below."
             )
 
@@ -91,13 +89,13 @@ class ProfileForm(forms.ModelForm):
             if not isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.update({"class": "form-control"})
         self.fields["preferred_first_name"].help_text = (
-            "The name you are called. Leave both blank to use the name UBC "
-            "has on file."
+            "The name you are called. Leave both blank to use the name on "
+            "your account."
         )
         self.fields["preferred_last_name"].help_text = (
             "This is what your instructor sees when they call on you, and "
             "what appears in the class list. It does not change your student "
-            "number or your CWL."
+            "number or your sign-in."
         )
 
     def clean_photo(self):
@@ -130,6 +128,24 @@ class HostPasswordResetForm(PasswordResetForm):
     email that did arrive linked to example.com. ALLOWED_HOSTS already vets
     the Host header, so the request is the one domain that cannot be stale.
     """
+
+    def get_users(self, email):
+        """Active accounts with this address, including any with no password.
+
+        Django skips accounts whose password is unusable, on the theory that
+        they sign in some other way. Here there is no other way: an account
+        without a password (one created by an administrator, or carried over
+        from single sign-on) can only get in by setting one through this
+        email. Demonstration guests have no address, so they never match.
+        """
+        email_field = get_user_model().get_email_field_name()
+        users = get_user_model()._default_manager.filter(
+            **{f"{email_field}__iexact": email, "is_active": True}
+        )
+        return (
+            user for user in users
+            if (getattr(user, email_field) or "").casefold() == email.casefold()
+        )
 
     def save(self, *args, request=None, domain_override=None, **kwargs):
         if domain_override is None and request is not None:

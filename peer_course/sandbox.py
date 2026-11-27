@@ -37,7 +37,7 @@ from django.utils import timezone
 from peer_lecture.models import Lecture
 
 from . import participation_presets as presets
-from .models import Course, CourseMember, CourseSession, HandRaise
+from .models import Course, CourseMember, CourseSession, HandRaise, default_course_timezone
 
 #: Long enough to run a meeting, short enough that a forgotten one goes away.
 LIFETIME = timedelta(hours=3)
@@ -99,6 +99,7 @@ def create(owner, *, guest_owner=False, now=None):
         # Named after its own code, so two sandboxes in one meeting are told
         # apart at a glance -- the old one called them all "temp session".
         displayname=f"{NAME_PREFIX} {code}",
+        course_timezone=default_course_timezone(),
         browsable=False,
         archived=False,
         is_sandbox=True,

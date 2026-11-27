@@ -4,11 +4,8 @@ The rule is one line: **an account you can sign into with a password needs a
 second factor.** Everything else follows from that, and nothing else needs to
 know about roles, courses or products.
 
-Three populations fall out of it without being special-cased:
+Two populations fall out of it without being special-cased:
 
-* CWL accounts. ``_resolve_saml_user`` calls ``set_unusable_password()`` on
-  every account it binds, so they are exempt -- and UBC's own sign-in already
-  puts a second factor in front of them.
 * Demonstration-class guests. ``sandbox_views.join`` also calls
   ``set_unusable_password()``. They hold nothing worth a factor and they
   expire in three hours.

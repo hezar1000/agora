@@ -1,16 +1,14 @@
-from unittest.mock import patch
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from peer_account.forms import UserForm
 from peer_account.models import Profile
 from peer_course.models import Course, CourseMember
-from mta2.views import custom_saml_logout
 
 
 class LogoutSecurityTests(TestCase):
@@ -94,120 +92,14 @@ class LogoutSecurityTests(TestCase):
         self.assertFalse(Course.objects.filter(pk=temp_course.pk).exists())
         self.assertTrue(Course.objects.filter(pk=real_course.pk).exists())
 
-    @override_settings(SAML_ENTITY_ID="https://agora.example.invalid/")
-    @patch("mta2.views._saml_auth")
-    def test_csrf_protected_logout_preserves_saml_redirect_flow(self, saml_builder):
-        saml = saml_builder.return_value
-        saml.logout.return_value = "https://idp.example.invalid/logout?SAMLRequest=signed"
-        saml.get_last_request_id.return_value = "request-id"
-        session = self.client.session
-        session["saml_login"] = True
-        session["saml_provider"] = "ubc-ca"
-        session["samlNameId"] = "opaque-subject"
-        session["samlSessionIndex"] = "opaque-session"
-        session.save()
 
-        response = self.client.post(reverse("account:logout"))
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, saml.logout.return_value)
-        saml.logout.assert_called_once()
-        self.assertNotIn("_auth_user_id", self.client.session)
-
-    def test_legacy_get_cannot_initiate_saml_logout(self):
-        session = self.client.session
-        session["saml_login"] = True
-        session.save()
-
-        response = self.client.get(reverse("legacy_saml_root") + "?slo")
-
-        self.assertRedirects(response, "/", fetch_redirect_response=False)
-        self.assertIn("_auth_user_id", self.client.session)
-
-    def test_direct_get_cannot_initiate_custom_saml_logout(self):
-        request = RequestFactory().get("/internal/saml/logout/")
-
-        response = custom_saml_logout(request, "ubc-ca")
-
-        self.assertEqual(response.status_code, 405)
-
-
-class SamlLoginInitiationSecurityTests(TestCase):
-    def setUp(self):
-        self.login_url = reverse(
-            "custom_saml_login",
-            kwargs={"provider": "ubc-ca"},
-        )
-
-    def test_direct_and_legacy_cross_site_gets_are_405_and_do_not_mutate_session(self):
-        direct = self.client.get(
-            self.login_url,
-            {"next": "/course/list/"},
-            HTTP_ORIGIN="https://attacker.example.invalid",
-        )
-        legacy = self.client.get(
-            reverse("legacy_saml_root"),
-            {"login": "", "next": "/course/list/"},
-            HTTP_ORIGIN="https://attacker.example.invalid",
-        )
-        legacy_post = self.client.post(
-            reverse("legacy_saml_root") + "?login",
-            {"next": "/course/list/"},
-            HTTP_ORIGIN="https://attacker.example.invalid",
-        )
-
-        self.assertEqual(direct.status_code, 405)
-        self.assertEqual(legacy.status_code, 405)
-        self.assertEqual(legacy_post.status_code, 405)
-        self.assertNotIn("saml_request_id", self.client.session)
-
-    def test_login_page_uses_csrf_protected_named_post_form(self):
+class LoginFormSecurityTests(TestCase):
+    def test_login_page_uses_a_csrf_protected_post_form(self):
         response = self.client.get(reverse("account:login"))
 
-        self.assertContains(response, f'action="{self.login_url}"')
-        self.assertContains(response, 'method="post"')
+        self.assertContains(response, f'action="{reverse("account:login")}"')
+        self.assertContains(response, 'method="POST"')
         self.assertContains(response, "csrfmiddlewaretoken")
-        self.assertNotContains(response, "?login&next=")
-        self.assertNotContains(response, "saml2_pro_auth:login")
-
-    @patch("mta2.views._saml_auth")
-    def test_csrf_post_stores_request_state_and_redirects(self, saml_builder):
-        saml = saml_builder.return_value
-        saml.login.return_value = "https://idp.example.invalid/sso?request=signed"
-        saml.get_last_request_id.return_value = "opaque-login-request-id"
-        csrf_client = Client(enforce_csrf_checks=True)
-        login_page = csrf_client.get(reverse("account:login"))
-        token = login_page.cookies["csrftoken"].value
-
-        rejected = Client(enforce_csrf_checks=True).post(
-            self.login_url,
-            {"next": "/course/list/"},
-        )
-        response = csrf_client.post(
-            self.login_url,
-            {"next": "/course/list/"},
-            HTTP_X_CSRFTOKEN=token,
-        )
-
-        self.assertEqual(rejected.status_code, 403)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, saml.login.return_value)
-        # The in-flight request id travels in a signed cookie rather than the
-        # session: the assertion returns by cross-site POST, and a
-        # SameSite=Lax session cookie is not sent on those.
-        from django.test import RequestFactory
-
-        from mta2.views import SAML_TRANSACTION_COOKIE, _read_saml_request_id
-
-        self.assertIn(SAML_TRANSACTION_COOKIE, response.cookies)
-        carrier = RequestFactory().post("/sso/saml/?acs")
-        carrier.COOKIES[SAML_TRANSACTION_COOKIE] = response.cookies[
-            SAML_TRANSACTION_COOKIE
-        ].value
-        self.assertEqual(
-            _read_saml_request_id(carrier), "opaque-login-request-id"
-        )
-        saml.login.assert_called_once_with(return_to="/course/list/")
 
 
 class ResponseSecurityHeaderTests(TestCase):
@@ -398,6 +290,24 @@ class PasswordResetEmailTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
 
+class PasswordlessAccountResetTests(TestCase):
+    """An account with no password gets in by setting one through email."""
+
+    def test_an_account_without_a_password_is_sent_a_link(self):
+        user = User.objects.create_user("no-password", email="nopass@example.com")
+        user.set_unusable_password()
+        user.save()
+        self.client.post(reverse("account:password_reset"), {"email": "nopass@example.com"})
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_a_guest_without_an_address_is_never_matched(self):
+        guest = User.objects.create_user("guest-x")
+        guest.set_unusable_password()
+        guest.save()
+        self.client.post(reverse("account:password_reset"), {"email": ""})
+        self.assertEqual(len(mail.outbox), 0)
+
+
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     DEFAULT_FROM_EMAIL="agora-noreply@example.com",
@@ -534,7 +444,7 @@ class PasswordChangeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "too short")
 
-    def test_a_cwl_account_has_nothing_to_change(self):
+    def test_an_account_without_a_password_is_sent_to_set_one(self):
         self.user.set_unusable_password()
         self.user.save()
         self.client.force_login(self.user)

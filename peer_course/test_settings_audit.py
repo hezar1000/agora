@@ -13,6 +13,7 @@ import pytz
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 
+from peer_course.base import CourseBase
 from peer_course.forms import CourseForm
 from peer_course.models import Course, CourseMember, HandRaise
 from peer_course.templatetags.queue_names import queue_name
@@ -20,39 +21,24 @@ from peer_course.templatetags.queue_names import queue_name
 TEMPLATE = Path(__file__).resolve().parent / "templates" / "course-edit.html"
 
 
-class TimeZoneTests(SimpleTestCase):
-    def test_the_default_is_the_one_this_province_actually_keeps(self):
-        self.assertEqual(
-            Course._meta.get_field("course_timezone").get_default(),
-            "America/Vancouver",
-        )
+class TimeZoneTests(TestCase):
+    def test_a_new_course_starts_in_the_institutions_zone(self):
+        from peer_home.models import Institution
 
-    def test_us_pacific_would_have_been_an_hour_out_for_half_the_term(self):
-        # British Columbia stopped changing its clocks on 8 March 2026;
-        # US/Pacific still turns back on 1 November. Four AI 100 lectures fall
-        # after that date.
-        vancouver = pytz.timezone("America/Vancouver")
-        us_pacific = pytz.timezone("US/Pacific")
-        for month, day in ((11, 4), (11, 18), (11, 25), (12, 2)):
-            with self.subTest(date=f"2026-{month:02d}-{day:02d}"):
-                naive = datetime(2026, month, day, 14, 0)
-                self.assertNotEqual(
-                    vancouver.localize(naive).utcoffset(),
-                    us_pacific.localize(naive).utcoffset(),
-                )
+        institution = Institution.current()
+        institution.default_timezone = "Europe/Berlin"
+        institution.save()
+        owner = User.objects.create_user("tz-owner")
+        course = CourseBase.create(owner, "Zoned", browsable=True)
+        self.assertEqual(course.course_timezone, "Europe/Berlin")
 
-    def test_the_zones_agree_before_november(self):
-        naive = datetime(2026, 9, 9, 14, 0)
-        self.assertEqual(
-            pytz.timezone("America/Vancouver").localize(naive).utcoffset(),
-            pytz.timezone("US/Pacific").localize(naive).utcoffset(),
-        )
+    def test_without_a_choice_courses_start_in_utc(self):
+        owner = User.objects.create_user("tz-owner-2")
+        self.assertEqual(CourseBase.create(owner, "Plain", browsable=True).course_timezone, "UTC")
 
-    def test_canadian_zones_are_offered_first(self):
-        groups = Course._meta.get_field("course_timezone").choices
-        first_group_name, first_group = groups[0]
-        self.assertEqual(first_group_name, "Canada")
-        self.assertEqual(first_group[0][0], "America/Vancouver")
+    def test_every_common_zone_is_offered(self):
+        offered = {value for value, _ in Course._meta.get_field("course_timezone").choices}
+        self.assertTrue(set(pytz.common_timezones) <= offered)
 
 
 class SwitchNamingTests(TestCase):

@@ -1,15 +1,14 @@
 """Archive password accounts that never set up a second factor.
 
-Every sign-in now carries a second factor: CWL accounts through UBC, and
-password accounts through their authenticator. That leaves the accounts that
+Every password sign-in now carries a second factor through an authenticator.
+That leaves the accounts that
 existed before, still holding a password and nothing else. Being *offered*
 enrolment is not good enough for those -- a stolen old password would still
 be a way in, because whoever holds it could enrol an authenticator of their
 own and be the account.
 
-So they are archived: ``is_active = False``. Both sign-in routes already
-refuse an inactive account -- ModelBackend rejects it, and
-``_resolve_saml_user`` raises PermissionError -- and nothing is deleted.
+So they are archived: ``is_active = False``. Sign-in already refuses an
+inactive account -- ModelBackend rejects it -- and nothing is deleted.
 Every course membership, hand raise and grade stays exactly where it is,
 which is the reason this is not a ``delete``: CourseMember.user cascades.
 
@@ -119,7 +118,7 @@ class Command(BaseCommand):
         candidates, exempt_supers, kept, too_new, still_used = [], [], [], [], []
         for user in User.objects.filter(is_active=True).order_by("username"):
             if not user.has_usable_password():
-                continue  # CWL, or a demonstration guest: no password to steal
+                continue  # a demonstration guest: no password to steal
             if mfa.confirmed_device(user) is not None:
                 continue  # enrolled
             if only_names and user.username not in only_names:
@@ -157,15 +156,9 @@ class Command(BaseCommand):
             flags = "".join(
                 c for c, on in (("S", user.is_superuser), ("s", user.is_staff)) if on
             )
-            # A CWL on file means this account has somewhere to go: clear the
-            # password and the next CWL sign-in adopts it, memberships and
-            # all. Without one, CWL would create a new account instead and
-            # orphan this one.
-            cwl = getattr(getattr(user, "profile", None), "cwl", None)
-            route = f"CWL:{cwl}" if cwl else "no CWL on file"
             return (
                 f"    {user.username:<28} last login {when:<16}"
-                f" {(user.email or '-'):<30} {route:<22} {flags}"
+                f" {(user.email or '-'):<30} {flags}"
             )
 
         self.stdout.write(

@@ -7,7 +7,7 @@ supposed to let a class in became the thing that kept them out.
 
 Three words drawn from this list is about 27 bits. Enrolment is already
 throttled to ten attempts per account every five minutes and needs a signed-in
-CWL account to try at all, so 27 bits is several hundred thousand years of
+account to try at all, so 27 bits is several hundred thousand years of
 guessing per account -- for the right to be a student in a course that is
 already open to students.
 

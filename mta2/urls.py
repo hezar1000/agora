@@ -21,14 +21,10 @@ from django.contrib import admin
 from django.conf.urls.static import static
 from django.conf import settings
 from mta2 import health
-from mta2 import views as mta2_views
 
 urlpatterns = [
     path('health/live/', health.live, name='health-live'),
     path('health/ready/', health.ready, name='health-ready'),
-    path('sso/custom_saml/login/<str:provider>/', mta2_views.custom_saml_login, name='custom_saml_login'),
-    path('sso/saml/<str:provider>/acs/', mta2_views.custom_saml_acs, name='custom_saml_acs'),
-    path('sso/saml/', mta2_views.legacy_saml_root, name='legacy_saml_root'),
     re_path(r"^", include(("peer_home.urls", "peer_home"), namespace="home")),
     re_path(
         r"^account/",

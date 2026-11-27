@@ -1,7 +1,6 @@
 """Isolated browser acceptance tests. Requires optional `playwright` + Chromium.
 
-Run: DJANGO_ALLOW_INSECURE_LOCAL_DEFAULTS=1 SAML2_INTEGRATION_ENABLED=0
-     python tests/classroom_microphone_browser.py
+Run: DJANGO_ALLOW_INSECURE_LOCAL_DEFAULTS=1 python tests/classroom_microphone_browser.py
 
 Creates its own temporary database, accounts, ASGI server and in-memory Channels.
 It never uses a deployed service or a real microphone. Acoustic/Safari testing
@@ -45,7 +44,6 @@ def main():
             "PYTHONPATH": os.pathsep.join([str(ROOT), temporary]),
             "DJANGO_SETTINGS_MODULE": "agora_mic_browser_settings",
             "DJANGO_ALLOW_INSECURE_LOCAL_DEFAULTS": "1",
-            "SAML2_INTEGRATION_ENABLED": "0",
             "DJANGO_SQLITE_PATH": str(directory / "browser.sqlite3"),
             "DJANGO_DEBUG": "1",
             "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1",

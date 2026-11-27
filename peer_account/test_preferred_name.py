@@ -1,12 +1,8 @@
-"""The name a student is called, and whether it survives the next sign-in.
+"""The name a student is called, kept apart from the name on the account.
 
-The edit page has always let a student change First name and Last name, and
-it has never worked: custom_saml_acs rewrites first_name and last_name from
-the SAML assertion on every single CWL sign-in. So a student could set their
-name, see it take effect, and have it revert at the start of the next
-lecture -- on the screen the instructor reads names off.
-
-A preferred name lives on the profile, which nothing overwrites.
+The name on the account identifies the student to their instructors and is
+not theirs to change. A preferred name lives on the profile, and nothing that
+updates the account overwrites it.
 """
 
 from django.contrib.auth.models import User
@@ -78,19 +74,19 @@ class DisplayNameTests(TestCase):
         )
 
 
-class ItSurvivesTheNextSignInTests(TestCase):
+class ItSurvivesAccountUpdatesTests(TestCase):
     """The whole point."""
 
-    def test_a_cwl_sign_in_does_not_undo_a_preferred_name(self):
+    def test_updating_the_account_does_not_undo_a_preferred_name(self):
         user = User.objects.create_user(
             "12345678", first_name="Jonathan", last_name="McDonald"
         )
         Profile.objects.filter(user=user).update(preferred_first_name="Jo")
 
-        # What custom_saml_acs does with the assertion on every sign-in.
+        # An administrator correcting the account.
         for field, value in (
             ("first_name", "Jonathan"), ("last_name", "McDonald"),
-            ("email", "jm@student.ubc.ca"),
+            ("email", "jm@example.edu"),
         ):
             setattr(user, field, value)
         user.save(update_fields=["first_name", "last_name", "email"])
@@ -98,8 +94,8 @@ class ItSurvivesTheNextSignInTests(TestCase):
         self.assertEqual(Profile.objects.get(user=user).preferred_first_name, "Jo")
 
     def test_the_registrar_name_still_updates_underneath(self):
-        # UBC remains the source of truth for the legal name; a preferred
-        # name sits beside it rather than replacing it.
+        # The account keeps the official name; a preferred name sits beside
+        # it rather than replacing it.
         user = User.objects.create_user("12345678", first_name="Jon")
         Profile.objects.filter(user=user).update(preferred_first_name="Jo")
 
@@ -117,7 +113,6 @@ class WhatAStudentMayEditTests(TestCase):
             "12345678", password="x!23456", first_name="Jonathan",
             last_name="McDonald",
         )
-        Profile.objects.filter(user=self.user).update(cwl="jmcd")
         self.client = Client()
         self.client.login(username="12345678", password="x!23456")
         self.url = reverse("account:edit", kwargs={"uid": self.user.id})
@@ -157,13 +152,3 @@ class WhatAStudentMayEditTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.first_name, "Jonathan")
         self.assertEqual(self.user.last_name, "McDonald")
-
-    def test_a_student_cannot_change_their_cwl(self):
-        # It is not a field on either form; posting it must do nothing.
-        self.client.post(self.url, {
-            "username": "12345678", "email": "", "first_name": "Jonathan",
-            "last_name": "McDonald", "preferred_first_name": "",
-            "preferred_last_name": "", "cwl": "someoneelse",
-        })
-
-        self.assertEqual(Profile.objects.get(user=self.user).cwl, "jmcd")

@@ -28,29 +28,20 @@ PARTICIPATION_LIST_CHOICES = [
 ]
 
 
-#: Offered first, because every course on this deployment is at UBC. The rest
-#: of the world follows so a visiting course is not stuck.
-NEARBY_TIMEZONES = (
-    "America/Vancouver",
-    "America/Edmonton",
-    "America/Winnipeg",
-    "America/Toronto",
-    "America/Halifax",
-    "America/St_Johns",
-)
-
-
 def timezone_choices():
-    """Return current time zones without baking tzdata into migration state.
+    """Return current time zones without baking tzdata into migration state."""
+    return [(tz, tz) for tz in pytz.common_timezones]
 
-    British Columbia stopped changing its clocks on 8 March 2026 and now keeps
-    UTC-7 all year. ``US/Pacific`` still turns back on 1 November, so from that
-    date the two zones are an hour apart -- a lecture on the wrong one opens an
-    hour after the room fills. Vancouver is therefore first and is the default.
+
+def default_course_timezone():
+    """The zone a new course starts in: the institution's chosen default.
+
+    Called where courses are created rather than as the field default, so
+    that building an unsaved Course never touches the database.
     """
-    nearby = [(tz, tz) for tz in NEARBY_TIMEZONES if tz in pytz.common_timezones]
-    rest = [(tz, tz) for tz in pytz.common_timezones if tz not in NEARBY_TIMEZONES]
-    return [("Canada", nearby), ("Everywhere else", rest)]
+    from peer_home.models import Institution
+
+    return Institution.current().default_timezone
 
 
 class Course(models.Model):
@@ -105,12 +96,12 @@ class Course(models.Model):
         "Course Timezone",
         max_length=32,
         choices=timezone_choices,
-        default="America/Vancouver",
+        default="UTC",
         help_text=(
-            "Every scheduled time on this course is read in this zone. British "
-            "Columbia keeps UTC-7 all year from March 2026, which US/Pacific "
-            "does not \u2014 on that zone every lecture after 1 November would "
-            "open an hour late."
+            "Every scheduled time on this course is read in this zone. Pick the "
+            "city's own zone rather than a fixed offset or a neighbour's: two "
+            "zones that agree today can change their clocks on different dates, "
+            "and every lecture after that would open an hour off."
         ),
     )
 
@@ -483,10 +474,10 @@ class CourseMember(models.Model):
         return first, last
 
     def get_registrar_fullname(self):
-        """The name UBC has, ignoring any preferred name.
+        """The name on the account, ignoring any preferred name.
 
-        For anything that has to reconcile against the registrar rather than
-        address a person.
+        For anything that has to reconcile against official records rather
+        than address a person.
         """
         return " ".join(
             part

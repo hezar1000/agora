@@ -3,7 +3,7 @@
 Being offered enrolment is not enough for an account that predates the
 second factor: whoever holds the old password could enrol an authenticator
 of their own and become the account. So they are archived instead --
-is_active=False, which both sign-in routes already refuse.
+is_active=False, which sign-in already refuses.
 
 Archived, not deleted. CourseMember.user cascades, so deleting one of these
 would take its hand raises and its grades with it.
@@ -21,18 +21,6 @@ from peer_course.base import CourseBase
 from peer_course.models import CourseMember
 
 
-def resolve(**kwargs):
-    """_resolve_saml_user, whichever shape this product's copy returns.
-
-    Agora's returns (user, created); MTA's returns the user. The branches
-    have diverged and this file is otherwise byte-identical on both.
-    """
-    from mta2.views import _resolve_saml_user
-
-    result = _resolve_saml_user(**kwargs)
-    return result[0] if isinstance(result, tuple) else result
-
-
 def run(*args):
     out = StringIO()
     call_command("archive_unenrolled", *args, stdout=out, stderr=out)
@@ -46,9 +34,9 @@ class WhoGetsArchivedTests(TestCase):
         TOTPDevice.objects.create(
             user=self.enrolled, name="authenticator", confirmed=True
         )
-        self.cwl = User.objects.create_user("cwl-person")
-        self.cwl.set_unusable_password()
-        self.cwl.save()
+        self.passwordless = User.objects.create_user("passwordless-person")
+        self.passwordless.set_unusable_password()
+        self.passwordless.save()
         self.boss = User.objects.create_superuser("root", "root@example.com", "x!23456")
 
     def _active(self, user):
@@ -71,11 +59,11 @@ class WhoGetsArchivedTests(TestCase):
 
         self.assertTrue(self._active(self.enrolled))
 
-    def test_a_cwl_account_is_left_alone(self):
-        # No password to steal, and UBC's sign-in carries its own factor.
+    def test_an_account_without_a_password_is_left_alone(self):
+        # No password to steal.
         run("--apply")
 
-        self.assertTrue(self._active(self.cwl))
+        self.assertTrue(self._active(self.passwordless))
 
     def test_a_superuser_is_not_archived_by_accident(self):
         output = run("--apply")
@@ -149,20 +137,6 @@ class AnArchivedAccountCannotSignInTests(TestCase):
         })
 
         self.assertNotIn("_auth_user_id", client.session)
-
-    def test_cwl_refuses_to_bind_it(self):
-        # An archived account must not come back to life by signing in with
-        # a CWL that happens to be recorded against it.
-        from peer_account.models import Profile
-
-        Profile.objects.filter(user=self.user).update(cwl="arch1")
-
-        with self.assertRaises(PermissionError):
-            resolve(
-                issuer="https://authentication.ubc.ca",
-                student_number=None,
-                cwl="arch1",
-            )
 
     def test_it_cannot_be_enrolled_back_in_by_whoever_has_the_password(self):
         client = Client()
@@ -247,80 +221,34 @@ class OnlyPrefixTests(TestCase):
         self.assertFalse(self.temp.is_active)
         self.assertTrue(self.human.is_active)
 
-    def test_the_report_says_whether_an_account_can_move_to_cwl(self):
-        from peer_account.models import Profile
-
-        Profile.objects.filter(user=self.human).update(cwl="nhutch")
-
-        output = run()
-
-        self.assertIn("CWL:nhutch", output)
-        self.assertIn("no CWL on file", output)
-
-
 class ProfileIsNotClobberedTests(TestCase):
-    """A CWL binding must survive an unrelated user.save().
+    """Profile fields must survive an unrelated user.save().
 
     save_user_profile used to write the cached profile back on every user
-    save, dropping a cwl written in between by a queryset update -- which is
-    how link_saml_identity and the SAML resolver write it. The next CWL
-    sign-in would then create a new account and orphan this one along with
-    its course memberships.
+    save, dropping anything written in between by a queryset update.
     """
 
-    def test_an_unrelated_save_keeps_the_cwl(self):
+    def test_an_unrelated_save_keeps_the_profile(self):
         from peer_account.models import Profile
 
         user = User.objects.create_user("legacy-instructor")
-        Profile.objects.filter(user=user).update(cwl="theircwl")
+        Profile.objects.filter(user=user).update(preferred_first_name="Sam")
 
         user.first_name = "Changed"
         user.save(update_fields=["first_name"])
 
-        self.assertEqual(Profile.objects.get(user=user).cwl, "theircwl")
+        self.assertEqual(Profile.objects.get(user=user).preferred_first_name, "Sam")
 
     def test_the_cached_profile_does_not_win_either(self):
         from peer_account.models import Profile
 
         user = User.objects.create_user("cached")
-        _ = user.profile  # cache it, cwl is None on this copy
-        Profile.objects.filter(user=user).update(cwl="written-later")
+        _ = user.profile  # cache it; the name is blank on this copy
+        Profile.objects.filter(user=user).update(preferred_first_name="Later")
 
         user.save()
 
-        self.assertEqual(Profile.objects.get(user=user).cwl, "written-later")
-
-    def test_clearing_the_password_lets_cwl_adopt_the_account(self):
-        # The migration path for a named legacy account: not archiving, which
-        # locks them out, but retiring the password so CWL takes it over with
-        # its memberships intact.
-        from peer_account.models import Profile
-
-        user = User.objects.create_user("ginstructor", password="legacy!23")
-        user.set_unusable_password()
-        user.save(update_fields=["password"])
-        Profile.objects.filter(user=user).update(cwl="instrg")
-
-        resolved = resolve(
-            issuer="https://authentication.ubc.ca",
-            student_number=None,
-            cwl="instrg",
-        )
-
-        self.assertEqual(resolved.pk, user.pk)
-
-    def test_while_the_password_remains_cwl_is_refused(self):
-        from peer_account.models import Profile
-
-        user = User.objects.create_user("still-has-one", password="legacy!23")
-        Profile.objects.filter(user=user).update(cwl="stillcwl")
-
-        with self.assertRaises(PermissionError):
-            resolve(
-                issuer="https://authentication.ubc.ca",
-                student_number=None,
-                cwl="stillcwl",
-            )
+        self.assertEqual(Profile.objects.get(user=user).preferred_first_name, "Later")
 
 
 class IdleFilterTests(TestCase):

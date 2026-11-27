@@ -240,26 +240,6 @@ class ConfigurationContractTests(SimpleTestCase):
         self.assertEqual(settings.FILE_UPLOAD_PERMISSIONS, 0o640)
         self.assertEqual(settings.FILE_UPLOAD_DIRECTORY_PERMISSIONS, 0o750)
 
-    def test_missing_saml_attribute_guidance_has_no_dead_get_logout_link(self):
-        module_name = "mta2.saml_settings"
-        sys.modules.pop(module_name, None)
-        try:
-            with patch.dict(
-                os.environ,
-                {
-                    "SAML_SP_PUBLIC_CERT": "test-public-certificate",
-                    "SAML_SP_PRIVATE_KEY": "test-private-key",
-                    "SAML_IDP_PUBLIC_CERT": "test-idp-certificate",
-                },
-            ):
-                saml_settings = importlib.import_module(module_name)
-            message = saml_settings.SAML_USERS_MAP["ubc-ca"]["username"]["error_msg"]
-        finally:
-            sys.modules.pop(module_name, None)
-
-        self.assertNotIn("/account/saml_logout", message)
-        self.assertIn("signed-in page's <strong>Logout</strong> button", message)
-
 
 class DeploymentHealthProbeTests(SimpleTestCase):
     def test_worker_and_activation_use_explicit_health_endpoints(self):

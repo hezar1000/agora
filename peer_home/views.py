@@ -482,7 +482,7 @@ class HomeViews:
             )
         return {
             # An account with no name would otherwise be announced to the room
-            # as a blank space. CWL supplies names, but nothing guarantees it.
+            # as a blank space. Accounts usually have names, but nothing guarantees it.
             # The name they asked to be called, not the registrar's: this is
             # read aloud to the room.
             # A guest is marked so nobody hunts for them on the class list.

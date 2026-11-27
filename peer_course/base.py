@@ -8,7 +8,7 @@ from django.db.models import Q
 
 from . import passphrase
 from .models import *
-from .models import INSTRUCTOR_ROLES, STAFF_ROLES
+from .models import INSTRUCTOR_ROLES, STAFF_ROLES, default_course_timezone
 
 # Create your views here.
 
@@ -50,7 +50,10 @@ class CourseBase:
         "Create the course"
         if not name or not name.strip():
             raise ValueError("Course name cannot be empty")
-        c = Course(displayname=name, browsable=browsable, archived=archived)
+        c = Course(
+            displayname=name, browsable=browsable, archived=archived,
+            course_timezone=default_course_timezone(),
+        )
         expires_at = timezone.now() + timedelta(days=180)
         c.stucode = CourseBase.generate_unique_code(make=CourseBase._student_code)
         c.tascode = CourseBase.generate_unique_code()

@@ -1,7 +1,6 @@
 # Deploying Agora
 
-This is how Agora runs in production at UBC, written so that another
-institution can stand up its own copy. Everything here assumes one Ubuntu
+This is how to run Agora in production for your institution. Everything here assumes one Ubuntu
 server; adjust paths if you like, but the files in `deploy/` assume the layout
 below.
 
@@ -16,8 +15,7 @@ below.
   scheduled lectures.
 - **PostgreSQL** (14 or newer) for data, **Redis** for WebSocket fan-out and
   shared rate-limit counters.
-- **SMTP** for password resets and exports, and optionally **SAML** single
-  sign-on through your institution's identity provider.
+- **SMTP** for password resets and exports.
 
 ## Layout
 
@@ -30,14 +28,12 @@ below.
 | `/home/agora/agora-data/staticfiles` | collected static files, served by nginx |
 | `/home/agora/agora-data/media` | uploads (profile photos), served only through Django |
 | `/etc/agora/agora.env` | settings and secrets, root-owned |
-| `/etc/agora/saml/` | SAML certificates and key, if SAML is on |
 | `/var/log/agora/` | application logs |
 
 ## 1. Prepare the host
 
-Install nginx, Redis, PostgreSQL, Python 3.11 or newer with `venv`, git, curl,
-and the xmlsec1 development libraries (needed by the SAML library if pip
-cannot use a prebuilt wheel).
+Install nginx, Redis, PostgreSQL, Python 3.11 or newer with `venv`, git and
+curl.
 
 ```sh
 sudo adduser --system --group --home /home/agora agora
@@ -46,10 +42,10 @@ sudo -u agora mkdir -p /home/agora/agora-releases \
     /home/agora/agora-data/staticfiles /home/agora/agora-data/media
 sudo chmod 0755 /home/agora/agora-data /home/agora/agora-data/staticfiles
 sudo chmod 0750 /home/agora/agora-data/media
-sudo mkdir -p /srv/agora /var/log/agora /etc/agora/saml
+sudo mkdir -p /srv/agora /var/log/agora /etc/agora
 sudo chown agora:agora /srv/agora /var/log/agora
-sudo chown root:agora /etc/agora /etc/agora/saml
-sudo chmod 0750 /etc/agora /etc/agora/saml
+sudo chown root:agora /etc/agora
+sudo chmod 0750 /etc/agora
 ```
 
 Database and Redis:
@@ -102,12 +98,11 @@ Replace every placeholder. The ones that matter most:
 
 Sign-in options:
 
-- **Password accounts** always exist. With `MFA_ENFORCED=true` (the default)
-  each password account must enrol an authenticator app.
-- **SAML single sign-on**: set `SAML2_INTEGRATION_ENABLED=true` and see
-  [Sign-in through your institution](#sign-in-through-your-institution).
-  With it off, set `SAML2_INTEGRATION_ENABLED=false` and people use password
-  accounts only.
+- Everyone signs in with an Agora account: a username or email and a
+  password. With `MFA_ENFORCED=true` (the default) each account must enrol an
+  authenticator app.
+- An account with no password yet (one an administrator created without
+  one) gets in through "Forgot your password?", which sets one by email.
 - `SIGNUP_ENABLED` lets people make their own password accounts,
   `GUEST_SESSIONS_ENABLED` offers a throwaway demonstration class on the
   sign-in page, and `OPEN_COURSE_CREATION` lets any account create a course
@@ -197,8 +192,7 @@ joins as an instructor, and from then on can create courses of their own.
   opening or closing on schedule.
 - Worker logs: `journalctl -u 'agora-web@*'`. Application logs:
   `/var/log/agora/`. Access log: `/var/log/nginx/agora.access.log`, which
-  records paths without query strings because SAML puts signed messages in
-  the query.
+  records paths without query strings, which can carry tokens.
 - Do not add a `/media/` location to nginx: photos are served by Django,
   which checks who is asking.
 - Sessions are cached in Redis and written through to PostgreSQL. Deleting
@@ -209,73 +203,24 @@ joins as an instructor, and from then on can create courses of their own.
   browsers cache those for a year. A release always produces new names for
   changed files, so nothing needs a manual cache-busting parameter.
 
-## Sign-in through your institution
+## Your institution
 
-Agora speaks SAML 2.0. UBC's settings are in the code; another institution
-changes these:
+Nothing about any particular university is built in. After the first
+superuser signs in, open **Institution** in the top bar and set:
 
-1. **Identity provider.** In `mta2/saml_settings.py`, under `SAML_PROVIDERS`,
-   set the `idp` block: `entityId`, the `singleSignOnService` URL, and the
-   `singleLogoutService` URL from your provider's metadata. Put the provider's
-   signing certificate in `/etc/agora/saml/idp.crt`.
-2. **Agora's own key pair.** Generate one and point `SAML_SP_PUBLIC_CERT_FILE`
-   and `SAML_SP_PRIVATE_KEY_FILE` at it:
+- the institution's name, shown on the sign-in and about pages;
+- a support email, which the about page and the terms students accept point to;
+- the institution's email domain, used in example addresses;
+- the colour of the sign-in pages;
+- the policies students agree to follow, with a link;
+- the time zone new courses start in. Each course can change its own; pick
+  the city's zone (`America/Chicago`), not a fixed offset.
 
-   ```sh
-   sudo openssl req -x509 -newkey rsa:3072 -nodes -days 3650 \
-       -subj "/CN=<host>" -keyout /etc/agora/saml/sp.key -out /etc/agora/saml/sp.crt
-   sudo chown root:agora /etc/agora/saml/*
-   sudo chmod 0640 /etc/agora/saml/*
-   ```
-3. **Register Agora with your provider** as a service provider: entity ID
-   `https://<host>/` (`SAML_ENTITY_ID`), assertion consumer service
-   `https://<host>/sso/saml/?acs` (HTTP-POST), single logout
-   `https://<host>/sso/saml/?sls` (HTTP-Redirect), and the certificate from
-   step 2. Agora needs these attributes released:
-
-   | Attribute | OID | Used as |
-   | --- | --- | --- |
-   | `uid` | `urn:oid:0.9.2342.19200300.100.1.1` | the stable identity (required) |
-   | `givenName` | `urn:oid:2.5.4.42` | first name |
-   | `sn` | `urn:oid:2.5.4.4` | last name |
-   | `mail` | `urn:oid:0.9.2342.19200300.100.1.3` | email |
-   | student number | UBC: `urn:mace:dir:attribute-def:ubcEduStudentNumber` | username, when present |
-
-   The student number is optional: without it, usernames are the `uid`.
-   To use your institution's equivalent, change that attribute name in
-   `mta2/saml_settings.py` (`SAML_USERS_MAP`, `attributeMapping`) and in
-   `custom_saml_acs` in `mta2/views.py`.
-4. **Signatures.** The `security` block in `mta2/saml_settings.py` matches
-   what UBC's provider sends (a signed Response around an encrypted
-   Assertion). If yours signs differently, adjust `wantMessagesSigned` and
-   `wantAssertionsSigned` to match; the comment there explains the trade-off.
-
-## Institution-specific wording
-
-The interface names UBC and its sign-in service (CWL) in a few places. For
-another institution, edit:
-
-- `peer_account/templates/user-signup-and-login.html` and
-  `peer_account/templates/cwl-login.html`: the sign-in button and text.
-- `peer_account/templates/account/password_reset_form.html` and
-  `password_reset_done.html`: "CWL accounts have no password".
-- `peer_account/forms.py`: "As UBC has it" on the profile form.
-- `peer_home/templates/index.html`: footer links to UBC policies.
-- `peer_course/templates/course-list.html`: the participation guidelines,
-  which cite UBC policies and `agora.help@ubc.ca`.
-- `peer_account/templates/about.html`, `peer_home/templates/500.html`: support
-  addresses.
-- `peer_course/templates/agora.html`: the export dialog asks for a UBC email.
-
-Times are shown in each course's time zone, which defaults to
-`America/Vancouver` (`course_timezone` in `peer_course/models.py`, `TIME_ZONE`
-in `mta2/settings.py`).
+`DJANGO_TIME_ZONE` (default `UTC`) is only the server's zone, for logs and
+anything not tied to a course.
 
 ## Known limitations
 
-- The base interface still loads jQuery 3.1.1, jQuery UI 1.12.1 and Bootstrap
-  3.3.7, which predate published XSS fixes. Upgrading them touches nearly
-  every live control, so it needs a full browser pass in staging.
 - The Content-Security-Policy allows `unsafe-inline` for scripts and styles
   because the interface uses inline code throughout, and allows HTTPS images
   because poll authors can embed them.

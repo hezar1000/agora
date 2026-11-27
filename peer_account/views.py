@@ -264,15 +264,6 @@ class AuthViews:
     @require_POST
     def user_logout(request):
         """Logout the current session after Django's CSRF middleware approves it."""
-        if request.session.get("saml_login"):
-            # Keep SAML Redirect binding intact, but initiate it only after the
-            # local, CSRF-protected POST. The IdP-facing SLS endpoint remains
-            # available for signed Redirect responses and requests.
-            from mta2.views import custom_saml_logout
-
-            return custom_saml_logout(
-                request, request.session.get("saml_provider", "ubc-ca")
-            )
         # Sessions from the retired one-time-session buttons, which could
         # outlive this release in a browser that never signed out. Nothing
         # creates these any more; demonstration classes expire on their own.
@@ -437,8 +428,8 @@ class MFAViews:
         if not mfa.is_password_account(user):
             messages.info(
                 request,
-                "This account signs in with CWL, which already carries its "
-                "own second factor.",
+                "This account has no password, so it has no second factor to "
+                "set up. Set a password with \"Forgot password\" first.",
             )
             return HttpResponseRedirect("/")
 
@@ -625,7 +616,8 @@ class PasswordChangeView(auth_views.PasswordChangeView):
         if request.user.is_authenticated and not request.user.has_usable_password():
             messages.info(
                 request,
-                "This account signs in with CWL and has no Agora password to change.",
+                "This account has no password yet. Use \"Forgot password\" on the "
+                "sign-in page to set one.",
             )
             return HttpResponseRedirect(reverse("account:view", kwargs={"uid": request.user.id}))
         return super().dispatch(request, *args, **kwargs)

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block extra_style %}
+<style>
+  .institution-page { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  .institution-page h1 { font-size: 28px; margin-bottom: 4px; }
+  .institution-intro { color: #555; max-width: 60ch; }
+  .institution-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
+  @media (max-width: 860px) { .institution-grid { grid-template-columns: 1fr; } }
+  .institution-section { margin-bottom: 28px; }
+  .institution-section h2 { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+  .institution-preview { position: sticky; top: 90px; }
+  .institution-preview__frame { border-radius: 10px; padding: 28px 18px; color: #fff; text-align: center; }
+  .institution-preview__title { font-size: 34px; font-weight: 700; margin: 0; }
+  .institution-preview__name { opacity: .9; margin: 2px 0 16px; }
+  .institution-preview__card { background: #fff; border-radius: 6px; padding: 14px; text-align: left; color: #212529; }
+  .institution-preview__help { font-size: 13px; color: #6c757d; margin-top: 8px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="institution-page">
+  <h1>Institution settings</h1>
+  <p class="institution-intro">
+    How this Agora names the institution that runs it. Everything here can be
+    changed later; nothing about any particular university is built in.
+  </p>
+
+  <div class="institution-grid">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+
+      <section class="institution-section">
+        <h2>Who you are</h2>
+        {% include "blocks/institution-field.html" with field=form.name %}
+        {% include "blocks/institution-field.html" with field=form.email_domain %}
+        {% include "blocks/institution-field.html" with field=form.brand_colour %}
+      </section>
+
+      <section class="institution-section">
+        <h2>Getting help</h2>
+        {% include "blocks/institution-field.html" with field=form.support_email %}
+      </section>
+
+      <section class="institution-section">
+        <h2>Terms students accept</h2>
+        {% include "blocks/institution-field.html" with field=form.policies_name %}
+        {% include "blocks/institution-field.html" with field=form.policies_url %}
+      </section>
+
+      <section class="institution-section">
+        <h2>Courses</h2>
+        {% include "blocks/institution-field.html" with field=form.default_timezone %}
+      </section>
+
+      <button type="submit" class="btn btn-primary">Save settings</button>
+    </form>
+
+    <aside class="institution-preview" aria-label="Sign-in page preview">
+      <div class="institution-preview__frame" id="preview-frame" style="background: {{ form.brand_colour.value|default:'#1f3a5f' }};">
+        <p class="institution-preview__title">Agora</p>
+        <p class="institution-preview__name" id="preview-name">{{ form.name.value|default:"" }}</p>
+        <div class="institution-preview__card">
+          <div class="btn btn-primary w-100 disabled" aria-hidden="true">Sign in</div>
+        </div>
+      </div>
+      <p class="institution-preview__help">How the sign-in page will look.</p>
+    </aside>
+  </div>
+</main>
+
+<script>
+  (function () {
+    var colour = document.getElementById("{{ form.brand_colour.id_for_label }}");
+    var name = document.getElementById("{{ form.name.id_for_label }}");
+    var frame = document.getElementById("preview-frame");
+    var shownName = document.getElementById("preview-name");
+    colour.addEventListener("input", function () { frame.style.background = colour.value; });
+    name.addEventListener("input", function () { shownName.textContent = name.value; });
+  })();
+</script>
+{% endblock %}

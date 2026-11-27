@@ -7,7 +7,7 @@
   <link href="{% static 'images/hand_raise.png' %}" type="image/x-icon" rel="shortcut icon"/>
   <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
   <style>
-    body { background: #002145; }
+    body { background: {{ institution.brand_colour|default:"#1f3a5f" }}; }
     .auth-column { max-width: 450px; min-height: 100vh; margin: 0 auto; padding: 2em 16px;
                    display: flex; flex-direction: column; justify-content: center; }
     .auth-card { padding: 1.25rem; margin-bottom: 1rem; }

@@ -347,7 +347,7 @@ class Poll(models.Model):
         Get poll results. For text polls:
         - If user is provided (student viewing), only return their own response
         - If user is None (instructor viewing), return all responses
-        - course_timezone: timezone string (e.g., 'America/Vancouver') to convert times
+        - course_timezone: timezone string (e.g., 'America/Chicago') to convert times
         """
         from django.utils import timezone as django_timezone
         import pytz

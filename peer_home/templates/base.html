@@ -78,6 +78,9 @@
            picked a course, and nesting it there hid it until you had. {% endcomment %}
         {% if request.user.is_superuser %}
           <li class="nav-item"><a class="nav-link" href="/admin/">Administration</a></li>
+          <li class="nav-item">
+            <a class="nav-link{% if request.resolver_match.url_name == 'institution' %} active" aria-current="page{% endif %}" href="{% url 'peer_home:institution' %}">Institution</a>
+          </li>
         {% endif %}
       </ul>
 

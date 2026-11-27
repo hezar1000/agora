@@ -10,10 +10,10 @@ StartLimitBurst=5
 [Service]
 Type=simple
 User=agora
-# Group stays agora. /etc/agora/saml/* is root:agora 0640, and systemd
-# does not add the user's supplementary groups once Group= is set, so any
-# other primary group loses access to the SAML keypair and the service
-# fails to start. Nginx only reads the static root, which is world
+# Group stays agora. /etc/agora is root:agora 0750, and systemd does not
+# add the user's supplementary groups once Group= is set, so any other
+# primary group loses access to the settings file and the service fails to
+# start. Nginx only reads the static root, which is world
 # readable, so it needs nothing here.
 Group=agora
 WorkingDirectory=/srv/agora/current

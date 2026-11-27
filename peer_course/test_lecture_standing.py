@@ -408,3 +408,20 @@ class AttendanceThenParticipationTests(TestCase):
         self.assertIn("Attendance counted for this lecture", source)
         self.assertIn("lecture_status.additional", source)
         self.assertIn("data-excludes-covered", source)
+
+
+class WaitingForTheLectureTests(TestCase):
+    """Before class, a student is told the lecture has not started, not that
+    it does not count."""
+
+    def test_no_session_means_no_lecture_yet(self):
+        course = Course.objects.create(displayname="Waiting", browsable=True, archived=False)
+        self.assertFalse(participation_rules.lecture_status(course, None, None)["in_lecture"])
+
+    def test_the_template_checks_for_a_running_lecture_first(self):
+        source = (Path(__file__).resolve().parent / "templates" / "agora.html").read_text()
+        waiting = source.index("{% if not lecture_status.in_lecture %}")
+        ungraded = source.index("not counted toward your participation grade")
+        self.assertLess(waiting, ungraded)
+        self.assertIn("The lecture has not started yet.", source)
+

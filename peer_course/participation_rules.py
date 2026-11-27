@@ -134,6 +134,9 @@ def lecture_status(
         # False for a lecture that is not graded, so the screen can say so
         # rather than reporting on a grade this lecture does not feed.
         "graded_lecture": graded_lecture,
+        # No session means no lecture is running: a student waiting for class
+        # is told that, not that the lecture does not count.
+        "in_lecture": session is not None,
         "shows_attendance": graded_lecture and "coverage" in measures,
         "counted": credit > 0 or answered_roll_call,
         "shows_contributions": graded_lecture and "volume" in measures,

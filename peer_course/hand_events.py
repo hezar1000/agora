@@ -214,3 +214,18 @@ def clear_student_hands(course, resolution=HandRaise.Resolution.CLEARED):
                 member.save(update_fields=changed)
                 cleared += 1
     return cleared
+
+
+
+def close_all_lists(course):
+    """Close every list in ``course``, as a lecture starts.
+
+    A lecture starts with its lists closed, and the instructor opens the ones
+    they want. Before, a lecture began with whatever the last one left open.
+    An instructor's hand field means "this list is open" (see the module
+    docstring), so this is a bulk update on instructors only and records no
+    event.
+    """
+    CourseMember.objects.filter(course=course, role="instructor").update(
+        **{field: False for field in HAND_FIELDS.values()}
+    )

@@ -187,6 +187,80 @@ class ManualStartTests(TestCase):
         self.assertEqual(self.real_sessions().count(), 2)
         self.assertNotEqual(Lecture.currentLecture(self.course.pk).session_id, scheduled.pk)
 
+    def _student_with_hand_up(self):
+        student = CourseMember.objects.create(
+            course=self.course,
+            user=User.objects.create_user("learner", password="pw"),
+            role="student",
+        )
+        student.hand_up = True
+        student.hand_up_list_3 = True
+        student.save()
+        return student
+
+    def assertHandsDown(self, member):
+        member.refresh_from_db()
+        self.assertFalse(
+            member.hand_up or member.hand_up_list_2
+            or member.hand_up_list_3 or member.hand_up_list_4
+        )
+
+    def test_the_start_button_begins_with_an_empty_queue(self):
+        # A hand left up from the last lecture made the student's button
+        # lower it, and refused every other list, until the instructor
+        # closed and reopened the lists.
+        student = self._student_with_hand_up()
+        self.start()
+        self.assertHandsDown(student)
+
+    def open_lists_left_from_last_time(self):
+        CourseMember.objects.filter(course=self.course, role="instructor").update(
+            hand_up=True, hand_up_list_2=True, hand_up_list_3=True, hand_up_list_4=True,
+        )
+
+    def assertListsClosedForEveryone(self):
+        instructor = CourseMember.objects.get(course=self.course, user=self.instructor)
+        self.assertFalse(
+            instructor.hand_up or instructor.hand_up_list_2
+            or instructor.hand_up_list_3 or instructor.hand_up_list_4
+        )
+        student = self._student_with_hand_up()
+        student.hand_up = student.hand_up_list_3 = False
+        student.save()
+        self.client.force_login(student.user)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+        status = self.client.get(reverse("home:check_status")).json()
+        for colour in ("green", "blue", "red", "yellow"):
+            self.assertTrue(status[f"disbale_{colour}"], colour)
+
+    def test_the_start_button_starts_with_every_list_closed(self):
+        # The lecture began with whatever the last one left open.
+        self.open_lists_left_from_last_time()
+        self.start()
+        self.assertListsClosedForEveryone()
+
+    def test_a_scheduled_start_starts_with_every_list_closed(self):
+        self.open_lists_left_from_last_time()
+        self.schedule(-timedelta(minutes=5), name="On the timetable")
+        self.assertTrue(run_live_session_maintenance())
+        self.assertIsNotNone(Lecture.currentLecture(self.course.pk))
+        self.assertListsClosedForEveryone()
+
+    def test_lists_opened_during_the_lecture_stay_open(self):
+        self.start()
+        response = self.client.post("/enable_all/")
+        self.assertEqual(response.status_code, 200)
+        instructor = CourseMember.objects.get(course=self.course, user=self.instructor)
+        self.assertTrue(instructor.hand_up and instructor.hand_up_list_4)
+
+    def test_the_end_button_lowers_every_hand(self):
+        self.start()
+        student = self._student_with_hand_up()
+        self.end()
+        self.assertHandsDown(student)
+
     def test_start_while_a_lecture_is_running_changes_nothing(self):
         scheduled = self.schedule(-timedelta(minutes=10), name="Running")
         self.start()

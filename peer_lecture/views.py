@@ -124,6 +124,8 @@ def _set_lecture_running(course, auth_id, start):
             course.save(update_fields=["manual_override", "manually_started"])
             lecture.end_time = now_local
             lecture.save(update_fields=["end_time"])
+            # As when a scheduled lecture ends: no hand outlives its lecture.
+            hand_events.clear_student_hands(course)
             Poll.objects.filter(
                 lecture=lecture,
                 end_time__isnull=True,
@@ -147,6 +149,13 @@ def _set_lecture_running(course, auth_id, start):
             began = False
             event_key = "end-lecture"
         else:
+            # A lecture starts with an empty queue, whichever way it starts.
+            # Hands left up from the previous one (the End Lecture button did
+            # not lower them) made each student's button lower a stale hand,
+            # or refuse every other list, until the instructor closed and
+            # reopened the lists.
+            hand_events.clear_student_hands(course)
+            hand_events.close_all_lists(course)
             lecture = Lecture.objects.create(course=course)
             course.manual_override = True
             course.manually_started = True

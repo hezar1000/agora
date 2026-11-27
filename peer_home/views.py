@@ -199,6 +199,7 @@ class HomeViews:
                 # A lecture always starts with an empty student queue.  This
                 # also repairs a hand left open by an older release.
                 hand_events.clear_student_hands(course)
+                hand_events.close_all_lists(course)
                 lecture = Lecture.create(course.id)
                 channel_layer = get_channel_layer()
                 async_to_sync(channel_layer.group_send)(

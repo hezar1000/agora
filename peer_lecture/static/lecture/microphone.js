@@ -182,7 +182,7 @@ class ClassroomMicrophone {
         button.disabled = !state?.streaming;
         button.textContent = state?.streaming ? 'Mute student' : state?.last_speaker_user_id ? 'Muted' : 'Microphone off';
         button.classList.toggle('btn-danger', Boolean(state?.streaming));
-        button.classList.toggle('btn-default', !state?.streaming);
+        button.classList.toggle('btn-outline-secondary', !state?.streaming);
         button.title = state?.streaming ? 'Stop student audio on the classroom sound device' : 'The student can restart their microphone for a follow-up.';
       }
       this.remoteMute.hidden = !state?.last_speaker_user_id || !state?.output_connected || state.this_output;

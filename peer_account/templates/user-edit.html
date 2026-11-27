@@ -2,9 +2,9 @@
 {% block content %}
 
 <div class="container-fluid">
-  <div class="col-md-6 col-md-offset-3">
+  <div class="col-md-6 offset-md-3">
     
-    <div class="page-header">
+    <div class="pb-2 mt-4 mb-3 border-bottom">
       <h2>User {{ user.first_name }} {{ user.last_name }}</h2>
     </div>
 
@@ -14,7 +14,7 @@
 
       {# User fields #}
       {% for field in EditForm %}
-        <div class="form-group row">
+        <div class="mb-3 row">
           <div class="col-md-2 col-form-label">
             {{ field.label_tag }} 
           </div>
@@ -29,7 +29,7 @@
 
       {# Profile fields: the preferred name, and the photo #}
       {% for field in ProfileForm %}
-        <div class="form-group row">
+        <div class="mb-3 row">
           <div class="col-md-2 col-form-label">
             {{ field.label_tag }}
           </div>
@@ -52,14 +52,14 @@
     <hr>
     <h3>Password</h3>
     <p>Change the password you sign in to Agora with.</p>
-    <a class="btn btn-default" href="{% url 'account:password_change' %}">
+    <a class="btn btn-outline-secondary" href="{% url 'account:password_change' %}">
       Change password
     </a>
 
       <hr>
       <h3>Two-factor authentication</h3>
       <p>Replace your authenticator and issue a fresh set of recovery codes.</p>
-      <a class="btn btn-default" href="{% url 'account:mfa_setup' %}">
+      <a class="btn btn-outline-secondary" href="{% url 'account:mfa_setup' %}">
         Manage two-factor authentication
       </a>
     {% endif %}

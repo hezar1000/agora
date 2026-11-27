@@ -201,6 +201,13 @@ joins as an instructor, and from then on can create courses of their own.
   the query.
 - Do not add a `/media/` location to nginx: photos are served by Django,
   which checks who is asking.
+- Sessions are cached in Redis and written through to PostgreSQL. Deleting
+  rows from `django_session` alone does not sign anyone out until the cached
+  copy expires; to end every session, also run
+  `python manage.py shell -c "from django.core.cache import cache; cache.clear()"`.
+- Static files are collected with a content hash in each name, and nginx lets
+  browsers cache those for a year. A release always produces new names for
+  changed files, so nothing needs a manual cache-busting parameter.
 
 ## Sign-in through your institution
 

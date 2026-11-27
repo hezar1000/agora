@@ -1,30 +1,30 @@
 <div id="color-block-black" class="button-group-row">
   <button class="btn btn-dark btn-ms" id="enable_all">
-    <span class="glyphicon glyphicon-ok"></span> Enable All
+    <span class="bi bi-check-lg"></span> Enable All
   </button>
   <button class="btn btn-dark btn-ms" id="clear_all_lists">
-    <span class="glyphicon glyphicon-erase"></span> Clear All
+    <span class="bi bi-eraser-fill"></span> Clear All
   </button>
   <button class="btn btn-dark btn-ms" id="disable_all">
-    <span class="glyphicon glyphicon-remove"></span> Disable All
+    <span class="bi bi-x-lg"></span> Disable All
   </button>
 
   <div class="btn-group dropdown-group ">
     <button
       type="button"
       class="btn btn-dark btn-ms dropdown-toggle"
-      data-toggle="dropdown"
+      data-bs-toggle="dropdown"
       aria-haspopup="true"
       aria-expanded="false"
     >
-      <span class="glyphicon glyphicon-filter"></span>
-      <span class="caret"></span>
+      <span class="bi bi-funnel-fill"></span>
+      <span class="visually-hidden">Lists shown</span>
     </button>
-    <ul class="dropdown-menu">
-     <li class="list-is-visible"><a href="#" onclick="toggleListAndCheck(this, 'green')"><span class="glyphicon glyphicon-ok check-icon"></span>Green</a></li>
-      <li class="list-is-visible"><a href="#" onclick="toggleListAndCheck(this, 'blue')"><span class="glyphicon glyphicon-ok check-icon"></span>Blue</a></li>
-      <li class="list-is-visible"><a href="#" onclick="toggleListAndCheck(this, 'red')"><span class="glyphicon glyphicon-ok check-icon"></span>Red</a></li>
-      <li class="list-is-visible"><a href="#" onclick="toggleListAndCheck(this, 'yellow')"><span class="glyphicon glyphicon-ok check-icon"></span>Yellow</a></li>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li class="list-is-visible"><a class="dropdown-item" href="#" onclick="toggleListAndCheck(this, 'green')"><span class="bi bi-check-lg check-icon"></span>Green</a></li>
+      <li class="list-is-visible"><a class="dropdown-item" href="#" onclick="toggleListAndCheck(this, 'blue')"><span class="bi bi-check-lg check-icon"></span>Blue</a></li>
+      <li class="list-is-visible"><a class="dropdown-item" href="#" onclick="toggleListAndCheck(this, 'red')"><span class="bi bi-check-lg check-icon"></span>Red</a></li>
+      <li class="list-is-visible"><a class="dropdown-item" href="#" onclick="toggleListAndCheck(this, 'yellow')"><span class="bi bi-check-lg check-icon"></span>Yellow</a></li>
     </ul>
   </div>
 </div>

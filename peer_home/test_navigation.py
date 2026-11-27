@@ -12,7 +12,7 @@ class NavigationTests(SimpleTestCase):
     def setUp(self):
         self.source = NAV.read_text()
         nav = re.search(
-            r'<ul class="nav navbar-nav">(.*?)</ul>', self.source, re.S
+            r'<ul class="navbar-nav me-auto">(.*?)</ul>', self.source, re.S
         ).group(1)
         # Strip comments in both forms: they explain the old names, and would
         # otherwise trip the checks that those names are gone.
@@ -25,7 +25,7 @@ class NavigationTests(SimpleTestCase):
         # "Dashboard" and "Participation" both pointed at the lecture screen,
         # so two of the three items went to one page and the course's own page
         # was not among them.
-        targets = re.findall(r'<a href="([^"]+)"', self.nav)
+        targets = re.findall(r'<a [^>]*href="([^"]+)"', self.nav)
         self.assertEqual(
             len(targets), len(set(targets)), f"duplicate destinations: {targets}"
         )

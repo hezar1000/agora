@@ -18,19 +18,19 @@
 
   <form method="post" style="margin-top: 18px;">
     {% csrf_token %}
-    <label for="code" class="sr-only">Six-digit code</label>
+    <label for="code" class="visually-hidden">Six-digit code</label>
     <input id="code" name="code" value="{{ code }}" inputmode="numeric"
            autocomplete="off" maxlength="6" required
            class="form-control"
            style="font-size: 34px; text-align: center; letter-spacing: 8px; height: 60px; margin-bottom: 10px;"
            placeholder="000000">
     {% if not member_account %}
-    <label for="name" class="sr-only">Your name</label>
+    <label for="name" class="visually-hidden">Your name</label>
     <input id="name" name="name" required class="form-control"
            style="font-size: 17px; text-align: center; height: 46px; margin-bottom: 14px;"
            placeholder="Your name" maxlength="40">
     {% endif %}
-    <button type="submit" class="btn btn-primary btn-lg btn-block">Join</button>
+    <button type="submit" class="btn btn-primary btn-lg w-100">Join</button>
   </form>
 </main>
 {% endblock %}

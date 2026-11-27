@@ -28,7 +28,7 @@
       {% csrf_token %}
       <button type="submit"
               name="view-saved-polls"
-              class="btn {% if view_saved_polls %}btn-primary{% endif %}">
+              class="btn {% if view_saved_polls %}btn-primary{% else %}btn-light border{% endif %}">
         View Past Poll Results
       </button>
     </form>

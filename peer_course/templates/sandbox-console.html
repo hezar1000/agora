@@ -50,14 +50,14 @@
       {% csrf_token %}
       Phone microphone: <strong>{% if course.classroom_microphone %}on{% else %}off{% endif %}</strong><br>
       <input type="hidden" name="on" value="{% if course.classroom_microphone %}0{% else %}1{% endif %}">
-      <button type="submit" class="btn btn-default btn-xs">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">
         {% if course.classroom_microphone %}Turn off{% else %}Turn on{% endif %}
       </button>
     </form>
     <form method="post" action="{% url 'course:sandbox_end' cid=course.id %}"
           onsubmit="return confirm('Delete this demonstration class and everything in it?');">
       {% csrf_token %}
-      <button type="submit" class="btn btn-default">End now</button>
+      <button type="submit" class="btn btn-outline-secondary">End now</button>
     </form>
   </div>
 

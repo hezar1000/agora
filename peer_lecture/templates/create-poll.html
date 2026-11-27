@@ -33,10 +33,13 @@ input.placeholder-text,
 <head>
     <meta charset="UTF-8">
     <title>Create/Edit Poll</title>
-    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
+    <link href="{% static 'css/agora.css' %}" rel="stylesheet">
     <link href="{% static 'css/quilljs/quilljs.com_1.3.6_quill.snow.css' %}" rel="stylesheet">
-    <script src="{% static 'js/jquery.min.js' %}"></script>
-    <script src="{% static 'js/bootstrap.min.js' %}"></script>
+    <script src="{% static 'vendor/jquery-3.7.1/jquery.min.js' %}"></script>
+    <script src="{% static 'vendor/bootstrap-5.3.8/bootstrap.bundle.min.js' %}"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quilljs-markdown@1.2.0/dist/quilljs-markdown-common-style.css"
           integrity="sha384-Trc1j6y9oGI/takMHFkrxtEo8kEkH2SCkKtvEheh6D4h+zA7zUdvQ12yKz0KIs/n"
           crossorigin="anonymous">
@@ -75,59 +78,48 @@ input.placeholder-text,
                 <div class="options-container">
                     {% if not edit_poll %}
                     <input type="radio" id="optionNotAnom" name="options-anonymity" value="true">
-                    <label class="btn btn-default" for="optionNotAnom">Save only Participation</label>
+                    <label class="btn btn-outline-secondary" for="optionNotAnom">Save only Participation</label>
 
                     <input type="radio" id="optionAnom" name="options-anonymity" value="false" checked>
-                    <label class="btn btn-default" for="optionAnom">Save Participation and Answer</label>
+                    <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
                     {% else %}
                     <input type="radio" id="optionNotAnom" name="options-anonymity" value="true" {% if edit_poll.dont_save_answer %} checked {% endif %}>
-                    <label class="btn btn-default" for="optionNotAnom">Save only Participation</label>
+                    <label class="btn btn-outline-secondary" for="optionNotAnom">Save only Participation</label>
 
                     <input type="radio" id="optionAnom" name="options-anonymity" value="false" {% if not edit_poll.dont_save_answer %} checked {% endif %}>
-                    <label class="btn btn-default" for="optionAnom">Save Participation and Answer</label>
+                    <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
                     {% endif %}
                 </div>
             </fieldset>
 
             <fieldset>
             <legend>Poll Mode</legend>
-            <div class="btn-group" data-toggle="buttons">
-                
-                <label class="btn btn-default {% if not edit_poll or edit_poll.poll_type == 'iclicker' %}active{% endif %}">
-                    <input aria-label="Pollmode" type="radio" name="pollMode" value="iclicker" onchange="togglePollMode(true)" autocomplete="off" {% if not edit_poll or edit_poll.poll_type == 'iclicker' %}checked{% endif %}> iClicker
-                </label>
-                
-                <label class="btn btn-default {% if edit_poll.poll_type == 'standard' %}active{% endif %}">
-                    <input type="radio" name="pollMode" value="standard" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'standard' %}checked{% endif %}> Likert
-                </label>
-                
-                <label class="btn btn-default {% if edit_poll.poll_type == 'numerical' %}active{% endif %}">
-                    <input type="radio" name="pollMode" value="numerical" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'numerical' %}checked{% endif %}> Numerical
-                </label>
-                
-                <label class="btn btn-default participation-btn {% if edit_poll.poll_type == 'list' %}active{% endif %}">
-                    <input aria-label="Pollmode" type="radio" name="pollMode" value="list" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'list' %}checked{% endif %}> Participation
-                </label>
-                
-                <label class="btn btn-default {% if edit_poll.poll_type == 'text' %}active{% endif %}">
-                    <input type="radio" name="pollMode" value="text" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'text' %}checked{% endif %}> Text Response
-                </label>
-
+            <div class="btn-group" role="group" aria-label="Poll mode">
+                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-iclicker" value="iclicker" onchange="togglePollMode(true)" autocomplete="off" {% if not edit_poll or edit_poll.poll_type == 'iclicker' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary" for="poll-mode-iclicker">iClicker</label>
+                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-standard" value="standard" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'standard' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary" for="poll-mode-standard">Likert</label>
+                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-numerical" value="numerical" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'numerical' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary" for="poll-mode-numerical">Numerical</label>
+                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-list" value="list" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'list' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary participation-btn" for="poll-mode-list">Participation</label>
+                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-text" value="text" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'text' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary" for="poll-mode-text">Text Response</label>
             </div>
         </fieldset>
 
             <fieldset id="text-section" style="display: none;">
     <p>Open-ended text response poll. Students can type a response within the specified word count range. The text input will automatically trigger the keyboard on mobile devices.</p>
-    <div class="form-group" style="margin-top: 15px;">
+    <div class="mb-3" style="margin-top: 15px;">
         <label for="text-min-words" class="col-md-4 col-form-label">Minimum Word Count:</label>
         <div class="col-md-4">
             <input type="number" id="text-min-words" name="text-min-words" class="form-control" 
                    value="{% if edit_poll and edit_poll.poll_type == 'text' %}{{ edit_poll.min_word_count|default:1 }}{% else %}1{% endif %}" 
                    min="1" required>
-            <small class="help-block">Minimum: 1 word</small>
+            <small class="form-text">Minimum: 1 word</small>
         </div>
     </div>
-    <div class="form-group">
+    <div class="mb-3">
         <label for="text-max-words" class="col-md-4 col-form-label">Maximum Word Count:</label>
         <div class="col-md-4">
             <input type="number" id="text-max-words" name="text-max-words" class="form-control" 
@@ -142,38 +134,38 @@ input.placeholder-text,
     <div class="list-buttons-container" style="margin-top:10px;">
 
         <div class="list-button-group">
-            <input type="radio" id="target-list-1" name="target-list" value="1" autocomplete="off" class="hidden">
+            <input type="radio" id="target-list-1" name="target-list" value="1" autocomplete="off" class="btn-check">
             <label id="label-list-green" for="target-list-1" class="btn" style="background:#5cb85c; color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.0 }}{% else %}Green{% endif %}</span>
             </label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editListLabelInline('label-list-green','input-list-green')"></span>
+            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-green','input-list-green')"></span>
             <input type="hidden" id="input-list-green" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.0 }}{% else %}Green{% endif %}">
         </div>
 
         <div class="list-button-group">
-            <input type="radio" id="target-list-2" name="target-list" value="2" autocomplete="off" class="hidden">
+            <input type="radio" id="target-list-2" name="target-list" value="2" autocomplete="off" class="btn-check">
             <label id="label-list-blue" for="target-list-2" class="btn list-label" style="background:#337ab7; color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.1 }}{% else %}Blue{% endif %}</span>
             </label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editListLabelInline('label-list-blue','input-list-blue')"></span>
+            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-blue','input-list-blue')"></span>
             <input type="hidden" id="input-list-blue" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.1 }}{% else %}Blue{% endif %}">
         </div>
 
         <div class="list-button-group">
-            <input type="radio" id="target-list-3" name="target-list" value="3" autocomplete="off" class="hidden">
+            <input type="radio" id="target-list-3" name="target-list" value="3" autocomplete="off" class="btn-check">
             <label id="label-list-red" for="target-list-3" class="btn list-label" style="background:#d9534f; color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.2 }}{% else %}Red{% endif %}</span>
             </label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editListLabelInline('label-list-red','input-list-red')"></span>
+            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-red','input-list-red')"></span>
             <input type="hidden" id="input-list-red" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.2 }}{% else %}Red{% endif %}">
         </div>
 
         <div class="list-button-group">
-            <input type="radio" id="target-list-4" name="target-list" value="4" autocomplete="off" class="hidden">
+            <input type="radio" id="target-list-4" name="target-list" value="4" autocomplete="off" class="btn-check">
             <label id="label-list-yellow" for="target-list-4" class="btn list-label" style="background:#f0ad4e; color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.3 }}{% else %}Yellow{% endif %}</span>
             </label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editListLabelInline('label-list-yellow','input-list-yellow')"></span>
+            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-yellow','input-list-yellow')"></span>
             <input type="hidden" id="input-list-yellow" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.3 }}{% else %}Yellow{% endif %}">
         </div>
         
@@ -189,9 +181,9 @@ input.placeholder-text,
         </label>
  <label for="enforce-one-answer" class="switch-label">
         Single choice only
-        <span class="glyphicon glyphicon-question-sign help-icon"
-              data-toggle="tooltip"
-              data-placement="right"
+        <span class="bi bi-question-circle-fill help-icon"
+              data-bs-toggle="tooltip"
+              data-bs-placement="right"
               title="When enabled, participants will only be able to select one answer from the list.">
         </span>
     </label>                </div>
@@ -201,38 +193,38 @@ input.placeholder-text,
         {% if edit_poll %}
             {% for answer in edit_poll.answer_options %}
                 <input type="checkbox" id="answer{{ forloop.counter }}" name="answer" value="{{ answer }}" {% if answer in edit_poll.answer %} checked {% endif %}>
-                <label id="label-answer{{ forloop.counter }}" class="btn btn-default" for="answer{{ forloop.counter }}">
+                <label id="label-answer{{ forloop.counter }}" class="btn btn-outline-secondary" for="answer{{ forloop.counter }}">
                     {{ answer }}
                 </label>
-                <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editOptionName('label-answer{{ forloop.counter }}')">
+                <span class="bi bi-pencil edit-pencil" onclick="editOptionName('label-answer{{ forloop.counter }}')">
                 </span>
             {% endfor %}
 
         {% else %}
             <input type="checkbox" id="answer1" name="answer" value="Strongly disagree">
-            <label id="label-answer1" class="btn btn-default" for="answer1">Strongly disagree</label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editOptionName('label-answer1')"></span>
+            <label id="label-answer1" class="btn btn-outline-secondary" for="answer1">Strongly disagree</label>
+            <span class="bi bi-pencil edit-pencil" onclick="editOptionName('label-answer1')"></span>
 
             <input type="checkbox" id="answer2" name="answer" value="Disagree">
-            <label id="label-answer2" class="btn btn-default" for="answer2">Disagree</label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editOptionName('label-answer2')"></span>
+            <label id="label-answer2" class="btn btn-outline-secondary" for="answer2">Disagree</label>
+            <span class="bi bi-pencil edit-pencil" onclick="editOptionName('label-answer2')"></span>
             
             <input type="checkbox" id="answer3" name="answer" value="Neutral">
-            <label id="label-answer3" class="btn btn-default" for="answer3">Neutral</label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editOptionName('label-answer3')"></span>
+            <label id="label-answer3" class="btn btn-outline-secondary" for="answer3">Neutral</label>
+            <span class="bi bi-pencil edit-pencil" onclick="editOptionName('label-answer3')"></span>
 
             <input type="checkbox" id="answer4" name="answer" value="Agree">
-            <label id="label-answer4" class="btn btn-default" for="answer4">Agree</label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editOptionName('label-answer4')"></span>
+            <label id="label-answer4" class="btn btn-outline-secondary" for="answer4">Agree</label>
+            <span class="bi bi-pencil edit-pencil" onclick="editOptionName('label-answer4')"></span>
 
             <input type="checkbox" id="answer5" name="answer" value="Strongly agree">
-            <label id="label-answer5" class="btn btn-default" for="answer5">Strongly agree</label>
-            <span class="glyphicon glyphicon-pencil edit-pencil" onclick="editOptionName('label-answer5')"></span>
+            <label id="label-answer5" class="btn btn-outline-secondary" for="answer5">Strongly agree</label>
+            <span class="bi bi-pencil edit-pencil" onclick="editOptionName('label-answer5')"></span>
         {% endif %}
 
         <div id="add-remove-poll-answers" class="btn-group">
-            <span onclick="addAnswerOption()" class="btn btn-default glyphicon glyphicon-plus" title="Add Answer"></span>
-            <span onclick="removeAnswerOption()" class="btn btn-default glyphicon glyphicon-minus" title="Remove Answer"></span>
+            <span onclick="addAnswerOption()" class="btn btn-outline-secondary bi bi-plus-lg" title="Add Answer"></span>
+            <span onclick="removeAnswerOption()" class="btn btn-outline-secondary bi bi-dash-lg" title="Remove Answer"></span>
         </div>
         
         {% if edit_poll %}
@@ -279,7 +271,7 @@ input.placeholder-text,
 
     <script>
 document.addEventListener('DOMContentLoaded', function () {
-    $('[data-toggle="tooltip"]').tooltip();  
+    $('[data-bs-toggle="tooltip"]').tooltip();  
 });
 </script>
 
@@ -340,8 +332,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const newLabelTxt = `Option ${newIndex}`;
 
         const $checkbox = $(`<input type="checkbox" id="${newCheckboxId}" name="answer" value="${newLabelTxt}">`);
-        const $label = $(`<label id="${newLabelId}" class="btn btn-default" for="${newCheckboxId}">${newLabelTxt}</label>`);
-        const $pencil = $(`<span class="glyphicon glyphicon-pencil edit-pencil" onclick="editOptionName('${newLabelId}')"></span>`);
+        const $label = $(`<label id="${newLabelId}" class="btn btn-outline-secondary" for="${newCheckboxId}">${newLabelTxt}</label>`);
+        const $pencil = $(`<span class="bi bi-pencil edit-pencil" onclick="editOptionName('${newLabelId}')"></span>`);
 
         $("#add-remove-poll-answers").before($checkbox, $label, $pencil);
 
@@ -359,7 +351,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const lastId = $lastCheckbox.attr("id");
         
         const $lastLabel = $(`label[for='${lastId}']`);
-        const $lastPencil = $lastLabel.next(".glyphicon-pencil");
+        const $lastPencil = $lastLabel.next(".bi-pencil");
 
         $lastCheckbox.remove();
         $lastLabel.remove();

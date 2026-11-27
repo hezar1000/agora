@@ -20,7 +20,7 @@ class SharedCourseUiTests(SimpleTestCase):
         self.assertTrue((TEMPLATES / "blocks" / "course-admin-style.html").exists())
 
     def test_it_does_not_use_classes_from_other_frameworks(self):
-        # This page is Bootstrap 3. `ui container` is Semantic UI and `ml-2` is
+        # This page is Bootstrap 5. `ui container` is Semantic UI and `ml-2` is
         # Bootstrap 4, so both were inert: they looked like layout but did
         # nothing at all.
         self.assertNotIn('class="ui container"', self.source)

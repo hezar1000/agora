@@ -43,18 +43,11 @@
 </script>
   
 
-{% comment %}
-  The question-mark icons in the hand-built sections below are Font Awesome,
-  and nothing else on the page loads it.
-{% endcomment %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"
-      integrity="sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN"
-      crossorigin="anonymous">
 {% include "blocks/settings-style.html" %}
 {% include "blocks/lecture-style.html" %}
 <div class="container">
   <div class="row">
-    <div class="col-md-10 col-md-offset-1">
+    <div class="col-md-10 offset-md-1">
 
       <header class="settings-header">
         <h1 class="settings-header__title">Course settings</h1>
@@ -138,8 +131,8 @@
         </div>
       {% endif %}
 
-      <div class="form-group row">
-        <label class="col-md-4 col-form-label text-md-right"
+      <div class="mb-3 row">
+        <label class="col-md-4 col-form-label text-md-end"
                for="{{ scheme_form.preset.id_for_label }}">
           {{ scheme_form.preset.label }}
         </label>
@@ -151,8 +144,8 @@
 
       <fieldset>
         <legend class="h6">What counts in a lecture</legend>
-        <div class="form-group row">
-          <label class="col-md-4 col-form-label text-md-right" for="id_included_lists">
+        <div class="mb-3 row">
+          <label class="col-md-4 col-form-label text-md-end" for="id_included_lists">
             Queues that count
           </label>
           <div class="col-md-6">
@@ -182,8 +175,8 @@
         </div>
         {% for field in scheme_form %}
           {% if field.name == "raise_value" or field.name == "speak_bonus" or field.name == "lecture_cap" %}
-            <div class="form-group row">
-              <label class="col-md-4 col-form-label text-md-right"
+            <div class="mb-3 row">
+              <label class="col-md-4 col-form-label text-md-end"
                      for="{{ field.id_for_label }}">{{ field.label }}</label>
               <div class="col-md-6">
                 {{ field }}
@@ -197,8 +190,8 @@
             </div>
           {% endif %}
           {% if field.name == "bonus_after_speaking" %}
-            <div class="form-group row">
-              <div class="col-md-6 col-md-offset-4">
+            <div class="mb-3 row">
+              <div class="col-md-6 offset-md-4">
                 <div class="checkbox">
                   <label>{{ field }} {{ field.help_text }}</label>
                 </div>
@@ -215,8 +208,8 @@
         <legend class="h6">How lectures add up</legend>
         {% for field in scheme_form %}
           {% if field.name == "lectures_expected" or field.name == "dropped_lectures" %}
-            <div class="form-group row">
-              <label class="col-md-4 col-form-label text-md-right"
+            <div class="mb-3 row">
+              <label class="col-md-4 col-form-label text-md-end"
                      for="{{ field.id_for_label }}">{{ field.label }}</label>
               <div class="col-md-6">
                 {{ field }}
@@ -234,8 +227,8 @@
             the fields it qualifies rather than as a labelled control.
           {% endcomment %}
           {% if field.name == "volume_excludes_covered" %}
-            <div class="form-group row">
-              <div class="col-md-6 col-md-offset-4">
+            <div class="mb-3 row">
+              <div class="col-md-6 offset-md-4">
                 <div class="checkbox">
                   <label>{{ field }} {{ field.help_text }}</label>
                 </div>
@@ -262,8 +255,8 @@
           {% endfor %}
           {% for hidden in rubric.hidden_fields %}{{ hidden }}{% endfor %}
           {% for field in rubric.visible_fields %}
-            <div class="form-group row">
-              <label class="col-md-4 col-form-label text-md-right"
+            <div class="mb-3 row">
+              <label class="col-md-4 col-form-label text-md-end"
                      for="{{ field.id_for_label }}">{{ field.label }}</label>
               <div class="col-md-8">
                 {{ field }}
@@ -412,7 +405,7 @@
             </div>
             {% if subform.instance.pk %}
               <div class="pattern-editor__actions">
-                <button type="button" class="btn btn-default btn-sm"
+                <button type="button" class="btn btn-outline-secondary btn-sm"
                         onclick="deleteSession('{{ subform.instance.pk }}')">
                   Remove this pattern
                 </button>
@@ -435,7 +428,7 @@
       {% if lecture_formset.forms %}
         <div class="table-responsive">
           <table class="table lecture-table" id="lectures-table">
-            <caption class="sr-only">Lectures in this course, earliest first</caption>
+            <caption class="visually-hidden">Lectures in this course, earliest first</caption>
             <thead>
               <tr>
                 <th scope="col">Date</th>
@@ -448,14 +441,14 @@
               {% for lecture in lecture_formset %}
                 <tr class="{% if lecture.instance.cancelled %}lecture-row--cancelled{% elif not lecture.instance.counts_for_participation %}lecture-row--ungraded{% endif %}">
                   {% for hidden in lecture.hidden_fields %}{{ hidden }}{% endfor %}
-                  <th scope="row" class="font-weight-normal lecture-table__date">
+                  <th scope="row" class="fw-normal lecture-table__date">
                     {{ lecture.instance.session_date|date:"D j M Y" }}
                     <span class="text-muted d-block small">
                       {{ lecture.instance.start_time_pst|time:"H:i" }}&ndash;{{ lecture.instance.end_time_pst|time:"H:i" }}
                     </span>
                   </th>
                   <td>
-                    <label class="sr-only" for="{{ lecture.name.id_for_label }}">
+                    <label class="visually-hidden" for="{{ lecture.name.id_for_label }}">
                       Name for the lecture on {{ lecture.instance.session_date|date:"j M Y" }}
                     </label>
                     {{ lecture.name }}
@@ -464,13 +457,13 @@
                     {% endif %}
                   </td>
                   <td class="lecture-table__flag" data-label="Counts toward the grade">
-                    <label class="sr-only" for="{{ lecture.counts_for_participation.id_for_label }}">
+                    <label class="visually-hidden" for="{{ lecture.counts_for_participation.id_for_label }}">
                       Count the lecture on {{ lecture.instance.session_date|date:"j M Y" }} toward the grade
                     </label>
                     {{ lecture.counts_for_participation }}
                   </td>
                   <td class="lecture-table__flag" data-label="No lecture">
-                    <label class="sr-only" for="{{ lecture.cancelled.id_for_label }}">
+                    <label class="visually-hidden" for="{{ lecture.cancelled.id_for_label }}">
                       There is no lecture on {{ lecture.instance.session_date|date:"j M Y" }}
                     </label>
                     {{ lecture.cancelled }}

@@ -276,7 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <span class="instance-date">${instance.date}</span>
                                     <div class="instance-actions">
                                         ${csvLink}
-                                        <span class="glyphicon glyphicon-chevron-down graph-toggle-icon"
+                                        <span class="bi bi-chevron-down graph-toggle-icon"
                                             data-instance-id="${instance.id}"
                                             title="Show/Hide Graph"></span>
                                     </div>
@@ -380,8 +380,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const graphContainer = document.getElementById(`graph-container-${instanceId}`);
             const canvas = document.getElementById(`chart-for-instance-${instanceId}`);
 
-            target.classList.toggle('glyphicon-chevron-down');
-            target.classList.toggle('glyphicon-chevron-up');
+            target.classList.toggle('bi-chevron-down');
+            target.classList.toggle('bi-chevron-up');
             
             const isGraphHidden = graphContainer.style.display !== 'block';
             graphContainer.style.display = isGraphHidden ? 'block' : 'none';

@@ -19,13 +19,13 @@ export class AudioDiagnostics {
     this.text.dataset.audioDetails = '';
     this.text.style.cssText = 'white-space:pre-wrap;font-size:12px;margin:8px 0;';
     const copy = document.createElement('button');
-    copy.type = 'button'; copy.className = 'btn btn-default'; copy.textContent = 'Copy audio details';
+    copy.type = 'button'; copy.className = 'btn btn-outline-secondary'; copy.textContent = 'Copy audio details';
     copy.onclick = async () => {
       try { await navigator.clipboard.writeText(this.text.textContent); copy.textContent = 'Copied'; }
       catch (_) { copy.textContent = 'Select and copy the details above'; }
     };
     this.relayButton = document.createElement('button');
-    this.relayButton.type = 'button'; this.relayButton.className = 'btn btn-default';
+    this.relayButton.type = 'button'; this.relayButton.className = 'btn btn-outline-secondary';
     this.relayButton.textContent = 'Try server relay';
     this.relayButton.style.marginLeft = '8px';
     this.relayButton.title = 'Use this if direct audio sounds delayed. The student microphone stays on.';

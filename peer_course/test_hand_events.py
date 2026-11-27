@@ -281,7 +281,8 @@ class BulkUpdateGuardTests(TestCase):
         views = Path(__file__).resolve().parent.parent / "peer_home" / "views.py"
         examined = 0
         for index, line in enumerate(views.read_text().splitlines(), start=1):
-            if not re.search(r"\.update\(hand_up", line):
+            # The per-list views share one helper, which spreads its fields in.
+            if not re.search(r"\.update\((hand_up|\*\*\{field: is_open)", line):
                 continue
             examined += 1
             with self.subTest(line=index):

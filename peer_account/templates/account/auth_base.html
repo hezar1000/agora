@@ -1,0 +1,25 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Agora{% endblock %}</title>
+  <link href="{% static 'images/hand_raise.png' %}" type="image/x-icon" rel="shortcut icon"/>
+  <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
+  <style>
+    body { background: #002145; }
+    .auth-column { max-width: 450px; min-height: 100vh; margin: 0 auto; padding: 2em 16px;
+                   display: flex; flex-direction: column; justify-content: center; }
+    .auth-card { padding: 1.25rem; margin-bottom: 1rem; }
+    .auth-note { color: rgba(0, 0, 0, .6); }
+  </style>
+</head>
+<body>
+<main class="auth-column">
+  <div class="card auth-card">
+    {% block card %}{% endblock %}
+  </div>
+  {% block below %}{% endblock %}
+</main>
+</body>
+</html>

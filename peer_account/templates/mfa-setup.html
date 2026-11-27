@@ -1,9 +1,9 @@
 {% extends "form_simp_base.html" %}
 {% block content %}
 <div class="container-fluid">
-  <div class="col-md-8 col-md-offset-2">
+  <div class="col-md-8 offset-md-2">
 
-    <div class="page-header">
+    <div class="pb-2 mt-4 mb-3 border-bottom">
       <h2>{% if replacing %}Replace your authenticator{% else %}Set up two-factor authentication{% endif %}</h2>
     </div>
 
@@ -31,13 +31,13 @@
     <form method="post" action="{% url 'account:mfa_setup' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
-      <div class="form-group">
+      <div class="mb-3">
         <label for="token">Enter the six digits the app is showing now</label>
         <input type="text" class="form-control" id="token" name="token"
                inputmode="numeric" autocomplete="one-time-code"
                pattern="[0-9 ]*" maxlength="9" required autofocus
                style="max-width:12em; font-size:1.4em; letter-spacing:3px;">
-        <p class="help-block">
+        <p class="form-text">
           Nothing is switched on until a code from your app has been checked,
           so a QR you never managed to scan cannot lock you out.
         </p>

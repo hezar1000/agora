@@ -34,15 +34,12 @@
   display: inline-block;
   vertical-align: middle;
 }
-.form-group {
-  margin-bottom: 1rem; 
-}
-.form-group.row {
+.row.mb-3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
 }
-.form-group .col-md-6 {
+.row.mb-3 .col-md-6 {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;

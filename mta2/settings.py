@@ -131,6 +131,10 @@ CSRF_TRUSTED_ORIGINS = csrf_trusted_origins_for_hosts(ALLOWED_HOSTS)
 SESSION_COOKIE_SECURE = not ALLOW_INSECURE_LOCAL_DEFAULTS
 CSRF_COOKIE_SECURE = not ALLOW_INSECURE_LOCAL_DEFAULTS
 SESSION_COOKIE_HTTPONLY = True
+# Every request reads its session. Served from the cache (Redis in production)
+# and written through to the database, so a lecture hall's status checks stop
+# costing one PostgreSQL query each, and a Redis restart loses nobody's login.
+SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_SSL_REDIRECT = not ALLOW_INSECURE_LOCAL_DEFAULTS
@@ -369,6 +373,23 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/1.10/howto/static-files/
 STATIC_URL = "/static/"
 STATIC_ROOT = os.environ.get("DJANGO_STATIC_ROOT", os.path.join(BASE_DIR, "staticfiles"))
+
+# collectstatic names each file after a hash of its contents and rewrites the
+# references to it, so nginx can let browsers keep them for a year (see
+# deploy/nginx.conf). It needs a collected manifest, which a checkout under
+# test does not have, so local and test runs keep the plain storage;
+# DJANGO_STATIC_MANIFEST=1 turns it on there to check that collection works.
+STATIC_MANIFEST = env_bool("DJANGO_STATIC_MANIFEST", default=not ALLOW_INSECURE_LOCAL_DEFAULTS)
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+            if STATIC_MANIFEST
+            else "django.contrib.staticfiles.storage.StaticFilesStorage"
+        )
+    },
+}
 
 # For serving files
 ENV_PATH = os.path.abspath(os.path.dirname(__file__))

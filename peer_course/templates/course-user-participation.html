@@ -31,7 +31,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="ui container" id="main-content">
+<main class="container" id="main-content">
   <header class="grade-header">
     <h1>Participation</h1>
     <p class="text-muted">{{ course.displayname }} &middot; {{ coursemember.get_user_fullname }}</p>
@@ -110,7 +110,7 @@
       <details class="grade-section">
         <summary>Lecture by lecture, as a table</summary>
         <div class="table-responsive">
-          <table class="ui celled table lecture-table">
+          <table class="table table-bordered lecture-table">
             <thead>
               <tr>
                 <th>Lecture</th>
@@ -190,7 +190,7 @@
     <section aria-labelledby="session-grades-heading">
       <h2 id="session-grades-heading">Grade by lecture</h2>
       <div class="table-responsive">
-        <table class="ui celled table">
+        <table class="table table-bordered">
           <thead>
             <tr><th>Lecture</th><th>Grade</th></tr>
           </thead>
@@ -214,7 +214,7 @@
       instructor called on someone while it was up.
     </p>
     <div class="table-responsive">
-      <table class="ui celled table">
+      <table class="table table-bordered">
         <thead>
           <tr><th>Date and time</th><th>Lecture</th><th>List</th><th>Result</th></tr>
         </thead>

@@ -20,10 +20,15 @@ class LoginPageTests(SimpleTestCase):
         self.assertNotIn("UBC Students: log in with CWL", self.source)
 
     def test_cwl_is_the_only_thing_presented_as_a_button(self):
-        buttons = re.findall(r'class="ui[^"]*button"', self.source)
-        for button in buttons:
-            with self.subTest(button=button):
-                self.assertNotIn("fluid basic", button)
+        # One primary button on the sign-in page, and it is CWL. The local
+        # routes are links on the page background, not competing buttons.
+        page = render_to_string(
+            "user-signup-and-login.html",
+            {"is_login": True, "SIGNUP_ENABLED": True, "GUEST_SESSIONS_ENABLED": True},
+        )
+        primary = re.findall(r'<button[^>]*class="[^"]*btn-primary[^"]*"[^>]*>(.*?)</button>', page, re.S)
+        self.assertEqual(len(primary), 1, primary)
+        self.assertIn("Log in with CWL", primary[0])
 
     def test_local_account_routes_are_labelled_as_cwl_fallbacks(self):
         self.assertIn("Not a UBC student, or is CWL not working?", self.source)
@@ -38,7 +43,7 @@ class LoginPageTests(SimpleTestCase):
         # :hover making it worse by going to pure white. Every other assertion
         # in this file passed the whole time, because none of them asked where
         # the thing actually was.
-        card = self.source.index('<div class="ui stacked segment">')
+        card = self.source.index('<div class="card login-card">')
         toggle = self.source.index('id="toggle-local-login"')
         self.assertLess(card, toggle)
         between = self.source[card:toggle]
@@ -57,11 +62,16 @@ class LoginPageTests(SimpleTestCase):
         self.assertRegex(self.source, r'<button type="submit"[^>]*>Login with \w+ Account</button>')
 
     def test_signup_rules_are_not_applied_to_the_login_form(self):
-        # The rules include a six-character minimum on `password`, and the login
-        # form has a field of that name: applying them there locks out any
-        # legacy account with a shorter password.
-        self.assertIn("$('#signup-form').form({", self.source)
-        self.assertNotIn("$('.ui.form').form({", self.source)
+        # The rules include a minimum length on `password`, and the login form
+        # has a field of that name: applying them there locks out any legacy
+        # account with a shorter password.
+        login = self.source[self.source.index('<form id="login-form"'):]
+        login = login[: login.index("</form>")]
+        signup = self.source[self.source.index('<form id="signup-form"'):]
+        signup = signup[: signup.index("</form>")]
+        self.assertNotIn("minlength", login)
+        self.assertNotIn("pattern=", login)
+        self.assertRegex(signup, r'name="password"[^>]*minlength="8"')
 
     def test_it_is_still_a_real_button_for_keyboard_and_screen_readers(self):
         # Styled as a link, but a link that goes nowhere is not a link.

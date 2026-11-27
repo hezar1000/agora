@@ -1,6 +1,6 @@
 <div class="container-fluid">
   
-  <div class="col-md-10 col-md-offset-1">
+  <div class="col-md-10 offset-md-1">
 
       <h3>Instructors</h3>
 
@@ -10,7 +10,7 @@
         </div>      
       {% else %}
 
-      <div class="panel panel-default"> 
+      <div class="card"> 
         <table class="table table-striped table-bordered"> 
           
           <thead> 
@@ -35,14 +35,14 @@
                     {% if user.id != request_user.id %}
                       <form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" onsubmit="return confirm('Remove this user from the course?');">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-danger btn-xs" aria-label="Remove instructor">
-                          <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>
+                        <button type="submit" class="btn btn-danger btn-sm" aria-label="Remove instructor">
+                          <span class="bi bi-trash" aria-hidden="true"></span>
                         </button>
                       </form>
                     {% endif %}
                     <a href="{% url 'account:edit' user.id %}"
-                      class="btn btn-primary btn-xs">
-                      <span class="glyphicon glyphicon-pencil"></span>
+                      class="btn btn-primary btn-sm">
+                      <span class="bi bi-pencil"></span>
                     </a>
                 {% endif %}
               </tr>
@@ -64,7 +64,7 @@
         </div>      
       {% else %}
 
-      <div class="panel panel-default"> 
+      <div class="card"> 
         <table class="table table-striped table-bordered"> 
           
           <thead> 
@@ -87,13 +87,13 @@
                 {% if is_instructor %}
                   <td><form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" onsubmit="return confirm('Remove this user from the course?');">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-danger btn-xs" aria-label="Remove teaching assistant">
-                      <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>
+                    <button type="submit" class="btn btn-danger btn-sm" aria-label="Remove teaching assistant">
+                      <span class="bi bi-trash" aria-hidden="true"></span>
                     </button>
                     </form>
                     <a href="{% url 'account:edit' user.id %}"
-                      class="btn btn-primary btn-xs">
-                      <span class="glyphicon glyphicon-pencil"></span>
+                      class="btn btn-primary btn-sm">
+                      <span class="bi bi-pencil"></span>
                     </a>
                   </td>
                 {% endif %}
@@ -115,7 +115,7 @@
         </div>      
       {% else %}
 
-      <div class="panel panel-default"> 
+      <div class="card"> 
         <table class="table table-striped table-bordered"> 
           
           <thead> 
@@ -139,13 +139,13 @@
                   <td>
                     <form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" onsubmit="return confirm('Remove this user from the course?');">
                       {% csrf_token %}
-                      <button type="submit" class="btn btn-danger btn-xs" aria-label="Remove student">
-                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>
+                      <button type="submit" class="btn btn-danger btn-sm" aria-label="Remove student">
+                        <span class="bi bi-trash" aria-hidden="true"></span>
                       </button>
                     </form>
                     <a href="{% url 'account:edit' user.id %}"
-                      class="btn btn-primary btn-xs">
-                      <span class="glyphicon glyphicon-pencil"></span>
+                      class="btn btn-primary btn-sm">
+                      <span class="bi bi-pencil"></span>
                     </a>
                   </td>
                   
@@ -159,43 +159,68 @@
       {% endif %}
     
     {% if is_instructor %}
-      <div class="page-header">
+      <div class="pb-2 mt-4 mb-3 border-bottom">
         <h3>Add a user</h3>
       </div>
 
       <form method="post" action="/course/{{ course.id }}/add_user/">
         {% csrf_token %}
 
-        <div class="form-group row">
-            <label for="id_user" class="col-md-2 col-form-label">User:</label> 
+        <div class="mb-3 row">
+            <label for="user_input" class="col-md-2 col-form-label">User:</label> 
 
             <div class="col-md-3">
-                <input aria-label="Search by user email" id="user_input" type="text" placeholder="Search by user email" required form-control />
-                <input type="hidden" id="actual_user_input" name="user" type="text" value="" />
-                <!-- <select name="user" required class="form-control" id="id_user">
-                    <option value="" selected>---------</option>
-                    {% for user in users %}
-                        <option value="{{ user.id }}">
-                            {{ user.first_name }} {{ user.last_name}} ({{ user.username }})
-                        </option>
-                    {% endfor %}
-                </select> -->
+                <input aria-label="Search by user email" id="user_input" type="text" class="form-control"
+                       placeholder="Search by user email" list="user_options" autocomplete="off" required />
+                <datalist id="user_options"></datalist>
+                <input type="hidden" id="actual_user_input" name="user" value="" />
             </div>
             <script>
-              $(function() {
-                $("#user_input").autocomplete({
-                  source: "{% url 'account:get_unenrolled_users' course.id %}",
-                  minLength: 1,
-                  select: function (event, ui) {
-                    var selectedObj = ui.item;
-                    $("#actual_user_input").val(ui.item.id);
-                  }
+              // Suggest unenrolled users by email as the instructor types. The
+              // form posts the chosen user's id, so a typed address that was
+              // not picked from the suggestions is refused before submitting.
+              (function () {
+                var input = document.getElementById("user_input");
+                var chosen = document.getElementById("actual_user_input");
+                var options = document.getElementById("user_options");
+                var source = "{% url 'account:get_unenrolled_users' course.id %}";
+                var idByEmail = new Map();
+                var timer = null;
+
+                function sync() {
+                  chosen.value = idByEmail.get(input.value) || "";
+                  input.setCustomValidity(chosen.value ? "" : "Choose a user from the suggestions.");
+                }
+
+                input.addEventListener("input", function () {
+                  sync();
+                  clearTimeout(timer);
+                  if (!input.value || chosen.value) return;
+                  timer = setTimeout(function () {
+                    fetch(source + "?term=" + encodeURIComponent(input.value), {
+                      credentials: "same-origin",
+                      headers: { "X-Requested-With": "XMLHttpRequest" }
+                    })
+                      .then(function (r) { return r.json(); })
+                      .then(function (users) {
+                        options.replaceChildren.apply(options, users.map(function (user) {
+                          idByEmail.set(user.label, user.id);
+                          var option = document.createElement("option");
+                          option.value = user.label;
+                          option.textContent = user.value;
+                          return option;
+                        }));
+                        sync();
+                      })
+                      .catch(function () {});
+                  }, 200);
                 });
-              });
+                sync();
+              })();
             </script>
         </div>
 
-        <div class="form-group row">
+        <div class="mb-3 row">
           <label for="id_role" class="col-md-2 col-form-label">Role:</label> 
           
           <div class="col-md-3">
@@ -209,7 +234,7 @@
           </div>
         </div>
         
-        <div class="form-group">
+        <div class="mb-3">
           <button type="submit" class="btn btn-primary">Add this user to the course</button>
         </div>
 

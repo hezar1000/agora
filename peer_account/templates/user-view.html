@@ -2,9 +2,9 @@
 {% block content %}
 
 <div class="container-fluid">
-  <div class="col-md-4 col-md-offset-4">
+  <div class="col-md-4 offset-md-4">
 
-    <div class="page-header">
+    <div class="pb-2 mt-4 mb-3 border-bottom">
       <h2>User {{ user.first_name }} {{ user.last_name }}</h2>
     </div>
 
@@ -21,7 +21,7 @@
     {% endif %}
 
     {% if request.user == user and user.has_usable_password %}
-      <a class="btn btn-default" href="{% url 'account:password_change' %}">
+      <a class="btn btn-outline-secondary" href="{% url 'account:password_change' %}">
         Change password
       </a>
     {% endif %}

@@ -878,18 +878,21 @@ class MFAASGIStackIntegrationTests(TransactionTestCase):
 
     @override_settings(WEBSOCKET_MFA_REVALIDATION_SECONDS=0)
     def test_real_open_socket_closes_after_its_session_is_logged_out(self):
-        from django.contrib.sessions.models import Session
+        from importlib import import_module
+
+        from django.conf import settings
 
         self.mark_session_verified()
         session_key = self.client.session.session_key
+        # Through the session engine, as logout does: sessions are cached, so
+        # deleting only the database row would leave the cached copy valid.
+        store = import_module(settings.SESSION_ENGINE).SessionStore()
 
         async def scenario():
             socket = self.socket()
             connected, _detail = await socket.connect()
             self.assertTrue(connected)
-            await database_sync_to_async(
-                Session.objects.filter(session_key=session_key).delete
-            )()
+            await database_sync_to_async(store.delete)(session_key)
             await get_channel_layer().group_send(
                 f"course_{self.course.pk}",
                 {

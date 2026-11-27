@@ -36,6 +36,17 @@ from peer_lecture.microphone import select_microphone_student
 from datetime import datetime, timedelta
 
 
+_LIST_NAMES = {1: "Green", 2: "Blue", 3: "Red", 4: "Yellow"}
+
+
+def _per_list_view(name, handler):
+    """A signed-in, course-scoped POST view that calls ``handler(request)``."""
+    def view(request):
+        return handler(request)
+    view.__name__ = view.__qualname__ = name
+    return staticmethod(login_required(chosen_course_required(require_POST(view))))
+
+
 class HomeViews:
     @staticmethod
     @login_required
@@ -343,6 +354,7 @@ class HomeViews:
 
 
     @staticmethod
+    @login_required
     @chosen_course_required
     def agora_dash(request):
         render_dict = dict()
@@ -857,36 +869,180 @@ class HomeViews:
 
 
 
+    # ---- The four lists ------------------------------------------------------
+    #
+    # Green, Blue, Red and Yellow are lists 1-4, stored in the columns named by
+    # hand_events.HAND_FIELDS. Each list used to have its own copy of every view
+    # below, differing only in the column; now there is one implementation per
+    # action and the per-list views at the end of the class are generated from
+    # it, so the URLs and view names the pages use are unchanged.
+
+    @staticmethod
+    def _broadcast(course_id, key, sender_pk):
+        async_to_sync(get_channel_layer().group_send)(
+            f"course_{course_id}",
+            {"type": "send_message", "key": key, "send_auth_id": sender_pk},
+        )
+
+    @staticmethod
+    def _raised_in(list_ids):
+        """A filter matching members whose hand is up in any of ``list_ids``."""
+        raised = Q()
+        for lid in list_ids:
+            raised |= Q(**{hand_events.HAND_FIELDS[lid]: True})
+        return raised
+
+    @staticmethod
+    def _set_lists_open(course, fields, is_open):
+        """Open or close lists for the room.
+
+        An instructor's hand field means "this list is open", and every
+        instructor's flag moves together. This is the only bulk update of a
+        hand field in these views: it bypasses the HandRaise hook, which is
+        safe only because instructors' hands are not recorded.
+        """
+        all_instructors = CourseMember.objects.filter(course=course, role="instructor")
+        all_instructors.update(**{field: is_open for field in fields})
+
+    @staticmethod
+    def _lower_students(course, list_ids):
+        """Lower every active learner's hand in ``list_ids``, as a clear-out."""
+        fields = [hand_events.HAND_FIELDS[lid] for lid in list_ids]
+        students = CourseMember.objects.filter(
+            HomeViews._raised_in(list_ids),
+            course=course, role__in=LEARNER_ROLES, active=True,
+        )
+        with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
+            for student in students:
+                for field in fields:
+                    setattr(student, field, False)
+                student.save()
+
+    @staticmethod
+    def clear_lists(request, list_ids, done_message):
+        cid = request.session["course_id"]
+        CoursePermissions.require_instructor(request.user, cid)
+        course = Course._default_manager.get(id=cid)
+        coursemember = CourseBase.get_course_member(request.user, course.id)
+
+        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
+            coursemember.time_spoken = timezone.now()
+            coursemember.save()
+            HomeViews._lower_students(course, list_ids)
+            HomeViews._broadcast(course.id, "clear-hands", request.user.pk)
+
+        return HttpResponse(done_message)
+
+    @staticmethod
+    def disable_lists(request, list_ids, done_message):
+        """Lower the requester's own hand; for staff, also close the lists."""
+        cid = request.session["course_id"]
+        CoursePermissions.require_course_member(request.user, cid)
+        course = Course._default_manager.get(id=cid)
+        coursemember = CourseBase.get_course_member(request.user, course.id)
+        fields = [hand_events.HAND_FIELDS[lid] for lid in list_ids]
+
+        for field in fields:
+            setattr(coursemember, field, False)
+        coursemember.save()
+        send_message = request.GET.get('send_message') == "true"
+
+        if coursemember.role in LEARNER_ROLES:
+            HomeViews._broadcast(course.id, "update-hand-status", request.user.pk)
+
+        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
+            # Every instructor's flag says whether a list is open, so all of
+            # them close together.
+            HomeViews._set_lists_open(course, fields, False)
+            HomeViews._lower_students(course, list_ids)
+            if send_message:
+                HomeViews._broadcast(course.id, "disable-hand", request.user.pk)
+
+        return HttpResponse(done_message)
 
     @staticmethod
     @login_required
     @chosen_course_required
     @require_POST
-    def random_student(request):
-        return HomeViews.random_student_helper(request, 1)
+    def enable_all(request):
+        cid = request.session["course_id"]
+        CoursePermissions.require_instructor(request.user, cid)
+        course = Course._default_manager.get(id=cid)
+        coursemember = CourseBase.get_course_member(request.user, course.id)
+        opened = {field: True for field in hand_events.HAND_FIELDS.values()}
+
+        for field in opened:
+            setattr(coursemember, field, True)
+        coursemember.save()
+        send_message = request.GET.get('send_message') == "true"
+
+        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
+            HomeViews._set_lists_open(course, opened, True)
+            if send_message:
+                HomeViews._broadcast(course.id, "enable-hand", request.user.pk)
+
+        return HttpResponse('Hand up was enabled in all lists.')
 
     @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def random_student_blue(request):
-        return HomeViews.random_student_helper(request, 2)
+    def enable_list_helper(request, lid):
+        """Open list ``lid`` (staff) or raise the requester's hand in it (learners)."""
+        render_dict = dict()
+        cid = request.session["course_id"]
+        CoursePermissions.require_course_member(request.user, cid)
+        course = Course._default_manager.get(id=cid)
+        coursemember = CourseBase.get_course_member(request.user, course.id)
+        send_message = request.GET.get('send_message') == "true"
+        field = hand_events.HAND_FIELDS[lid]
+        name = _LIST_NAMES[lid]
 
+        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
+            HomeViews._set_lists_open(course, [field], True)
+            setattr(coursemember, field, True)
+            # Hands raised before this moment count as raised after it, so the
+            # list starts a fresh order (see the learner branch below).
+            coursemember.time_spoken = timezone.now()
+            coursemember.save()
+            if send_message:
+                HomeViews._broadcast(course.id, "enable-hand", request.user.pk)
+                HomeViews._broadcast(course.id, "count-hands-up", request.user.pk)
 
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def random_student_red(request):
-        return HomeViews.random_student_helper(request, 3)
+        if coursemember.role in LEARNER_ROLES:
+            # A student already in another queue who clicks this one wants this
+            # one. Refusing left them to work out that they had to lower a hand
+            # first, in the middle of a lecture, and the refusal did not even
+            # consult the setting that was supposed to permit it: a course with
+            # multiple queues turned on was refused all the same.
+            elsewhere = [
+                other_field
+                for other, other_field in hand_events.HAND_FIELDS.items()
+                if other != lid and getattr(coursemember, other_field, False)
+            ]
+            if elsewhere and not course.allow_multiple_queues:
+                with hand_events.resolving_as(HandRaise.Resolution.MOVED):
+                    for other_field in elsewhere:
+                        setattr(coursemember, other_field, False)
+                    coursemember.save(update_fields=elsewhere)
+                elsewhere = []
+            if elsewhere and not course.allow_multiple_queues:
+                render_dict['hand'] = '<span style="color: red">  You can only raise your hand in one list at the time. </span>'
+            else:
+                instructors = list(CourseMember.objects.filter(course=course, role='instructor'))
+                if instructors:
+                    if any(getattr(instructor, field) for instructor in instructors):
+                        setattr(coursemember, field, True)
+                        # A hand still carrying the time of an earlier round
+                        # joins at the back of this one.
+                        if coursemember.time_spoken < max(i.time_spoken for i in instructors):
+                            coursemember.time_spoken = timezone.now()
+                        coursemember.save()
+                        render_dict['hand'] = f'Your hand is up in the {name} list. '
+                    else:
+                        render_dict['hand'] = f'The {name} list is disabled by the instructor for now.'
 
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def random_student_yellow(request):
-        return HomeViews.random_student_helper(request, 4)
+                    HomeViews._broadcast(course.id, "update-hand-status", request.user.pk)
+                    HomeViews._broadcast(course.id, "count-hands-up", request.user.pk)
 
+        return JsonResponse(render_dict)
 
     @staticmethod
     @login_required
@@ -902,828 +1058,30 @@ class HomeViews:
             )
         return HomeViews._select_student(request, lid, preferred_member_id=member_id)
 
+    # One URL per list per action, as the lecture page calls them.
+    random_student = _per_list_view("random_student", lambda r: HomeViews.random_student_helper(r, 1))
+    random_student_blue = _per_list_view("random_student_blue", lambda r: HomeViews.random_student_helper(r, 2))
+    random_student_red = _per_list_view("random_student_red", lambda r: HomeViews.random_student_helper(r, 3))
+    random_student_yellow = _per_list_view("random_student_yellow", lambda r: HomeViews.random_student_helper(r, 4))
+
+    enable = _per_list_view("enable", lambda r: HomeViews.enable_list_helper(r, 1))
+    enable_blue = _per_list_view("enable_blue", lambda r: HomeViews.enable_list_helper(r, 2))
+    enable_red = _per_list_view("enable_red", lambda r: HomeViews.enable_list_helper(r, 3))
+    enable_yellow = _per_list_view("enable_yellow", lambda r: HomeViews.enable_list_helper(r, 4))
+
+    # "clear_all" is Green alone; it predates the other lists.
+    clear_all = _per_list_view("clear_all", lambda r: HomeViews.clear_lists(r, [1], 'hands were cleared out.'))
+    clear_all_blue = _per_list_view("clear_all_blue", lambda r: HomeViews.clear_lists(r, [2], 'Blue hands were cleared out.'))
+    clear_all_red = _per_list_view("clear_all_red", lambda r: HomeViews.clear_lists(r, [3], 'Red hands were cleared out.'))
+    clear_all_yellow = _per_list_view("clear_all_yellow", lambda r: HomeViews.clear_lists(r, [4], 'Yellow hands were cleared out.'))
+    clear_all_lists = _per_list_view("clear_all_lists", lambda r: HomeViews.clear_lists(r, [1, 2, 3, 4], 'hands were cleared out.'))
+
+    disable = _per_list_view("disable", lambda r: HomeViews.disable_lists(r, [1], 'hand up was disabled.'))
+    disable_blue = _per_list_view("disable_blue", lambda r: HomeViews.disable_lists(r, [2], 'hand up was disabled for the Blue list.'))
+    disable_red = _per_list_view("disable_red", lambda r: HomeViews.disable_lists(r, [3], 'hand up was disabled for the Red list.'))
+    disable_yellow = _per_list_view("disable_yellow", lambda r: HomeViews.disable_lists(r, [4], 'hand up was disabled for the Yellow list.'))
+    disable_all = _per_list_view("disable_all", lambda r: HomeViews.disable_lists(r, [1, 2, 3, 4], 'Hand up was disabled in all lists.'))
 
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    # This is green btw, it was "all" from before but should get updated. 
-    def clear_all(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_instructor(request.user, cid)
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            coursemember.time_spoken = timezone.now()
-            coursemember.save()
-
-            students = CourseMember.objects.filter(course = course, hand_up= True, 
-                role__in=LEARNER_ROLES, active= True)
-
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up = False
-                    student.save()
-
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'clear-hands',
-                    'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('hands were cleared out.')
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def clear_all_lists(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_instructor(request.user, cid)
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            coursemember.time_spoken = timezone.now()
-            coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up= True, active= True) | CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up_list_2= True, active= True) | CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up_list_3= True, active= True) | CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up_list_4= True, active= True)
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up= False
-                    student.hand_up_list_2= False
-                    student.hand_up_list_3= False
-                    student.hand_up_list_4= False
-                    student.save()
-
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'clear-hands',
-                    'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('hands were cleared out.')
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def clear_all_blue(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_instructor(request.user, cid)
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            coursemember.time_spoken = timezone.now()
-            coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, hand_up_list_2= True, 
-                role__in=LEARNER_ROLES, active= True)
-
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up_list_2 = False
-                    student.save()
-
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'clear-hands',
-                    'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('Blue hands were cleared out.')
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def clear_all_red(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_instructor(request.user, cid)
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            coursemember.time_spoken = timezone.now()
-            coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, hand_up_list_3= True, 
-                role__in=LEARNER_ROLES, active= True)
-
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up_list_3 = False
-                    student.save()
-
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'clear-hands',
-                    'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('Red hands were cleared out.')
-
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def clear_all_yellow(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_instructor(request.user, cid)
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            coursemember.time_spoken = timezone.now()
-            coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, hand_up_list_4= True, 
-                role__in=LEARNER_ROLES, active= True)
-
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up_list_4 = False
-                    student.save()
-
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'clear-hands',
-                    'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('Yellow hands were cleared out.')
-
-
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def enable(request):
-        return HomeViews.enable_list_helper(request,1)
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def enable_blue(request):
-        return HomeViews.enable_list_helper(request,2)
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def enable_red(request):
-        return HomeViews.enable_list_helper(request,3)
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def enable_yellow(request):
-        return HomeViews.enable_list_helper(request,4)
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def enable_all(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_instructor(request.user, cid)
-
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-
-        coursemember.hand_up = True
-        coursemember.hand_up_list_2 = True
-        coursemember.hand_up_list_3 = True
-        coursemember.hand_up_list_4 = True
-        coursemember.save()
-        
-        send_message = request.GET.get('send_message') == "true"
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            # Update all instructors (consistent with individual enable functions)
-            all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-            all_instructors.update(hand_up=True, hand_up_list_2=True, hand_up_list_3=True, hand_up_list_4=True)
-            
-            # For superusers, also ensure their own coursemember record is updated
-            if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                coursemember.hand_up = True
-                coursemember.hand_up_list_2 = True
-                coursemember.hand_up_list_3 = True
-                coursemember.hand_up_list_4 = True
-                coursemember.save()
-            
-            if send_message:
-                async_to_sync(channel_layer.group_send)(
-                    f'course_{course.id}',
-                    {
-                        'type': 'send_message',
-                        'key': 'enable-hand',
-                        'send_auth_id': request.user.pk
-                    })
-
-        return HttpResponse('Hand up was enabled in all lists.')
-    
-    def enable_list_helper(request, lid):
-        channel_layer = get_channel_layer()
-
-        render_dict = dict()
-        cid = request.session["course_id"]
-        CoursePermissions.require_course_member(request.user, cid)
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        send_message = request.GET.get('send_message') == "true"
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            if lid == 1:
-                # Update all instructors (consistent with disable)
-                all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-                all_instructors.update(hand_up=True)
-                
-                coursemember.hand_up = True
-                coursemember.time_spoken = timezone.now()
-                coursemember.save()
-                color = 'Green'
-                
-                # For superusers, also ensure their own coursemember record is updated
-                if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                    coursemember.hand_up = True
-                    coursemember.save()
-
-                if send_message:
-                    async_to_sync(channel_layer.group_send)(
-                    f'course_{course.id}',
-                    {
-                        'type': 'send_message',
-                        'key': 'enable-hand',
-                        'send_auth_id': request.user.pk
-                    })
-
-                    async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-
-            if lid == 2:
-                # Update all instructors (consistent with disable)
-                all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-                all_instructors.update(hand_up_list_2=True)
-                
-                coursemember.hand_up_list_2 = True
-                coursemember.time_spoken = timezone.now()
-                coursemember.save()
-                color = 'Blue'
-                
-                # For superusers, also ensure their own coursemember record is updated
-                if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                    coursemember.hand_up_list_2 = True
-                    coursemember.save()
-
-                if send_message:
-                    async_to_sync(channel_layer.group_send)(
-                    f'course_{course.id}',
-                    {
-                        'type': 'send_message',
-                        'key': 'enable-hand',
-                        'send_auth_id': request.user.pk
-                    })
-
-                    async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-
-            if lid == 3:
-                # Update all instructors (consistent with disable)
-                all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-                all_instructors.update(hand_up_list_3=True)
-                
-                coursemember.hand_up_list_3 = True
-                coursemember.time_spoken = timezone.now()
-                coursemember.save()
-                color = 'Red'
-                
-                # For superusers, also ensure their own coursemember record is updated
-                if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                    coursemember.hand_up_list_3 = True
-                    coursemember.save()
-
-                if send_message:
-                    async_to_sync(channel_layer.group_send)(
-                    f'course_{course.id}',
-                    {
-                        'type': 'send_message',
-                        'key': 'enable-hand',
-                        'send_auth_id': request.user.pk
-                    })
-
-                    async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-
-
-            if lid == 4:
-                # Update all instructors (consistent with disable)
-                all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-                all_instructors.update(hand_up_list_4=True)
-                
-                coursemember.hand_up_list_4 = True
-                coursemember.time_spoken = timezone.now()
-                coursemember.save()
-                color = 'Yellow'
-                
-                # For superusers, also ensure their own coursemember record is updated
-                if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                    coursemember.hand_up_list_4 = True
-                    coursemember.save()
-
-                if send_message:
-                    async_to_sync(channel_layer.group_send)(
-                    f'course_{course.id}',
-                    {
-                        'type': 'send_message',
-                        'key': 'enable-hand',
-                        'send_auth_id': request.user.pk
-                    })
-
-                    async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-
-  
-        if coursemember.role in LEARNER_ROLES:
-            # A student already in another queue who clicks this one wants this
-            # one. Refusing left them to work out that they had to lower a hand
-            # first, in the middle of a lecture, and the refusal did not even
-            # consult the setting that was supposed to permit it: a course with
-            # multiple queues turned on was refused all the same.
-            elsewhere = [
-                (other, field)
-                for other, field in hand_events.HAND_FIELDS.items()
-                if other != lid and getattr(coursemember, field, False)
-            ]
-            if elsewhere and not course.allow_multiple_queues:
-                with hand_events.resolving_as(HandRaise.Resolution.MOVED):
-                    for _other, field in elsewhere:
-                        setattr(coursemember, field, False)
-                    coursemember.save(
-                        update_fields=[field for _other, field in elsewhere]
-                    )
-                elsewhere = []
-            if elsewhere and not course.allow_multiple_queues:
-                render_dict['hand'] = '<span style="color: red">  You can only raise your hand in one list at the time. </span>'
-            else:
-                instructors = CourseMember.objects.filter(course = course, role= 'instructor')
-                
-                if instructors.exists():
-                    ref_time = instructors[0].time_spoken
-                    for instructor in instructors:
-                        if ref_time < instructor.time_spoken:
-                            ref_time = instructor.time_spoken
-                else:
-                    ref_time = timezone.now()
-            
-                if lid ==1:
-                    if instructors.exists():
-                        for instructor in instructors:
-                            if instructor.hand_up == True:
-                                coursemember.hand_up= True
-                                if coursemember.time_spoken < ref_time:
-                                    coursemember.time_spoken = timezone.now()
-                                coursemember.save()
-                                render_dict['hand'] = 'Your hand is up in the Green list. '
-                            else:
-                                render_dict['hand'] = 'The Green list is disabled by the instructor for now.'
-
-                        async_to_sync(channel_layer.group_send)(
-                        f'course_{course.id}',
-                        {
-                            'type': 'send_message',
-                            'key': 'update-hand-status',
-                            'send_auth_id': request.user.pk
-                        })
-
-                        async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-
-                                
-                if lid ==2:
-                    if instructors.exists():
-                        for instructor in instructors:
-                            if instructor.hand_up_list_2 == True:
-                                coursemember.hand_up_list_2 = True
-                                if coursemember.time_spoken < ref_time:
-                                    coursemember.time_spoken = timezone.now()
-                                coursemember.save()
-                                render_dict['hand'] = 'Your hand is up in the Blue list. '
-                            else:
-                                render_dict['hand'] = 'The Blue list is disabled by the instructor for now.'
-
-                        async_to_sync(channel_layer.group_send)(
-                        f'course_{course.id}',
-                        {
-                            'type': 'send_message',
-                            'key': 'update-hand-status',
-                            'send_auth_id': request.user.pk
-                        })
-
-                        async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-
-                            
-                if lid ==3: 
-                    if instructors.exists():
-                        for instructor in instructors:
-                            if instructor.hand_up_list_3 == True:
-                                coursemember.hand_up_list_3 = True
-                                if coursemember.time_spoken < ref_time:
-                                    coursemember.time_spoken = timezone.now()
-                                coursemember.save()
-                                render_dict['hand'] = 'Your hand is up in the Red list. '
-                            else:
-                                render_dict['hand'] = 'The Red list is disabled by the instructor for now.'
-
-                        async_to_sync(channel_layer.group_send)(
-                        f'course_{course.id}',
-                        {
-                            'type': 'send_message',
-                            'key': 'update-hand-status',
-                            'send_auth_id': request.user.pk
-                        })
-
-                        async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-
-                            
-                if lid ==4: 
-                    if instructors.exists():
-                        for instructor in instructors:
-                            if instructor.hand_up_list_4 == True:
-                                coursemember.hand_up_list_4 = True
-                                if coursemember.time_spoken < ref_time:
-                                    coursemember.time_spoken = timezone.now()
-                                coursemember.save()
-                                render_dict['hand'] = 'Your hand is up in the Yellow list. '
-                            else:
-                                render_dict['hand'] = 'The Yellow list is disabled by the instructor for now.'
-
-                        async_to_sync(channel_layer.group_send)(
-                        f'course_{course.id}',
-                        {
-                            'type': 'send_message',
-                            'key': 'update-hand-status',
-                            'send_auth_id': request.user.pk
-                        })
-
-                        async_to_sync(channel_layer.group_send)(
-                        f"course_{course.id}",
-                        {
-                            "type": "send_message",
-                            "key": "count-hands-up",
-                            "send_auth_id": request.user.pk
-                        }
-                    )
-                            
-        return JsonResponse(render_dict)
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def disable(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_course_member(request.user, cid)
-
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        coursemember.hand_up = False
-        coursemember.save()
-        send_message = request.GET.get('send_message') == "true"
-
-        if coursemember.role in LEARNER_ROLES:
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'update-hand-status',
-                    'send_auth_id': request.user.pk
-                })
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-            all_instructors.update(hand_up=False)
-            
-            students = CourseMember.objects.filter(course = course, hand_up= True, 
-                role__in=LEARNER_ROLES, active= True)
-            
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up= False
-                    student.save()
-
-            if send_message:
-                async_to_sync(channel_layer.group_send)(
-                    f'course_{course.id}',
-                    {
-                        'type': 'send_message',
-                        'key': 'disable-hand',
-                        'send_auth_id': request.user.pk
-                    })
-
-        return HttpResponse('hand up was disabled.')
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def disable_blue(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_course_member(request.user, cid)
-
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        coursemember.hand_up_list_2 = False
-        coursemember.save()
-        
-        send_message = request.GET.get('send_message') == "true"
-
-        if coursemember.role in LEARNER_ROLES:
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'update-hand-status',
-                    'send_auth_id': request.user.pk
-                })
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-            all_instructors.update(hand_up_list_2=False)
-            
-            # For superusers, also ensure their own coursemember record is updated
-            if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                coursemember.hand_up_list_2 = False
-                coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, hand_up_list_2= True, 
-                role__in=LEARNER_ROLES, active= True)
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up_list_2= False
-                    student.save()
-
-            if send_message:
-                async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                        'type': 'send_message',
-                        'key': 'disable-hand',
-                        'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('hand up was disabled for the Blue list.')
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def disable_red(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_course_member(request.user, cid)
-
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        coursemember.hand_up_list_3 = False
-        coursemember.save()
-        
-        send_message = request.GET.get('send_message') == "true"
-
-        if coursemember.role in LEARNER_ROLES:
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'update-hand-status',
-                    'send_auth_id': request.user.pk
-                })
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-            all_instructors.update(hand_up_list_3=False)
-            
-            # For superusers, also ensure their own coursemember record is updated
-            if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                coursemember.hand_up_list_3 = False
-                coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, hand_up_list_3= True, 
-                role__in=LEARNER_ROLES, active= True)
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up_list_3= False
-                    student.save()
-
-            if send_message:
-                async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                        'type': 'send_message',
-                        'key': 'disable-hand',
-                        'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('hand up was disabled for the Red list.')
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def disable_yellow(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_course_member(request.user, cid)
-
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-        
-        coursemember.hand_up_list_4 = False
-        coursemember.save()
-        
-        send_message = request.GET.get('send_message') == "true"
-
-        if coursemember.role in LEARNER_ROLES:
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'update-hand-status',
-                    'send_auth_id': request.user.pk
-                })
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-            all_instructors.update(hand_up_list_4=False)
-            
-            # For superusers, also ensure their own coursemember record is updated
-            if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                coursemember.hand_up_list_4 = False
-                coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, hand_up_list_4= True, 
-                role__in=LEARNER_ROLES, active= True)
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up_list_4= False
-                    student.save()
-
-            if send_message:
-                async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                        'type': 'send_message',
-                        'key': 'disable-hand',
-                        'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('hand up was disabled for the Yellow list.')
-
-
-    @staticmethod
-    @login_required
-    @chosen_course_required
-    @require_POST
-    def disable_all(request):
-        channel_layer = get_channel_layer()
-
-        cid = request.session["course_id"]
-        CoursePermissions.require_course_member(request.user, cid)
-
-        course = Course._default_manager.get(id=cid)
-        coursemember = CourseBase.get_course_member(request.user, course.id)
-
-        coursemember.hand_up = False
-        coursemember.hand_up_list_2 = False
-        coursemember.hand_up_list_3 = False
-        coursemember.hand_up_list_4 = False
-        coursemember.save()
-        
-        send_message = request.GET.get('send_message') == "true"
-
-        if coursemember.role in LEARNER_ROLES:
-            async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'update-hand-status',
-                    'send_auth_id': request.user.pk
-                })
-
-        if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
-            # Update all instructors (consistent with individual disable functions)
-            all_instructors = CourseMember.objects.filter(course=course, role="instructor")
-            all_instructors.update(hand_up=False, hand_up_list_2=False, hand_up_list_3=False, hand_up_list_4=False)
-            
-            # For superusers, also ensure their own coursemember record is updated
-            if request.user.is_superuser and coursemember and not coursemember.is_instructor():
-                coursemember.hand_up = False
-                coursemember.hand_up_list_2 = False
-                coursemember.hand_up_list_3 = False
-                coursemember.hand_up_list_4 = False
-                coursemember.save()
-            
-            students = CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up= True, active= True) | CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up_list_2= True, active= True) | CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up_list_3= True, active= True) | CourseMember.objects.filter(course = course, role__in=LEARNER_ROLES, hand_up_list_4= True, active= True)
-            with hand_events.resolving_as(HandRaise.Resolution.CLEARED):
-                for student in students:
-                    student.hand_up= False
-                    student.hand_up_list_2= False
-                    student.hand_up_list_3= False
-                    student.hand_up_list_4= False
-                    student.save()
-
-            if send_message:
-                async_to_sync(channel_layer.group_send)(
-                f'course_{course.id}',
-                {
-                    'type': 'send_message',
-                    'key': 'disable-hand',
-                    'send_auth_id': request.user.pk
-                })
-
-        return HttpResponse('Hand up was disabled in all lists.')
 
 
     @staticmethod

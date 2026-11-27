@@ -98,7 +98,7 @@ text-align: center;
 margin-top: 20px;
 }
 
-.results-container span.glyphicon-remove-circle {
+.results-container span.bi-x-circle {
 position: absolute;
 top: 15px;
 right: 15px;

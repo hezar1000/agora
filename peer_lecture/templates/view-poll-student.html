@@ -144,7 +144,7 @@
                 }
                 submitButton.textContent = 'Edit';
                 submitButton.classList.remove('btn-primary', 'btn-success');
-                submitButton.classList.add('btn-default');
+                submitButton.classList.add('btn-outline-secondary');
                 submitButton.disabled = false;
                 submitButton.onclick = editAnswer; // Change click handler to edit function
                 textarea.disabled = true;
@@ -160,7 +160,7 @@
                 textarea.style.backgroundColor = '';
                 textarea.focus();
                 submitButton.textContent = 'Submit';
-                submitButton.classList.remove('btn-default');
+                submitButton.classList.remove('btn-outline-secondary');
                 submitButton.classList.add('btn-primary');
                 submitButton.onclick = submitAnswer; // Change click handler back to submit
                 updateWordCount(); // Update word count display
@@ -301,7 +301,7 @@
             let label = document.createElement('label');
             
             // Determine the correct class based on poll type and index.
-            let buttonClass = 'btn btn-default'; // Default class for non-list polls
+            let buttonClass = 'btn btn-outline-secondary'; // Default class for non-list polls
             if (pollType === 'list') {
                 // For "Participation" polls, get the color from our array using the index.
                 buttonClass = `btn ${colorClasses[index]}`;

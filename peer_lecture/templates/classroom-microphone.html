@@ -1,5 +1,5 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'lecture/microphone.css' %}?v=20261009d">
+<link rel="stylesheet" href="{% static 'lecture/microphone.css' %}">
 <section class="classroom-microphone{% if is_instructor %} classroom-microphone--instructor{% endif %}" data-classroom-microphone
          data-course="{{ course.pk }}" data-user="{{ request.user.pk }}"
          data-instructor="{% if is_instructor %}true{% else %}false{% endif %}"
@@ -10,7 +10,7 @@
   <p data-status role="status" aria-live="polite">Connecting classroom audio…</p>
   {% if is_instructor %}
   <div class="classroom-microphone__quick">
-    <button type="button" class="btn btn-default" data-mute aria-live="polite" disabled>Microphone off</button>
+    <button type="button" class="btn btn-outline-secondary" data-mute aria-live="polite" disabled>Microphone off</button>
     <button type="button" class="btn btn-primary" data-start disabled>Start classroom sound</button>
   </div>
   <details class="classroom-microphone__settings" {% if sound_only %}open{% endif %}>
@@ -18,7 +18,7 @@
     <div class="classroom-microphone__controls">
       <label><input type="checkbox" data-sound disabled> Play sound on this device</label>
       <label>Volume <input type="range" data-volume min="0" max="100" value="50" aria-label="Classroom speaker volume"></label>
-      <button type="button" class="btn btn-default" data-test>Test speakers</button>
+      <button type="button" class="btn btn-outline-secondary" data-test>Test speakers</button>
       {% if not sound_only %}<a href="{% url 'home:sound_only' course.pk %}" target="_blank" rel="noopener">Open sound-only mode</a>{% endif %}
     </div>
   {% else %}
@@ -45,4 +45,4 @@
   {% if is_instructor %}</details>{% endif %}
   <audio playsinline></audio>
 </section>
-<script type="module" src="{% static 'lecture/microphone.js' %}?v=20261009d"></script>
+<script type="module" src="{% static 'lecture/microphone.js' %}"></script>

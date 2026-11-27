@@ -203,3 +203,48 @@ i.material-icons {
     color: #fff;
     background-color: #f0ad4e;
 }
+/* ---- Bootstrap 5 ----------------------------------------------------------
+   Agora moved from Bootstrap 3 to 5. These rules keep the parts of the old
+   look that people already know: the light top bar, bold form labels, and
+   links that underline on hover rather than always. */
+
+a { text-decoration: none; }
+a:hover, a:focus-visible { text-decoration: underline; }
+.btn:hover, .nav-link:hover, .dropdown-item:hover, .navbar-brand:hover { text-decoration: none; }
+
+label:not(.form-check-label):not(.btn) { font-weight: 600; }
+
+.agora-navbar {
+    background-color: #f8f8f8;
+    border-bottom: 1px solid #e7e7e7;
+}
+.agora-navbar .navbar-brand { color: #555; }
+.agora-navbar .nav-link.active { font-weight: 600; }
+.agora-navbar form .nav-link { border: 0; background: none; }
+
+.agora-messages { padding-top: 12px; }
+
+/* Bootstrap Icons has one hand; "down" is that hand turned over. */
+.bi.agora-hand-down::before { transform: rotate(180deg); }
+
+/* Bootstrap 3's .checkbox and .radio wrappers: a label that is a sentence. */
+.checkbox, .radio { margin: 6px 0; }
+.checkbox label, .radio label { font-weight: 400; }
+.checkbox input[type="checkbox"], .radio input[type="radio"] { margin-right: 6px; }
+
+.settings-field.has-error .form-control,
+.settings-field.has-error input,
+.settings-field.has-error select { border-color: var(--bs-form-invalid-border-color); }
+
+/* Django forms here give every widget .form-control. Bootstrap 5 draws a
+   select's arrow only on .form-select, so a plain one looked like a text box. */
+select.form-control:not([multiple]):not([size]) {
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right .75rem center;
+    background-size: 16px 12px;
+}
+
+/* Section headings inside a list (Bootstrap 3 shaded disabled items). */
+.list-group-item.disabled { background-color: #f5f5f5; }

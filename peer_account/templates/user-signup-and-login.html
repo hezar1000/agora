@@ -1,39 +1,23 @@
 <!DOCTYPE html>
 {% load static %}
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>Agora</title>
   <link href="{% static 'images/hand_raise.png' %}" type="image/x-icon" rel="shortcut icon"/>
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/reset.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/site.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/container.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/grid.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/header.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/image.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/menu.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/divider.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/segment.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/form.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/input.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/button.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/list.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/message.css">
-  <link rel="stylesheet" type="text/css" href="/static/dist/components/icon.css">
-
-  <style type="text/css">
-    body { background-color: #002145; }
-    /* Semantic's grid carries a -1rem gutter meant to sit inside a padded
-       container. Directly in the body it hung 14px off each edge, so the
-       first page anybody sees slid sideways on every device. */
-    body > .ui.grid { height: 100%; margin-left: 0; margin-right: 0; }
-    .column { max-width: 450px; }
-  </style>
+  <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
 
   <style>
+    body { background-color: #002145; }
+    .login-column { max-width: 450px; margin: 0 auto; padding: 3em 16px 2em; text-align: center; }
+    .login-title { color: #fff; font-size: 4em; font-weight: 700; margin: 0; }
+    .login-about { display: inline-block; font-size: 1.5em; color: #fff; text-decoration: underline; margin: 0.5em 0 1.25em; }
+    .login-about:hover, .login-about:focus { color: #fff; }
+    .login-card { padding: 1rem; box-shadow: 0 2px 0 rgba(255, 255, 255, 0.15); text-align: left; }
+
     /* CWL is the primary way in for everyone at UBC. Local accounts remain a
        clearly labelled fallback for people without CWL or when CWL is down. */
     .local-account-help {
@@ -53,132 +37,151 @@
     /* Focus must stay visible: this is a small target and the only route in
        for anyone without a CWL. */
     .local-login-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .local-login-sep { color: rgba(255, 255, 255, 0.7); }
+    #local-login-container { margin-top: 1rem; }
+    .login-note { margin-top: 1rem; text-align: left; }
   </style>
 </head>
 <body>
 
-<div class="ui middle aligned center aligned grid">
-  <div class="column">
-    <h1 class="ui inverted header" style="font-size:4em; margin-top: 1.5em;">Agora</h1>
-    <div class="sub header" style="font-size: 1.5em; color: #fff; margin-top: 0.5em; margin-bottom: 2em;">
-      <a href="{% url 'account:about' %}" style="color: #fff; text-decoration: underline;">What is Agora?</a>
-    </div>
+<main class="login-column">
+  <h1 class="login-title">Agora</h1>
+  <a class="login-about" href="{% url 'account:about' %}">What is Agora?</a>
 
-    {% if is_login %}
-      <div class="ui stacked segment">
-        <form method="post" action="{% url 'custom_saml_login' provider='ubc-ca' %}">
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ next }}">
-          <button type="submit" class="ui fluid large blue button">
-            <i class="university icon"></i>
-            Log in with CWL
-          </button>
-        </form>
-      </div>
-      {% comment %}
-        CWL remains the dominant action. Local sign-in and sign-up are
-        available beneath it as explicitly labelled fallbacks.
-      {% endcomment %}
-      <p class="local-account-help">
-        Not a UBC student, or is CWL not working? Use an Agora account instead.
-      </p>
-      <button id="toggle-local-login" type="button"
-              class="local-login-toggle"
-              aria-expanded="false" aria-controls="local-login-container">
-        Sign in with an Agora account
-      </button>
-
-      {% if SIGNUP_ENABLED %}
-        <span style="color: rgba(255, 255, 255, 0.7);" aria-hidden="true"> · </span>
-        <a class="local-login-toggle" href="{% url 'account:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
-          Create an Agora account
-        </a>
-      {% endif %}
-
-      <div id="local-login-container" style="display: none;">
-        <form class="ui large form" method="POST" action="{% url 'account:login' %}">
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ next }}">
-          <div class="ui stacked segment">
-            {% if is_failure %}
-              <div class="ui red message">Invalid username, email, or password.</div>
-                     <div class="ui message" style="text-align:left">
-                <a class="ui tiny basic button" href="{% url 'account:password_reset' %}">
-                  Forgotten password? Reset here
-                </a>
-              </div>
-            {% endif %}
-            <div class="field">
-              <div class="ui left icon input">
-                <i class="user icon"></i>
-                <input aria-label="Agora Username" type="text" name="stid" placeholder="Agora Username or email">
-              </div>
-            </div>
-            <div class="field">
-              <div class="ui left icon input">
-                <i class="lock icon"></i>
-                <input aria-label="Password" type="password" name="password" placeholder="Password">
-              </div>
-            </div>
-            <button type="submit" class="ui fluid large grey button">Login with Agora Account</button>
-          </div>
-          <div class="ui error message"></div>
-        </form>
-      </div>
-    {% else %}
-      <p class="local-account-help">
-        Create an Agora account if you are not a UBC student or CWL is not working.
-      </p>
-      <form id="signup-form" class="ui large form" method="POST" action="{% url 'account:signup' %}">
+  {% if is_login %}
+    <div class="card login-card">
+      <form method="post" action="{% url 'custom_saml_login' provider='ubc-ca' %}">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
-        <div class="ui stacked segment">
-          {% if user_form.errors %}
-            <div class="ui red message">
-                {% for field, errors in user_form.errors.items %}{% for error in errors %}{{ error }}{% if not forloop.last %}<br/>{% endif %}{% endfor %}{% if not forloop.last %}<br/>{% endif %}{% endfor %}
-            </div>
-          {% endif %}
-          <div class="field"><div class="ui left icon input"><i class="credit card alternative icon"></i><input aria-label="Agora Username" type="text" name="username" placeholder="Agora Username (case-sensitive)"></div></div>
-          <div class="field"><div class="ui left icon input"><i class="lock icon"></i><input aria-label="Password" type="password" name="password" placeholder="Password"></div></div>
-          <div class="field"><div class="ui left icon input"><i class="repeat icon"></i><input aria-label="Re-enter Your Password" type="password" name="n-password" placeholder="Re-enter Your Password"></div></div>
-          <div class="field"><div class="ui left icon input"><i class="mail icon"></i><input aria-label="E-mail address" type="text" name="email" placeholder="E-mail address"></div></div>
-          <div class="field"><div class="ui left icon input"><i class="user icon"></i><input aria-label="First name" type="text" name="first_name" placeholder="First name"></div></div>
-          <div class="field"><div class="ui left icon input"><i class="users icon"></i><input aria-label="Last name" type="text" name="last_name" placeholder="Last name"></div></div>
-          <div class="ui fluid large blue submit button">Sign Up</div>
-        </div>
-        <div class="ui error message"></div>
+        <button type="submit" class="btn btn-primary btn-lg w-100">
+          <span class="bi bi-bank" aria-hidden="true"></span>
+          Log in with CWL
+        </button>
       </form>
+    </div>
+    {% comment %}
+      CWL remains the dominant action. Local sign-in and sign-up are
+      available beneath it as explicitly labelled fallbacks.
+    {% endcomment %}
+    <p class="local-account-help">
+      Not a UBC student, or is CWL not working? Use an Agora account instead.
+    </p>
+    <button id="toggle-local-login" type="button"
+            class="local-login-toggle"
+            aria-expanded="false" aria-controls="local-login-container">
+      Sign in with an Agora account
+    </button>
+
+    {% if SIGNUP_ENABLED %}
+      <span class="local-login-sep" aria-hidden="true"> · </span>
+      <a class="local-login-toggle" href="{% url 'account:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
+        Create an Agora account
+      </a>
     {% endif %}
 
-    {% if is_login and GUEST_SESSIONS_ENABLED %}
-      {% comment %}
-        The demonstration class, reachable without any account: a room of
-        people cannot each make one to watch a demo. Below CWL and quieter
-        than it; anything made here is deleted when the class expires.
-      {% endcomment %}
-      <div class="try-agora">
-        <p class="local-account-help">Visiting a lecture, or trying Agora out? No account needed.</p>
-        <a class="local-login-toggle" href="{% url 'course:sandbox_join' %}">Join a lecture or demo class with a code</a>
-        <span style="color: rgba(255, 255, 255, 0.7);" aria-hidden="true"> · </span>
-        <a class="local-login-toggle" href="{% url 'course:sandbox_start' %}">Start a demo class as the instructor</a>
+    <div id="local-login-container" style="display: none;">
+      <form id="login-form" method="POST" action="{% url 'account:login' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="card login-card">
+          {% if is_failure %}
+            <div class="alert alert-danger">Invalid username, email, or password.</div>
+            <p>
+              <a class="btn btn-sm btn-outline-secondary" href="{% url 'account:password_reset' %}">
+                Forgotten password? Reset here
+              </a>
+            </p>
+          {% endif %}
+          <div class="input-group mb-3">
+            <span class="input-group-text"><span class="bi bi-person-fill" aria-hidden="true"></span></span>
+            <input class="form-control form-control-lg" aria-label="Agora Username" type="text" name="stid" placeholder="Agora Username or email" autocomplete="username" required>
+          </div>
+          <div class="input-group mb-3">
+            <span class="input-group-text"><span class="bi bi-lock-fill" aria-hidden="true"></span></span>
+            <input class="form-control form-control-lg" aria-label="Password" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-lg w-100">Login with Agora Account</button>
+        </div>
+      </form>
+    </div>
+  {% else %}
+    <p class="local-account-help">
+      Create an Agora account if you are not a UBC student or CWL is not working.
+    </p>
+    {% comment %}
+      The rules are the browser's own (required, pattern, minlength), so they
+      apply to this form only: the login form also has a field called
+      "password", and a six- or eight-character minimum there would lock out
+      any legacy account with a shorter one.
+    {% endcomment %}
+    <form id="signup-form" method="POST" action="{% url 'account:signup' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="card login-card">
+        {% if user_form.errors %}
+          <div class="alert alert-danger">
+              {% for field, errors in user_form.errors.items %}{% for error in errors %}{{ error }}{% if not forloop.last %}<br/>{% endif %}{% endfor %}{% if not forloop.last %}<br/>{% endif %}{% endfor %}
+          </div>
+        {% endif %}
+        <div class="input-group mb-3">
+          <span class="input-group-text"><span class="bi bi-person-vcard" aria-hidden="true"></span></span>
+          <input class="form-control" aria-label="Agora Username" type="text" name="username" placeholder="Agora Username (case-sensitive)"
+                 required pattern="[a-zA-Z0-9_.]{2,16}" title="2-16 characters: letters, numbers, _ and ." autocomplete="username">
+        </div>
+        <div class="input-group mb-3">
+          <span class="input-group-text"><span class="bi bi-lock-fill" aria-hidden="true"></span></span>
+          <input class="form-control" aria-label="Password" type="password" name="password" placeholder="Password"
+                 required minlength="8" autocomplete="new-password">
+        </div>
+        <div class="input-group mb-3">
+          <span class="input-group-text"><span class="bi bi-arrow-repeat" aria-hidden="true"></span></span>
+          <input class="form-control" aria-label="Re-enter Your Password" type="password" name="n-password" placeholder="Re-enter Your Password"
+                 required autocomplete="new-password">
+        </div>
+        <div class="input-group mb-3">
+          <span class="input-group-text"><span class="bi bi-envelope-fill" aria-hidden="true"></span></span>
+          <input class="form-control" aria-label="E-mail address" type="email" name="email" placeholder="E-mail address" required autocomplete="email">
+        </div>
+        <div class="input-group mb-3">
+          <span class="input-group-text"><span class="bi bi-person-fill" aria-hidden="true"></span></span>
+          <input class="form-control" aria-label="First name" type="text" name="first_name" placeholder="First name" required autocomplete="given-name">
+        </div>
+        <div class="input-group mb-3">
+          <span class="input-group-text"><span class="bi bi-people-fill" aria-hidden="true"></span></span>
+          <input class="form-control" aria-label="Last name" type="text" name="last_name" placeholder="Last name" required autocomplete="family-name">
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-100">Sign Up</button>
       </div>
-    {% endif %}
+    </form>
+  {% endif %}
 
-    {% if not is_login %}
-      <div class="ui message">
-        Already have an Agora account?
-        <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
-      </div>
-      <div class="ui message">
-        Have CWL?
-        <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Return to CWL sign-in</a>
-      </div>
-    {% endif %}
-  </div>
-</div>
-<script src="/static/js/jquery.min.js"></script>
-<script src="/static/dist/components/form.js"></script>
-<script src="/static/dist/components/transition.js"></script>
+  {% if is_login and GUEST_SESSIONS_ENABLED %}
+    {% comment %}
+      The demonstration class, reachable without any account: a room of
+      people cannot each make one to watch a demo. Below CWL and quieter
+      than it; anything made here is deleted when the class expires.
+    {% endcomment %}
+    <div class="try-agora">
+      <p class="local-account-help">Visiting a lecture, or trying Agora out? No account needed.</p>
+      <a class="local-login-toggle" href="{% url 'course:sandbox_join' %}">Join a lecture or demo class with a code</a>
+      <span class="local-login-sep" aria-hidden="true"> · </span>
+      <a class="local-login-toggle" href="{% url 'course:sandbox_start' %}">Start a demo class as the instructor</a>
+    </div>
+  {% endif %}
+
+  {% if not is_login %}
+    <div class="alert alert-light login-note">
+      Already have an Agora account?
+      <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
+    </div>
+    <div class="alert alert-light login-note">
+      Have CWL?
+      <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Return to CWL sign-in</a>
+    </div>
+  {% endif %}
+</main>
+
+<script src="{% static 'vendor/jquery-3.7.1/jquery.min.js' %}"></script>
 <script>
 $(document).ready(function() {
     $('#toggle-local-login').on('click', function() {
@@ -196,17 +199,17 @@ $(document).ready(function() {
         $('#local-login-container').show();
         $('#toggle-local-login').attr('aria-expanded', 'true');
     {% endif %}
-    $('#signup-form').form({
-        fields: {
-            username:   { identifier: 'username',   rules: [{ type: 'empty', prompt: 'Please enter your username'}, { type: 'regExp[/^[a-zA-Z0-9_.]{2,16}$/]', prompt: 'Username must be 2-16 characters (letters, numbers, _, .)'}] },
-            email:      { identifier: 'email',      rules: [{ type: 'empty', prompt: 'Please enter your e-mail'}, { type: 'email', prompt: 'Please enter a valid e-mail'}] },
-            password:   { identifier: 'password',   rules: [{ type: 'empty', prompt: 'Please enter your password'}, { type: 'length[8]', prompt: 'Your password must be at least 8 characters'}] },
-            'n-password': { identifier: 'n-password', rules: [{ type: 'match[password]', prompt: "Passwords don't match"}] },
-            first_name: { identifier: 'first_name', rules: [{ type: 'empty', prompt: 'Please enter your first name'}] },
-            last_name:  { identifier: 'last_name',  rules: [{ type: 'empty', prompt: 'Please enter your last name'}] },
-        }
-    });
-    $('.ui.checkbox').checkbox();
+    // The one rule the browser cannot state in markup: the two passwords match.
+    var $signup = $('#signup-form');
+    if ($signup.length) {
+        var again = $signup.find('[name="n-password"]')[0];
+        var check = function () {
+            again.setCustomValidity(
+                again.value === $signup.find('[name="password"]').val() ? '' : "Passwords don't match"
+            );
+        };
+        $signup.on('input', '[name="password"], [name="n-password"]', check);
+    }
 });
 </script>
 

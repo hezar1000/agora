@@ -44,7 +44,7 @@
   {% if not roll_calls %}
     <p class="text-muted">No attendance was taken in this lecture. Start it from the lecture screen with <strong>Take attendance</strong>.</p>
   {% else %}
-    <p><a class="btn btn-default" href="{% url 'course:lecture_attendance_csv' cid=course.id sid=session.id %}">Download attendance (CSV)</a></p>
+    <p><a class="btn btn-outline-secondary" href="{% url 'course:lecture_attendance_csv' cid=course.id sid=session.id %}">Download attendance (CSV)</a></p>
   {% endif %}
 
   {% for roll in roll_calls %}
@@ -52,7 +52,7 @@
       <h2 class="h3" id="roll-call-{{ roll.check.id }}-heading">
         {% if roll_calls|length > 1 %}Roll call {{ forloop.counter }}: {% endif %}
         {{ roll.check.started_at|time:"H:i" }}, announced list <strong>{{ roll.announced_label }}</strong>
-        {% if roll.check.is_open %}<span class="label label-warning">still open</span>{% endif %}
+        {% if roll.check.is_open %}<span class="badge text-bg-warning">still open</span>{% endif %}
       </h2>
       <p>
         <strong>{{ roll.summary.attended }}</strong> of {{ roll.summary.enrolled }} counted present by the roll call
@@ -64,8 +64,8 @@
         <div class="lecture-page__follow-up">
           <h3>Not in class: follow up ({{ roll.follow_up|length }})</h3>
           <p class="text-muted">Raised a hand in a list that was not announced, and did not answer when called on. The roll call does not count them present; a contribution in this lecture still would.</p>
-          <table class="table table-condensed">
-            <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Email</th><th scope="col">Hand in</th><th scope="col">Marked by</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+          <table class="table table-sm">
+            <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Email</th><th scope="col">Hand in</th><th scope="col">Marked by</th><th scope="col"><span class="visually-hidden">Change</span></th></tr></thead>
             <tbody>
               {% for r in roll.follow_up %}
                 <tr>
@@ -77,7 +77,7 @@
                   <td>
                     <form method="post" action="{% url 'course:attendance_review' cid=course.id rid=r.id %}">
                       {% csrf_token %}<input type="hidden" name="status" value="confirmed">
-                      <button class="btn btn-default btn-xs" type="submit">Was in class after all</button>
+                      <button class="btn btn-outline-secondary btn-sm" type="submit">Was in class after all</button>
                     </form>
                   </td>
                 </tr>
@@ -89,8 +89,8 @@
 
       {% if roll.unreviewed %}
         <h3>Wrong list, not yet checked ({{ roll.unreviewed|length }})</h3>
-        <table class="table table-condensed">
-          <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Hand in</th><th scope="col"><span class="sr-only">Decide</span></th></tr></thead>
+        <table class="table table-sm">
+          <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Hand in</th><th scope="col"><span class="visually-hidden">Decide</span></th></tr></thead>
           <tbody>
             {% for r in roll.unreviewed %}
               <tr>
@@ -100,11 +100,11 @@
                 <td>
                   <form method="post" action="{% url 'course:attendance_review' cid=course.id rid=r.id %}">
                     {% csrf_token %}<input type="hidden" name="status" value="confirmed">
-                    <button class="btn btn-success btn-xs" type="submit">In class</button>
+                    <button class="btn btn-success btn-sm" type="submit">In class</button>
                   </form>
                   <form method="post" action="{% url 'course:attendance_review' cid=course.id rid=r.id %}">
                     {% csrf_token %}<input type="hidden" name="status" value="not_in_class">
-                    <button class="btn btn-danger btn-xs" type="submit">Not in class</button>
+                    <button class="btn btn-danger btn-sm" type="submit">Not in class</button>
                   </form>
                 </td>
               </tr>
@@ -115,8 +115,8 @@
 
       {% if roll.confirmed %}
         <h3>Wrong list, confirmed in class ({{ roll.confirmed|length }})</h3>
-        <table class="table table-condensed">
-          <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Hand in</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+        <table class="table table-sm">
+          <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Hand in</th><th scope="col"><span class="visually-hidden">Change</span></th></tr></thead>
           <tbody>
             {% for r in roll.confirmed %}
               <tr>
@@ -126,7 +126,7 @@
                 <td>
                   <form method="post" action="{% url 'course:attendance_review' cid=course.id rid=r.id %}">
                     {% csrf_token %}<input type="hidden" name="status" value="not_in_class">
-                    <button class="btn btn-default btn-xs" type="submit">Not in class</button>
+                    <button class="btn btn-outline-secondary btn-sm" type="submit">Not in class</button>
                   </form>
                 </td>
               </tr>
@@ -141,7 +141,7 @@
           {% for r in roll.added %}
             <li>{{ r.name }} ({{ r.member.get_user_id }})
               <form method="post" action="{% url 'course:attendance_remove_added' cid=course.id rid=r.id %}">
-                {% csrf_token %}<button class="btn btn-link btn-xs" type="submit">Remove</button>
+                {% csrf_token %}<button class="btn btn-link btn-sm" type="submit">Remove</button>
               </form>
             </li>
           {% endfor %}
@@ -158,13 +158,13 @@
       <details>
         <summary>No hand up ({{ roll.absent|length }})</summary>
         {% if roll.absent and not roll.check.is_open %}
-          <form method="post" action="{% url 'course:attendance_add_present' cid=course.id check_id=roll.check.id %}" class="form-inline" style="margin: 8px 0;">
+          <form method="post" action="{% url 'course:attendance_add_present' cid=course.id check_id=roll.check.id %}" class="d-flex flex-wrap align-items-center gap-2" style="margin: 8px 0;">
             {% csrf_token %}
             <label for="add-{{ roll.check.id }}">Mark present</label>
-            <select class="form-control input-sm" id="add-{{ roll.check.id }}" name="member">
+            <select class="form-control form-control-sm" id="add-{{ roll.check.id }}" name="member">
               {% for m in roll.absent %}<option value="{{ m.id }}">{{ m.name }} ({{ m.get_user_id }})</option>{% endfor %}
             </select>
-            <button class="btn btn-default btn-sm" type="submit">Add</button>
+            <button class="btn btn-outline-secondary btn-sm" type="submit">Add</button>
           </form>
         {% endif %}
         <ul class="lecture-page__names">

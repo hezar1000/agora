@@ -148,7 +148,7 @@
       white-space: normal;
     }
   
-    #hand-controls #control-buttons .glyphicon {
+    #hand-controls #control-buttons .bi {
       display: none;
     }
   
@@ -209,7 +209,7 @@
 #session-started-popup h4,
 #session-ended-popup h4 {
   margin: 0;
-  font-size: 1.2rem; 
+  font-size: 16px;
   font-weight: 500; 
   color: #333;
   text-align: center;
@@ -289,13 +289,18 @@
     padding: 1px 0.1px 1px 11.9px;
   }
   
-  .thumbnail {
+  .agora-console {
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background-color: #fff;
+    margin-bottom: 20px;
+    padding-top: 4px;
     padding-right: 17px;
     padding-left: 17px;
   }
   
   @media screen and (max-width: 800px) {
-    .thumbnail {
+    .agora-console {
       margin-top: 20px;
     }
   }
@@ -370,10 +375,10 @@
     display: inline-block; 
   }
   
-  #color-block-green .glyphicon-eye-close,
-  #color-block-blue .glyphicon-eye-close,
-  #color-block-red .glyphicon-eye-close,
-  #color-block-yellow .glyphicon-eye-close {
+  #color-block-green .bi-eye-slash,
+  #color-block-blue .bi-eye-slash,
+  #color-block-red .bi-eye-slash,
+  #color-block-yellow .bi-eye-slash {
     display: inline-block; 
     margin-left: 5px; 
   }
@@ -407,10 +412,10 @@
   flex-basis: 0;
 }
 
-#color-block-green > .glyphicon,
-#color-block-blue > .glyphicon,
-#color-block-red > .glyphicon,
-#color-block-yellow > .glyphicon {
+#color-block-green > .bi,
+#color-block-blue > .bi,
+#color-block-red > .bi,
+#color-block-yellow > .bi {
   flex-shrink: 0; 
   display: inline-flex; 
   align-items: center;
@@ -558,7 +563,7 @@
 
 /* Teaching console: keep the queues visible on an iPad in either orientation. */
 .agora-instructor #agora-header-with-btn h2 { font-size:22px; margin:10px 0; }
-.agora-instructor .thumbnail { padding:8px; margin-top:0; }
+.agora-instructor .agora-console { padding:8px; margin-top:0; }
 .agora-instructor #hand-controls { flex-direction:column; align-items:stretch; gap:4px; }
 .agora-instructor #hand-controls #control-buttons { width:100%; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px 12px; }
 .agora-instructor #control-buttons > div { margin:0; gap:4px; flex-wrap:nowrap; }

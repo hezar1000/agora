@@ -1,9 +1,9 @@
 {% extends "form_simp_base.html" %}
 {% block content %}
 <div class="container-fluid">
-  <div class="col-md-6 col-md-offset-3">
+  <div class="col-md-6 offset-md-3">
 
-    <div class="page-header">
+    <div class="pb-2 mt-4 mb-3 border-bottom">
       <h2>Two-factor authentication</h2>
     </div>
 
@@ -11,13 +11,13 @@
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
       <input type="hidden" name="reauth" value="{{ reauth }}">
-      <div class="form-group">
+      <div class="mb-3">
         <label for="token">Code from your authenticator app</label>
         <input type="text" class="form-control" id="token" name="token"
                inputmode="numeric" autocomplete="one-time-code"
                maxlength="20" required autofocus
                style="max-width:12em; font-size:1.4em; letter-spacing:3px;">
-        <p class="help-block">
+        <p class="form-text">
           Lost your phone? A recovery code works here too. Each one works
           once.
         </p>

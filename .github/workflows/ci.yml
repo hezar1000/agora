@@ -43,6 +43,8 @@ jobs:
         run: python manage.py check
       - name: Ensure model changes have migrations
         run: python manage.py makemigrations --check --dry-run
+      - name: Collect static files with content hashes, as production does
+        run: DJANGO_STATIC_MANIFEST=1 DJANGO_STATIC_ROOT="$RUNNER_TEMP/static" python manage.py collectstatic --noinput
       - name: Run all unit tests
         run: python manage.py test --verbosity 2
       - name: Check latency-first audio under sustained stalls

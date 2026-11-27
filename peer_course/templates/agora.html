@@ -81,10 +81,7 @@
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
 </style>
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=20261009d">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"
-      integrity="sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN"
-      crossorigin="anonymous">
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}">
 {% endblock %}
 
 {% block extra_js %}
@@ -185,7 +182,7 @@
 });
 
 function initializeTooltips() {
-  $('[data-toggle="tooltip"]').tooltip();
+  $('[data-bs-toggle="tooltip"]').tooltip();
 }
 
 function renameColor(color) {
@@ -287,10 +284,11 @@ function toggleColorListVisibility(color, hidden) {
   function updateAllButtonLabels(color) {
   const studentBtn = document.getElementById("hand_" + color);
   if (studentBtn) {
-    const isHandUp = studentBtn.innerHTML.includes("hand-down");
-    let iconClass = isHandUp ? "glyphicon-hand-down" : "glyphicon-hand-up";
+    // Keeps whichever hand icon the button shows; only the label changes.
+    const showsLowered = studentBtn.innerHTML.includes("agora-hand-down");
+    let iconClass = showsLowered ? "bi-hand-index-thumb agora-hand-down" : "bi-hand-index-thumb-fill";
     studentBtn.innerHTML = `
-      <span class="glyphicon ${iconClass}"></span> 
+      <span class="bi ${iconClass}"></span> 
       <span id="hand_${color}_label">${colorNames[color]}</span>
     `;
   }
@@ -390,12 +388,12 @@ document.addEventListener("DOMContentLoaded", function(){
   const emailBtn = document.getElementById('email-btn');
 
   function activateButton(btn){
-    btn.classList.remove('btn-default');
+    btn.classList.remove('btn-outline-secondary');
     btn.classList.add('btn-primary');
   }
   function deactivateButton(btn){
     btn.classList.remove('btn-primary');
-    btn.classList.add('btn-default');
+    btn.classList.add('btn-outline-secondary');
   }
 
   if(downloadBtn) {
@@ -419,7 +417,8 @@ document.addEventListener("DOMContentLoaded", function(){
   }
 
   if (selectAllLink && listCheckboxes.length > 0) {
-    selectAllLink.addEventListener('click', function() {
+    selectAllLink.addEventListener('click', function(event) {
+      event.preventDefault();
       const isSelectAllAction = selectAllLink.textContent === 'Select All';
       listCheckboxes.forEach(cb => cb.checked = isSelectAllAction);
       updateSelectAllLink(); 
@@ -448,6 +447,15 @@ function getTempSelectedLists() {
   );
   const ws_scheme = window.location.protocol == "https:" ? "wss" : "ws";
   const url = `${ws_scheme}://${window.location.host}/ws/{{ course.id }}/`;
+
+  // Reload once, at a random moment in the next few seconds, so a room of
+  // pages told the same thing at once does not reload as one burst.
+  let reloadPending = false;
+  function reloadSoon() {
+    if (reloadPending) return;
+    reloadPending = true;
+    setTimeout(() => { window.location.reload(); }, 500 + Math.random() * 2500);
+  }
 
   var socket = new WebSocket(url);
 
@@ -535,11 +543,12 @@ function getTempSelectedLists() {
             });
           } 
           else {
-            setTimeout(() => {
-              window.location.reload();
-             }, 500);
+            // Every student's page hears this in the same instant. Reloading
+            // together sent the whole room's lecture page renders to the
+            // server inside half a second; spread them over three.
+            reloadSoon();
           }
-          count_hands_up("false");
+          if (typeof count_hands_up === "function") count_hands_up("false");
           if (typeof count_already_spoken === 'function') count_already_spoken();
           break;
 
@@ -705,7 +714,7 @@ function getTempSelectedLists() {
       the queue's colour column was cut off the right-hand edge.
       (col-sm-offset-2.5 was never a Bootstrap class and did nothing.)
     {% endcomment %}
-    <div class="{% if is_instructor or is_ta %}col-xs-12{% else %}col-xs-12 col-sm-10 col-md-8 col-lg-8 col-md-offset-2 col-sm-offset-1{% endif %}">
+    <div class="{% if is_instructor or is_ta %}col-12{% else %}col-12 col-sm-10 col-md-8 col-lg-8 offset-md-2 offset-sm-1{% endif %}">
       <div id="agora-header-with-btn">
         <div>
           {% if "temp" not in course.displayname|lower %}
@@ -726,7 +735,7 @@ function getTempSelectedLists() {
               the branches swap: offering the export is now the true case.
             {% endcomment %}
             {% if course.export_prompt_at_end %}
-              <button class="btn btn-danger" id="end-lecture" name="end-lecture" data-toggle="modal" data-target="#emailTempCSvModal">
+              <button class="btn btn-danger" id="end-lecture" name="end-lecture" data-bs-toggle="modal" data-bs-target="#emailTempCSvModal">
                 End Lecture
               </button>
             {% else %}
@@ -875,7 +884,7 @@ function getTempSelectedLists() {
             button.className = `btn btn-hand ${color.style}`;
             button.id = `hand_${color.id}`;
             button.innerHTML = `
-              <span class="glyphicon glyphicon-hand-down"></span>
+              <span class="bi bi-hand-index-thumb agora-hand-down"></span>
               <span id="hand_${color.id}_label">${color.label}</span>
             `;
             colorButtonsContainer.appendChild(button);
@@ -935,13 +944,13 @@ function getTempSelectedLists() {
               success: function (data) {
                 if (btn_green_up) {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-down"></span> 
+                    <span class="bi bi-hand-index-thumb agora-hand-down"></span> 
                     <span id="hand_green_label">${colorNames.green}</span>`;
                   btn_green_up = false;
                   hand_notif.innerHTML = "";
                 } else {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-up"></span> 
+                    <span class="bi bi-hand-index-thumb-fill"></span> 
                     <span id="hand_green_label">${colorNames.green}</span>`;
                   btn_green_up = true;
                   hand_notif.style.color = "#198754";
@@ -971,13 +980,13 @@ function getTempSelectedLists() {
               success: function (data) {
                 if (btn_blue_up) {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-down"></span>
+                    <span class="bi bi-hand-index-thumb agora-hand-down"></span>
                     <span id="hand_blue_label">${colorNames.blue}</span>`;
                   btn_blue_up = false;
                   hand_notif.innerHTML = "";
                 } else {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-up"></span>
+                    <span class="bi bi-hand-index-thumb-fill"></span>
                     <span id="hand_blue_label">${colorNames.blue}</span>`;
                   btn_blue_up = true;
                   hand_notif.style.color = "#0d6efd";
@@ -1006,13 +1015,13 @@ function getTempSelectedLists() {
               success: function (data) {
                 if (btn_red_up) {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-down"></span>
+                    <span class="bi bi-hand-index-thumb agora-hand-down"></span>
                     <span id="hand_red_label">${colorNames.red}</span>`;
                   btn_red_up = false;
                   hand_notif.innerHTML = "";
                 } else {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-up"></span>
+                    <span class="bi bi-hand-index-thumb-fill"></span>
                     <span id="hand_red_label">${colorNames.red}</span>`;
                   btn_red_up = true;
                   hand_notif.style.color = "#dc3545";
@@ -1042,13 +1051,13 @@ function getTempSelectedLists() {
               success: function (data) {
                 if (btn_yellow_up) {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-down"></span>
+                    <span class="bi bi-hand-index-thumb agora-hand-down"></span>
                     <span id="hand_yellow_label">${colorNames.yellow}</span>`;
                   btn_yellow_up = false;
                   hand_notif.innerHTML = "";
                 } else {
                   btn.innerHTML = `
-                    <span class="glyphicon glyphicon-hand-up"></span>
+                    <span class="bi bi-hand-index-thumb-fill"></span>
                     <span id="hand_yellow_label">${colorNames.yellow}</span>`;
                   btn_yellow_up = true;
                   hand_notif.style.color = "#ffc107";
@@ -1080,18 +1089,18 @@ function getTempSelectedLists() {
               if (data['disbale_green']) {
                   let hand = document.getElementById("hand_green");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_green_label">${colorNames.green}</span>`;
+                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_green_label">${colorNames.green}</span>`;
                   btn_green_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.green)) hand_notif.innerHTML = "";
               } else {
                   let hand = document.getElementById("hand_green");
                   hand.disabled = false;
                   if (data['status_green'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_green_label">${colorNames.green}</span> <span class="n" onclick="renameColor('green')"></span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_green_label">${colorNames.green}</span> <span class="n" onclick="renameColor('green')"></span>`;
                       btn_green_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.green)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-up"></span> <span id="hand_green_label">${colorNames.green}</span> <span class="n" onclick="renameColor('green')"></span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_green_label">${colorNames.green}</span> <span class="n" onclick="renameColor('green')"></span>`;
                       btn_green_up = true;
                       hand_notif.style.color = "#198754";
                       let msg = "Hand raised in " + colorNames.green + " list";
@@ -1106,18 +1115,18 @@ function getTempSelectedLists() {
               if (data['disbale_blue']) {
                   let hand = document.getElementById("hand_blue");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
+                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
                   btn_blue_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.blue)) hand_notif.innerHTML = "";
               } else {
                   let hand = document.getElementById("hand_blue");
                   hand.disabled = false;
                   if (data['status_blue'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
                       btn_blue_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.blue)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-up"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
                       btn_blue_up = true;
                       hand_notif.style.color = "#0d6efd";
                       let msg = "Hand raised in " + colorNames.blue + " list";
@@ -1132,18 +1141,18 @@ function getTempSelectedLists() {
               if (data['disbale_red']) {
                   let hand = document.getElementById("hand_red");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_red_label">${colorNames.red}</span>`;
+                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_red_label">${colorNames.red}</span>`;
                   btn_red_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.red)) hand_notif.innerHTML = "";
               } else {
                   let hand = document.getElementById("hand_red");
                   hand.disabled = false;
                   if (data['status_red'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_red_label">${colorNames.red}</span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_red_label">${colorNames.red}</span>`;
                       btn_red_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.red)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-up"></span> <span id="hand_red_label">${colorNames.red}</span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_red_label">${colorNames.red}</span>`;
                       btn_red_up = true;
                       hand_notif.style.color = "#dc3545";
                       let msg = "Hand raised in " + colorNames.red + " list";
@@ -1158,18 +1167,18 @@ function getTempSelectedLists() {
               if (data['disbale_yellow']) {
                   let hand = document.getElementById("hand_yellow");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
                   btn_yellow_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.yellow)) hand_notif.innerHTML = "";
               } else {
                   let hand = document.getElementById("hand_yellow");
                   hand.disabled = false;
                   if (data['status_yellow'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
                       btn_yellow_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.yellow)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="glyphicon glyphicon-hand-up"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
                       btn_yellow_up = true;
                       hand_notif.style.color = "#ffc107";
                       let msg = "Hand raised in " + colorNames.yellow + " list";
@@ -1276,9 +1285,8 @@ function getTempSelectedLists() {
                 window.location.reload();
               });
             } else {
-              setTimeout(() => {
-                window.location.reload();
-              },1500);
+              // Every page in the room ends at once; see reloadSoon().
+              reloadSoon();
             }
           }
     </script>
@@ -1286,7 +1294,7 @@ function getTempSelectedLists() {
 
       {% if is_instructor or request.user.is_superuser %}
 
-      <div class="thumbnail">
+      <div class="agora-console">
         <div id="hand-controls">
             <div id="control-buttons">
             {% include "blocks/green.html" %}
@@ -1306,9 +1314,9 @@ function getTempSelectedLists() {
       {% include "blocks/attendance-panel.html" %}
 
       <div class="row lecture-panels" style="padding: 10px">
-      <div class="divider col-xs-12 col-sm-4 lecture-panel lecture-panel--hands" style="background-color: #fff; padding: 4px">
+      <div class="divider col-12 col-sm-4 lecture-panel lecture-panel--hands" style="background-color: #fff; padding: 4px">
           <h3>Hands up <button class="btn btn-primary" onclick="count_hands_up('false');"><span
-                class="glyphicon glyphicon-repeat"></span></button></h3>
+                class="bi bi-arrow-clockwise"></span></button></h3>
           <h5 id="status"></h5>
           <div class="lecture-scroll lecture-scroll--hands">
             <table class="table table-striped">
@@ -1328,7 +1336,7 @@ function getTempSelectedLists() {
           </details>
         </div>
 
-        <div class="col-xs-12 col-sm-4 divider lecture-panel" style="background-color: #fff; padding-left: 15px">
+        <div class="col-12 col-sm-4 divider lecture-panel" style="background-color: #fff; padding-left: 15px">
           <h3>Already spoken</h3>
           <h5 id="status_spoken"></h5>
           <div class="lecture-scroll lecture-scroll--spoken">
@@ -1346,19 +1354,19 @@ function getTempSelectedLists() {
           </div>
         </div>
 
-        <div class="col-xs-12 col-sm-4 lecture-panel">
+        <div class="col-12 col-sm-4 lecture-panel">
          <div id="message-board-header">
             <div style="display: flex; align-items: center; gap: 8px;">
               <h3>Message Board</h3>
-              <i class="fa fa-question-circle"
+              <i class="bi bi-question-circle-fill"
                 style="font-size: 16px; color: #666; cursor: pointer;"
-                data-toggle="tooltip"
-                data-placement="top"
+                data-bs-toggle="tooltip"
+                data-bs-placement="top"
                 title="Messages are sent privately to instructors by students, and can be broadcasted to the entire class if desired.">
               </i>
             </div>
             <div>
-              <button class="btn" onclick="openBlockedListPopup()">Blocked List</button>
+              <button class="btn btn-light border" onclick="openBlockedListPopup()">Blocked List</button>
               {% if lecture %}
               <button class="btn btn-primary" id="toggle-message-board-btn" onclick="toggleMessageBoard()">
                 {% if lecture.enable_messages %}
@@ -1495,13 +1503,14 @@ function getTempSelectedLists() {
             <div class="modal-content">
               <div class="modal-header">
                 <h4 class="modal-title" id="emailTempCSVModalLabel">Email &amp; Download CSV Export</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
               </div>
               <div class="modal-body">  
                 <div style="display: flex; justify-content: space-between; align-items: baseline;">
                   <p style="margin-bottom: 10px;">Select the lists to include in the export:</p>
-                  <a id="select-all-link" style="cursor: pointer; color: #337ab7; text-decoration: none;">Select All</a>
+                  <a id="select-all-link" href="#" role="button">Select All</a>
                 </div>
-                  <div class="form-group horizontal-checkboxes">
+                  <div class="mb-3 horizontal-checkboxes">
                   <label><input type="checkbox" class="temp-list-checkbox" value="green" checked> {{ queue_labels.1 }}</label><br>
                   <label><input type="checkbox" class="temp-list-checkbox" value="blue" checked> {{ queue_labels.2 }}</label><br>
                   <label><input type="checkbox" class="temp-list-checkbox" value="red" checked> {{ queue_labels.3 }}</label><br>
@@ -1510,17 +1519,17 @@ function getTempSelectedLists() {
                 <hr>
 
                 <p>Please Select the date range for your CSV export:</p>
-                  <div class="form-group" style="text-align: center; margin-top: 15px;">
+                  <div class="mb-3" style="text-align: center; margin-top: 15px;">
                   <button type="button" class="btn btn-secondary" id="btn-today">Today</button>
                   <button type="button" class="btn btn-secondary" id="btn-last-week">Last Week</button>
                   <button type="button" class="btn btn-secondary" id="btn-last-month">Last Month</button>
                   <button type="button" class="btn btn-secondary" id="btn-all">All</button>
                 </div>
-                <div class="form-group">
+                <div class="mb-3">
                   <label for="emailTempParticipationStartDate">Start Date:</label>
                   <input type="date" class="form-control" id="emailTempParticipationStartDate">
                 </div>
-                <div class="form-group">
+                <div class="mb-3">
                   <label for="emailTempParticipationEndDate">End Date:</label>
                   <input type="date" class="form-control" id="emailTempParticipationEndDate">
                 </div>
@@ -1534,12 +1543,12 @@ function getTempSelectedLists() {
                     Participation grades
                     <span class="export-choice__hint">One row per student, ready for the gradebook.</span>
                   </button>
-                  <button type="button" class="btn btn-default export-choice"
+                  <button type="button" class="btn btn-outline-secondary export-choice"
                           onclick="handleTempCSVDownload('{{ course.id }}', 'lectures')">
                     Hands raised by lecture
                     <span class="export-choice__hint">One column per lecture, to see how a grade was reached.</span>
                   </button>
-                  <button type="button" class="btn btn-default export-choice"
+                  <button type="button" class="btn btn-outline-secondary export-choice"
                           id="download-all-btn"
                           onclick="handleTempCSVDownload('{{ course.id }}', 'full')">
                     Everything recorded
@@ -1557,18 +1566,16 @@ function getTempSelectedLists() {
                 <p>Enter the email address to send the CSV export to. Ensure this is a UBC email:</p>
                 <div class="input-group">
                     <input aria-label="your.email@ubc.ca" type="email" class="form-control" id="tempExportEmail" placeholder="your.email@ubc.ca">
-                    <span class="input-group-btn">
-                         <button type="button" class="btn btn-default" onclick="handleTempEmailCSVExport('{{ course.id }}', 'points_only')">
-                              Email Points Only
-                          </button>
-                          <button type="button" class="btn btn-primary" onclick="handleTempEmailCSVExport('{{ course.id }}', 'all')">
-                              Email All Data
-                          </button>
-                    </span>
+                    <button type="button" class="btn btn-outline-secondary" onclick="handleTempEmailCSVExport('{{ course.id }}', 'points_only')">
+                        Email Points Only
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="handleTempEmailCSVExport('{{ course.id }}', 'all')">
+                        Email All Data
+                    </button>
                 </div>
               </div>
               <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 {% if "temp" in course.displayname|lower %}
                   <button type="button" class="btn btn-danger" onclick="window.submitAccountLogout()">
                     Close and Delete Session
@@ -1581,7 +1588,7 @@ function getTempSelectedLists() {
 
       <div class="row">
         <a class="btn btn-secondary btn-lg " id="undo">
-          <span class="glyphicon glyphicon-arrow-left"></span> Undo Last Call
+          <span class="bi bi-arrow-left"></span> Undo Last Call
         </a>
       </div>
 
@@ -2233,7 +2240,7 @@ function getTempSelectedLists() {
           count_hands_up("false"); 
           count_already_spoken();
           lecture_status();
-          $('[data-toggle="tooltip"]').tooltip();
+          $('[data-bs-toggle="tooltip"]').tooltip();
         });
       </script>
 
@@ -2478,7 +2485,7 @@ function getTempSelectedLists() {
         handButtons.forEach(function(btn) {
           var parts = btn.id.split("_");
           var color = parts[1]; 
-          btn.innerHTML = `<span class="glyphicon glyphicon-hand-down"></span> <span id="hand_${color}_label">${colorNames[color]}</span>`;
+          btn.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_${color}_label">${colorNames[color]}</span>`;
         });
 
         btn_green_up = false;
@@ -2593,7 +2600,7 @@ try {
     if (!sessionWasActive && data.session_active) {
       sessionWasActive = true;
       showSessionStartedPopup();
-      setTimeout(() => { window.location.reload(); }, 1500);
+      reloadSoon();
       return;
     }
     if (sessionWasActive && !data.session_active) {

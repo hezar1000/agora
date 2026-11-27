@@ -478,7 +478,7 @@ font-weight: bold;
 }
 
 
-#viewResultsModal.in {
+#viewResultsModal.show {
   display: flex !important;
   justify-content: center;
   align-items: center;

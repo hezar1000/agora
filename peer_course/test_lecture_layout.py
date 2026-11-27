@@ -55,7 +55,7 @@ class LayoutTests(SimpleTestCase):
     def test_the_panels_go_three_across_from_a_tablet_up(self):
         # col-md-4 only applies from 992px, so a 768pt tablet stacked them.
         self.assertNotIn('class="divider col-md-4"', self.page)
-        self.assertIn("col-xs-12 col-sm-4 lecture-panel", self.page)
+        self.assertIn("col-12 col-sm-4 lecture-panel", self.page)
 
     def test_the_panels_no_longer_have_a_fixed_height(self):
         # 500px boxes with a 170px window onto the queue inside.
@@ -148,14 +148,14 @@ class ConsoleWidthTests(TestCase):
         # of the three panels 209px -- narrower than the table inside it.
         body = self._page_as("instructor")
 
-        self.assertNotIn("col-md-8 col-lg-8 col-md-offset-2", body)
+        self.assertNotIn("col-md-8 col-lg-8 offset-md-2", body)
 
     def test_a_ta_running_the_lecture_gets_it_too(self):
-        self.assertNotIn("col-md-8 col-lg-8 col-md-offset-2", self._page_as("ta"))
+        self.assertNotIn("col-md-8 col-lg-8 offset-md-2", self._page_as("ta"))
 
     def test_a_student_keeps_the_reading_width_column(self):
         # Nothing on the student's page is three panels wide.
-        self.assertIn("col-md-8 col-lg-8 col-md-offset-2", self._page_as("student"))
+        self.assertIn("col-md-8 col-lg-8 offset-md-2", self._page_as("student"))
 
     def test_the_offset_that_was_never_a_class_is_gone(self):
         # col-sm-offset-2.5: Bootstrap has no fractional offsets.

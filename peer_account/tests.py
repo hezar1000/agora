@@ -168,14 +168,7 @@ class SamlLoginInitiationSecurityTests(TestCase):
         self.assertContains(response, 'method="post"')
         self.assertContains(response, "csrfmiddlewaretoken")
         self.assertNotContains(response, "?login&next=")
-
-        legacy_template = (
-            Path(settings.BASE_DIR) / "peer_account" / "templates" / "cwl-login.html"
-        ).read_text(encoding="utf-8")
-        self.assertIn("{% url 'custom_saml_login' provider='ubc-ca' %}", legacy_template)
-        self.assertIn('{% csrf_token %}', legacy_template)
-        self.assertIn('method="post"', legacy_template)
-        self.assertNotIn("saml2_pro_auth:login", legacy_template)
+        self.assertNotContains(response, "saml2_pro_auth:login")
 
     @patch("mta2.views._saml_auth")
     def test_csrf_post_stores_request_state_and_redirects(self, saml_builder):

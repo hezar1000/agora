@@ -8,7 +8,7 @@ from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -529,3 +529,36 @@ class LiveWebsocketSecurityTests(TransactionTestCase):
             self.assertEqual(output["code"], 4403)
 
         async_to_sync(scenario)()
+
+
+class StudentPollSubmitTests(SimpleTestCase):
+    """A choice is recorded when the student presses Submit, not on each click.
+
+    Picking an option used to post it at once, so every click on the way to a
+    decision reached the instructor's chart as a vote. Text polls always had
+    their own Submit button; the choice polls (iClicker, Likert, numerical,
+    participation list) now share one.
+    """
+
+    def setUp(self):
+        from pathlib import Path
+
+        self.source = (
+            Path(__file__).resolve().parent / "templates" / "view-poll-student.html"
+        ).read_text()
+        start = self.source.index("// Handle other poll types")
+        self.choice_script = self.source[start:]
+
+    def test_choosing_an_option_does_not_post(self):
+        change = self.choice_script.index("radioContainer.addEventListener('change'")
+        handler = self.choice_script[change:self.choice_script.index("});", change)]
+        self.assertNotIn("fetch(", handler)
+
+    def test_the_answer_is_posted_from_the_submit_button(self):
+        click = self.choice_script.index("submitButton.addEventListener('click'")
+        handler = self.choice_script[click:]
+        self.assertLess(handler.index("fetch('', {"), handler.index("// A page reloaded"))
+        self.assertIn("id = 'poll-submit'", self.choice_script)
+
+    def test_no_handler_posts_on_a_label_click(self):
+        self.assertNotIn("event.target.tagName !== 'LABEL'", self.choice_script)

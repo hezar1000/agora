@@ -35,6 +35,10 @@
 .radio-container input:checked + label.btn-blue   { background:#286090; }
 .radio-container input:checked + label.btn-red    { background:#c9302c; }
 .radio-container input:checked + label.btn-yellow { background:#ec971f; }
+
+.poll-submit-row { margin-top: 15px; text-align: center; }
+.poll-submit-row .btn { min-width: 12em; }
+.poll-submit-status { margin: 8px 0 0; font-size: 14px; color: #555; }
 </style>
 </style>
 
@@ -316,26 +320,138 @@
             radioContainer.appendChild(document.createTextNode(' '));
         });
 
-        // The submission logic remains the same and will work correctly
-        radioContainer.addEventListener('click', (event) => {
-            if (event.target.tagName !== 'LABEL') { return; }
-            
-            setTimeout(() => {
-                const checkedInputs = radioContainer.querySelectorAll(`input[type="${inputType}"]:checked`);
-                const selectedAnswers = Array.from(checkedInputs).map(input => input.value);
+        // An answer is recorded only when the student presses Submit. Picking
+        // an option used to send it at once, so every click on the way to a
+        // decision reached the instructor's chart as a vote.
+        const submitRow = document.createElement('div');
+        submitRow.className = 'poll-submit-row';
+        const submitButton = document.createElement('button');
+        submitButton.type = 'button';
+        submitButton.id = 'poll-submit';
+        submitButton.className = 'btn btn-primary';
+        const submitStatus = document.createElement('p');
+        submitStatus.id = 'poll-submit-status';
+        submitStatus.className = 'poll-submit-status';
+        submitStatus.setAttribute('role', 'status');
+        submitStatus.setAttribute('aria-live', 'polite');
+        submitRow.appendChild(submitButton);
+        submitRow.appendChild(submitStatus);
+        radioContainer.parentElement.appendChild(submitRow);
 
-                let data = new FormData();
-                data.append('poll_id', poll_id);
-                selectedAnswers.forEach(answer => data.append('poll-answer', answer));
+        // What the server holds for this student: null until they submit.
+        // With "don't save answers" the server keeps only that they took
+        // part, so `submitted` can be true while `submittedChoice` is unknown.
+        let submitted = false;
+        let submittedChoice = null;
+        let sending = false;
 
-                fetch('', {
-                    method: 'POST',
-                    body: data,
-                    headers: { 'X-CSRFToken': csrfToken }
-                })
-                .catch(error => console.error('Error submitting poll answer:', error));
-            }, 50);
+        const chosen = () => Array.from(
+            radioContainer.querySelectorAll('input[name="poll-answer"]:checked')
+        ).map(input => input.value);
+        const sameChoice = (a, b) => a !== null && b !== null
+            && a.length === b.length && a.every(v => b.includes(v));
+
+        function paint(message, isError) {
+            const choice = chosen();
+            submitButton.classList.remove('btn-primary', 'btn-success', 'btn-outline-danger');
+            if (sending) {
+                submitButton.textContent = 'Submitting...';
+                submitButton.disabled = true;
+                submitButton.classList.add('btn-primary');
+            } else if (choice.length === 0) {
+                // Clearing a submitted answer and pressing this withdraws it.
+                submitButton.textContent = submitted ? 'Withdraw answer' : 'Submit';
+                submitButton.disabled = !submitted;
+                submitButton.classList.add(submitted ? 'btn-outline-danger' : 'btn-primary');
+            } else if (submitted && sameChoice(choice, submittedChoice)) {
+                submitButton.textContent = 'Submitted';
+                submitButton.disabled = true;
+                submitButton.classList.add('btn-success');
+            } else {
+                submitButton.textContent = submitted ? 'Update answer' : 'Submit';
+                submitButton.disabled = false;
+                submitButton.classList.add('btn-primary');
+            }
+            if (message !== undefined) {
+                submitStatus.textContent = message;
+                submitStatus.classList.toggle('text-danger', !!isError);
+            } else if (!submitted) {
+                submitStatus.textContent = choice.length ? 'Not submitted yet.' : '';
+                submitStatus.classList.remove('text-danger');
+            } else if (sameChoice(choice, submittedChoice)) {
+                submitStatus.textContent = 'Your answer has been submitted. You can change it until the poll closes.';
+                submitStatus.classList.remove('text-danger');
+            } else {
+                submitStatus.textContent = choice.length
+                    ? 'Changed: press "Update answer" to replace the one you submitted.'
+                    : 'Press "Withdraw answer" to take back the answer you submitted.';
+                submitStatus.classList.remove('text-danger');
+            }
+            if (parent && typeof parent.resizeIframe === 'function' && window.frameElement) {
+                parent.resizeIframe(window.frameElement);
+            }
+        }
+
+        radioContainer.addEventListener('change', (event) => {
+            if (event.target.name !== 'poll-answer') return;
+            paint.touched = true;
+            paint();
         });
+
+        submitButton.addEventListener('click', () => {
+            if (sending) return;
+            const choice = chosen();
+            if (choice.length === 0 && !submitted) return;
+            let data = new FormData();
+            data.append('poll_id', poll_id);
+            choice.forEach(answer => data.append('poll-answer', answer));
+            sending = true;
+            paint();
+            fetch('', {
+                method: 'POST',
+                body: data,
+                headers: { 'X-CSRFToken': csrfToken }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json()
+                        .catch(() => ({}))
+                        .then(err => { throw new Error(err.error || 'Your answer could not be submitted.'); });
+                }
+                sending = false;
+                submitted = choice.length > 0;
+                submittedChoice = submitted ? choice : null;
+                paint.touched = false;
+                paint(submitted
+                    ? 'Your answer has been submitted. You can change it until the poll closes.'
+                    : 'Your answer has been withdrawn.');
+            })
+            .catch(error => {
+                sending = false;
+                paint((error.message || 'Your answer could not be submitted.') + ' Please try again.', true);
+            });
+        });
+
+        // A page reloaded mid-poll shows what was already submitted.
+        paint();
+        fetch(`/polling/student/my-answer-json/${poll_id}/`, { credentials: 'same-origin' })
+            .then(response => response.ok ? response.json() : null)
+            .then(saved => {
+                if (!saved || !saved.participated || paint.touched || sending) return;
+                submitted = true;
+                if (Array.isArray(saved.answer) && saved.answer.length) {
+                    submittedChoice = saved.answer;
+                    radioContainer.querySelectorAll('input[name="poll-answer"]').forEach(input => {
+                        input.checked = saved.answer.includes(input.value);
+                    });
+                    paint();
+                } else {
+                    // Only participation is stored: the choice itself is not
+                    // known, so say it was submitted without showing one.
+                    paint('You have submitted an answer to this poll.');
+                }
+            })
+            .catch(() => {});
     })();
 </script>
 {% endif %}

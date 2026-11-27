@@ -498,7 +498,7 @@ CONTENT_SECURITY_POLICY = "; ".join(_CSP_DIRECTIVES)
 
 # Is the signup page enabled?
 # i.e. can students signup freely or do the course staff want to handle it
-SIGNUP_ENABLED = env_bool("SIGNUP_ENABLED", False)
+SIGNUP_ENABLED = env_bool("SIGNUP_ENABLED", True)
 GUEST_SESSIONS_ENABLED = env_bool("GUEST_SESSIONS_ENABLED", False)
 OPEN_COURSE_CREATION = env_bool("OPEN_COURSE_CREATION", False)
 

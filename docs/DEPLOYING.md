@@ -103,7 +103,8 @@ Sign-in options:
   authenticator app.
 - An account with no password yet (one an administrator created without
   one) gets in through "Forgot your password?", which sets one by email.
-- `SIGNUP_ENABLED` lets people make their own password accounts,
+- `SIGNUP_ENABLED` (on unless set to false) puts a "Create an Agora
+  account" link on the sign-in page so people can make their own accounts,
   `GUEST_SESSIONS_ENABLED` offers a throwaway demonstration class on the
   sign-in page, and `OPEN_COURSE_CREATION` lets any account create a course
   (otherwise only superusers and existing instructors can).

@@ -80,6 +80,13 @@ class LoginPageTests(SimpleTestCase):
                 self.assertNotIn(name, self.source)
 
 
+class SignupLinkTests(TestCase):
+    def test_the_sign_in_page_offers_signing_up_by_default(self):
+        page = self.client.get("/account/login/").content.decode()
+        self.assertIn('href="/account/signup/"', page)
+        self.assertEqual(self.client.get("/account/signup/").status_code, 200)
+
+
 class InstitutionOnTheLoginPageTests(TestCase):
     def test_the_institution_name_and_colour_come_from_its_settings(self):
         institution = Institution.current()

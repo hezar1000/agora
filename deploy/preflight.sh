@@ -215,4 +215,4 @@ fi
 ./.venv/bin/python manage.py check --deploy
 ./.venv/bin/python manage.py makemigrations --check --dry-run
 ./.venv/bin/python manage.py migrate --check
-./.venv/bin/python -c 'import mta2.asgi'
+./.venv/bin/python -c 'import agora.asgi'

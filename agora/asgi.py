@@ -2,7 +2,7 @@
 
 import os
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "mta2.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "agora.settings")
 
 # Initialize Django before importing routing modules that load model classes.
 from django.core.asgi import get_asgi_application  # noqa: E402

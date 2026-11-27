@@ -19,7 +19,7 @@ PORTS="${AGORA_PORTS:-8090 8091 8092 8093}"
 PREVIOUS=$(readlink -f "$LINK" 2>/dev/null || true)
 cd "$NEW"
 set -a; . "$ENV_FILE"; set +a
-export DJANGO_SETTINGS_MODULE=mta2.settings
+export DJANGO_SETTINGS_MODULE=agora.settings
 run() { runuser -u "$RUNAS" -- "$@"; }
 
 echo "== dependencies =="

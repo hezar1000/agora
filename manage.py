@@ -7,7 +7,7 @@ import sys
 
 def main():
     """Run an Agora management command using the environment-driven settings."""
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "mta2.settings")
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "agora.settings")
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:

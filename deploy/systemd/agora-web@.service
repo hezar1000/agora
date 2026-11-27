@@ -18,13 +18,13 @@ User=agora
 Group=agora
 WorkingDirectory=/srv/agora/current
 EnvironmentFile=/etc/agora/agora.env
-Environment=DJANGO_SETTINGS_MODULE=mta2.settings
+Environment=DJANGO_SETTINGS_MODULE=agora.settings
 Environment=PYTHONUNBUFFERED=1
 ExecStartPre=/usr/bin/bash /srv/agora/current/deploy/preflight.sh
 # Daphne's NCSA access logger includes the query string. Disable it by running
 # at verbosity 0 without --access-log; Nginx is the canonical query-free access
 # log, while application warnings/errors continue to journald.
-ExecStart=/srv/agora/current/.venv/bin/daphne --verbosity 0 --bind 127.0.0.1 --port %i --proxy-headers mta2.asgi:application
+ExecStart=/srv/agora/current/.venv/bin/daphne --verbosity 0 --bind 127.0.0.1 --port %i --proxy-headers agora.asgi:application
 # Liveness proves only that this worker can answer HTTP. Deployment readiness
 # is checked separately so a Redis/database outage is not mistaken for a dead
 # process. Double dollars pass the variable reference through systemd to sh.

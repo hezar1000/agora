@@ -25,7 +25,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="agora-microphone-browser-") as temporary:
         directory = Path(temporary)
         (directory / "agora_mic_browser_settings.py").write_text(
-            "from mta2.settings import *\n"
+            "from agora.settings import *\n"
             "CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}\n"
             "MFA_ENFORCED = False\n"
             "DEBUG = True\n"
@@ -35,7 +35,7 @@ def main():
             + repr(str(directory / "browser.sqlite3")) + "}}\n"
         )
         (directory / "agora_mic_browser_app.py").write_text(
-            "from mta2.asgi import application as app\n"
+            "from agora.asgi import application as app\n"
             "from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler\n"
             "application = ASGIStaticFilesHandler(app)\n"
         )

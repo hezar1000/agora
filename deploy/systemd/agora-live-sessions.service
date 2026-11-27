@@ -15,7 +15,7 @@ User=agora
 Group=agora
 WorkingDirectory=/srv/agora/current
 EnvironmentFile=/etc/agora/agora.env
-Environment=DJANGO_SETTINGS_MODULE=mta2.settings
+Environment=DJANGO_SETTINGS_MODULE=agora.settings
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/srv/agora/current/.venv/bin/python manage.py manage_live_sessions
 TimeoutStartSec=50

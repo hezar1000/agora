@@ -10,7 +10,6 @@ log.txt
 .DS_Store
 
 # uploads
-mta2/media/
 /media/
 
 # Byte-compiled / optimized / DLL files

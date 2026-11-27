@@ -809,7 +809,7 @@ class MFAASGIStackIntegrationTests(TransactionTestCase):
         self.client.login(username=self.user.username, password="hunter2!x")
 
     def socket(self):
-        from mta2.asgi import application
+        from agora.asgi import application
 
         cookie_name = settings.SESSION_COOKIE_NAME
         cookie_value = self.client.cookies[cookie_name].value
@@ -969,7 +969,7 @@ class WhoIsExemptTests(TestCase):
 class ShippedDefaultTests(TestCase):
     """The suite runs with the demand off. Production must not.
 
-    mta2.test_runner switches MFA_ENFORCED off so that thirty tests which
+    agora.test_runner switches MFA_ENFORCED off so that thirty tests which
     sign in with a password are not all about two-factor authentication.
     That is exactly the shape of mistake -- a harness disagreeing with
     production about the setting under test -- that this pins.
@@ -979,7 +979,7 @@ class ShippedDefaultTests(TestCase):
         from pathlib import Path
 
         settings_py = (
-            Path(__file__).resolve().parent.parent / "mta2" / "settings.py"
+            Path(__file__).resolve().parent.parent / "agora" / "settings.py"
         ).read_text()
 
         self.assertIn('MFA_ENFORCED = env_bool("MFA_ENFORCED", True)', settings_py)
@@ -997,7 +997,7 @@ class ShippedDefaultTests(TestCase):
         from pathlib import Path
 
         asgi_py = (
-            Path(__file__).resolve().parent.parent / "mta2" / "asgi.py"
+            Path(__file__).resolve().parent.parent / "agora" / "asgi.py"
         ).read_text()
 
         self.assertIn("RequireSecondFactorASGIMiddleware(", asgi_py)
@@ -1006,7 +1006,7 @@ class ShippedDefaultTests(TestCase):
         from pathlib import Path
 
         settings_py = (
-            Path(__file__).resolve().parent.parent / "mta2" / "settings.py"
+            Path(__file__).resolve().parent.parent / "agora" / "settings.py"
         ).read_text()
 
         self.assertIn(

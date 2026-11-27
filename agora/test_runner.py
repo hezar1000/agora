@@ -16,7 +16,7 @@ from django.conf import settings
 from django.test.runner import DiscoverRunner
 
 
-class MTATestRunner(DiscoverRunner):
+class AgoraTestRunner(DiscoverRunner):
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)
         settings.MFA_ENFORCED = False

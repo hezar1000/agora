@@ -29,11 +29,11 @@ class HealthLivenessTests(SimpleTestCase):
     def test_liveness_is_unauthenticated_and_dependency_free(self):
         with (
             patch(
-                "mta2.health._database_is_ready",
+                "agora.health._database_is_ready",
                 side_effect=AssertionError("liveness touched the database"),
             ),
             patch(
-                "mta2.health._channel_layer_is_ready",
+                "agora.health._channel_layer_is_ready",
                 side_effect=AssertionError("liveness touched the channel layer"),
             ),
         ):
@@ -59,7 +59,7 @@ class HealthReadinessTests(TestCase):
 
     def test_readiness_returns_minimal_503_when_database_is_unavailable(self):
         with patch(
-            "mta2.health.connection.cursor",
+            "agora.health.connection.cursor",
             side_effect=OperationalError("database host and password detail"),
         ):
             response = self.client.get(reverse("health-ready"))
@@ -70,7 +70,7 @@ class HealthReadinessTests(TestCase):
 
     def test_readiness_returns_minimal_503_when_channel_backend_is_unavailable(self):
         with patch(
-            "mta2.health.channel_layers.make_backend",
+            "agora.health.channel_layers.make_backend",
             return_value=BrokenChannelLayer(),
         ):
             response = self.client.get(reverse("health-ready"))
@@ -93,7 +93,7 @@ class ConfigurationContractTests(SimpleTestCase):
         )
 
     def test_redis_and_allowed_hosts_fail_closed_outside_local_opt_in(self):
-        settings_module = importlib.import_module("mta2.settings")
+        settings_module = importlib.import_module("agora.settings")
         with (
             patch.dict(
                 os.environ,
@@ -113,7 +113,7 @@ class ConfigurationContractTests(SimpleTestCase):
                 )
 
     def test_local_opt_in_uses_only_local_redis_and_host_defaults(self):
-        settings_module = importlib.import_module("mta2.settings")
+        settings_module = importlib.import_module("agora.settings")
         with (
             patch.dict(
                 os.environ,
@@ -144,7 +144,7 @@ class ConfigurationContractTests(SimpleTestCase):
             )
 
     def test_csrf_origins_are_explicit_https_and_tied_to_allowed_hosts(self):
-        settings_module = importlib.import_module("mta2.settings")
+        settings_module = importlib.import_module("agora.settings")
         with patch.object(settings_module, "ALLOW_INSECURE_LOCAL_DEFAULTS", False):
             with patch.dict(
                 os.environ,
@@ -188,7 +188,7 @@ class ConfigurationContractTests(SimpleTestCase):
                 )
 
     def test_smtp_backend_requires_explicit_host_sender_and_credentials(self):
-        settings_module = importlib.import_module("mta2.settings")
+        settings_module = importlib.import_module("agora.settings")
         smtp = settings_module.SMTP_EMAIL_BACKEND
         base_environment = {
             "DJANGO_EMAIL_BACKEND": smtp,
@@ -321,6 +321,6 @@ class ProductionPreflightContractTests(SimpleTestCase):
             "manage.py check --deploy",
             "makemigrations --check --dry-run",
             "migrate --check",
-            "import mta2.asgi",
+            "import agora.asgi",
         ):
             self.assertIn(gate, preflight)

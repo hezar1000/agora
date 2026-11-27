@@ -1,4 +1,4 @@
-"""mta2 URL Configuration
+"""Agora URL configuration
 
 The `urlpatterns` list routes URLs to views. For more information please see:
     https://docs.djangoproject.com/en/1.10/topics/http/urls/
@@ -20,7 +20,7 @@ from django.contrib import admin
 
 from django.conf.urls.static import static
 from django.conf import settings
-from mta2 import health
+from agora import health
 
 urlpatterns = [
     path('health/live/', health.live, name='health-live'),

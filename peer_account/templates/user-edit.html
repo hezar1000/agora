@@ -1,69 +1,77 @@
 {% extends "form_simp_base.html" %}
+{% block page_title %}Edit profile · Agora{% endblock %}
 {% block content %}
-
-<div class="container-fluid">
-  <div class="col-md-6 offset-md-3">
-    
-    <div class="pb-2 mt-4 mb-3 border-bottom">
-      <h2>User {{ user.first_name }} {{ user.last_name }}</h2>
+<div class="page page--form">
+  <header class="page-header">
+    <div>
+      <div class="page-header__eyebrow"><a href="{% url 'account:view' user.id %}"><span class="bi bi-arrow-left" aria-hidden="true"></span> Profile</a></div>
+      <h1 class="page-header__title">User {{ user.first_name }} {{ user.last_name }}</h1>
     </div>
+  </header>
 
-    <!-- IMPORTANT: enctype="multipart/form-data" for file uploads -->
-    <form method="post" action="{% url 'account:edit' user.id %}" enctype="multipart/form-data">
-      {% csrf_token %}
-
-      {# User fields #}
-      {% for field in EditForm %}
-        <div class="mb-3 row">
-          <div class="col-md-2 col-form-label">
-            {{ field.label_tag }} 
-          </div>
-          <div class="col-md-3">
-            {{ field }}
-          </div>
-          <div class="col-md-6">
-            {{ field.help_text }}
-          </div>
+  <!-- IMPORTANT: enctype="multipart/form-data" for file uploads -->
+  <form method="post" action="{% url 'account:edit' user.id %}" enctype="multipart/form-data" class="panel">
+    {% csrf_token %}
+    <div class="panel__body">
+      <div class="form-section">
+        <div>
+          <h2 class="form-section__title">Account</h2>
+          <p class="form-section__help">The name and address on your account.</p>
         </div>
-      {% endfor %}
-
-      {# Profile fields: the preferred name, and the photo #}
-      {% for field in ProfileForm %}
-        <div class="mb-3 row">
-          <div class="col-md-2 col-form-label">
-            {{ field.label_tag }}
-          </div>
-          <div class="col-md-3">
-            {{ field }}
-            {% for error in field.errors %}
-              <span class="text-danger">{{ error }}</span>
-            {% endfor %}
-          </div>
-          <div class="col-md-6">
-            {{ field.help_text }}
-          </div>
+        <div class="d-flex flex-column gap-3">
+          {# User fields #}
+          {% for field in EditForm %}
+            <div>
+              {{ field.label_tag }}
+              {{ field }}
+              {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            </div>
+          {% endfor %}
         </div>
-      {% endfor %}
-
+      </div>
+      <div class="form-section">
+        <div>
+          <h2 class="form-section__title">How you appear</h2>
+          <p class="form-section__help">The name you are called in class, and an optional photo so instructors recognise you.</p>
+        </div>
+        <div class="d-flex flex-column gap-3">
+          {# Profile fields: the preferred name, and the photo #}
+          {% for field in ProfileForm %}
+            <div>
+              {{ field.label_tag }}
+              {{ field }}
+              {% for error in field.errors %}
+                <span class="text-danger small d-block mt-1">{{ error }}</span>
+              {% endfor %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="panel__foot d-flex justify-content-end gap-2">
+      <a class="btn btn-secondary" href="{% url 'account:view' user.id %}">Cancel</a>
       <button type="submit" class="btn btn-primary">Update user information</button>
-    </form>
+    </div>
+  </form>
 
-    {% if request.user == user and user.has_usable_password %}
-    <hr>
-    <h3>Password</h3>
-    <p>Change the password you sign in to Agora with.</p>
-    <a class="btn btn-outline-secondary" href="{% url 'account:password_change' %}">
-      Change password
-    </a>
-
-      <hr>
-      <h3>Two-factor authentication</h3>
-      <p>Replace your authenticator and issue a fresh set of recovery codes.</p>
-      <a class="btn btn-outline-secondary" href="{% url 'account:mfa_setup' %}">
-        Manage two-factor authentication
+  {% if request.user == user and user.has_usable_password %}
+  <section class="panel mt-4">
+    <div class="panel__head"><div><h2>Security</h2><p class="panel__sub">Your password and second factor.</p></div></div>
+    <div class="link-list">
+      <a class="link-row" href="{% url 'account:password_change' %}">
+        <span class="link-row__icon"><span class="bi bi-key" aria-hidden="true"></span></span>
+        <span class="link-row__text"><span class="link-row__title">Change password</span><span class="link-row__desc">Change the password you sign in to Agora with.</span></span>
+        <span class="bi bi-chevron-right link-row__chev" aria-hidden="true"></span>
       </a>
-    {% endif %}
-
-  </div>
+      <a class="link-row" href="{% url 'account:mfa_setup' %}">
+        <span class="link-row__icon"><span class="bi bi-shield-check" aria-hidden="true"></span></span>
+        <span class="link-row__text"><span class="link-row__title">Manage two-factor authentication</span><span class="link-row__desc">Replace your authenticator and issue a fresh set of recovery codes.</span></span>
+        <span class="bi bi-chevron-right link-row__chev" aria-hidden="true"></span>
+      </a>
+    </div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

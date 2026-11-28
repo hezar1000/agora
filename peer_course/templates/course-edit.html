@@ -45,11 +45,12 @@
 
 {% include "blocks/settings-style.html" %}
 {% include "blocks/lecture-style.html" %}
-<div class="container">
-  <div class="row">
-    <div class="col-md-10 offset-md-1">
+<div class="page page--form">
+  <div>
+    <div>
 
       <header class="settings-header">
+        <div class="page-header__eyebrow"><a href="/course/{{ course.id }}/">{{ course.displayname }}</a></div>
         <h1 class="settings-header__title">Course settings</h1>
         <p class="settings-header__course">{{ course.displayname }}</p>
       </header>

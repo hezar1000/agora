@@ -4,25 +4,28 @@
 
 <!-- <a class="btn btn-secondary" href="/course/{{ course.id }}/">Return to the Course Homepage</a> -->
 
-<div class="col-sm-6 offset-md-2 col-md-8">
-    <div class="agora-header-with-btn">
-      <h2> List of users for {{course.displayname }}</h2>
-            
-          <div class="btn-group agora-btn-group-title" role="group" aria-label="...">
-            <a class="btn btn-info" href="/course/{{ course.id }}/export_instructors/">
-              <span class="bi bi-person-fill"></span> Export Instructors
-            </a>
-            <a class="btn btn-success" href="/course/{{ course.id }}/export_tas/">
-              <span class="bi bi-person-fill"></span> Export TAs
-            </a>
-            <a class="btn btn-info" href="/course/{{ course.id }}/export_students/">
-              <span class="bi bi-person-fill"></span> Export Students
-            </a>
-          </div>
-    </div>
+<div class="page page--wide">
+    <header class="page-header">
+      <div>
+        <div class="page-header__eyebrow"><a href="/course/{{ course.id }}/">{{ course.displayname }}</a></div>
+        <h1 class="page-header__title">People</h1>
+        <p class="page-header__lede">List of users for {{course.displayname }}</p>
+      </div>
+      <div class="page-header__actions dropdown">
+        <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <span class="bi bi-download" aria-hidden="true"></span> Export
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item" href="/course/{{ course.id }}/export_instructors/"><span class="bi bi-person-fill me-2" aria-hidden="true"></span>Export Instructors</a></li>
+          <li><a class="dropdown-item" href="/course/{{ course.id }}/export_tas/"><span class="bi bi-person-fill me-2" aria-hidden="true"></span>Export TAs</a></li>
+          <li><a class="dropdown-item" href="/course/{{ course.id }}/export_students/"><span class="bi bi-person-fill me-2" aria-hidden="true"></span>Export Students</a></li>
+        </ul>
+      </div>
+    </header>
 
 
 {% load list-users %}
 {% list_users course request.user %}
+</div>
 
 {% endblock %}

@@ -8,48 +8,60 @@
   the text underneath it.
 {% endcomment %}
 <style>
-  .settings-header {
-    border-bottom: 1px solid #e5e5e5;
-    margin: 24px 0 20px;
-    padding-bottom: 12px;
-  }
-  .settings-header__title { font-size: 28px; margin: 0; }
-  .settings-header__course { color: #666; margin: 5px 0 0; font-size: 16px; }
+  .settings-header { margin: 0 0 16px; }
+  .settings-header__title { font-size: 30px; margin: 0; letter-spacing: -0.025em; }
+  .settings-header__course { color: var(--agora-text-2); margin: 6px 0 0; font-size: 16px; }
 
   /* A long page needs a way to get down it without scrolling past everything. */
-  .settings-nav { margin-bottom: 24px; line-height: 2; }
-  .settings-nav a { display: inline-block; margin-right: 18px; font-size: 14px; }
+  .settings-nav {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 4px;
+    margin: 0 0 20px; padding: 8px 0;
+    background: var(--agora-bg);
+  }
+  .settings-nav a {
+    display: inline-block; padding: 5px 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 550; color: var(--agora-text-2);
+    border: 1px solid var(--agora-border); background: var(--agora-surface);
+  }
+  .settings-nav a:hover { color: var(--agora-text); border-color: var(--agora-border-strong); text-decoration: none; }
 
   .settings-group {
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 4px;
-    padding: 20px 20px 6px;
+    background: var(--agora-surface);
+    border: 1px solid var(--agora-border);
+    border-radius: 14px;
+    box-shadow: var(--agora-shadow);
+    padding: 22px 24px 8px;
     margin-bottom: 20px;
+    scroll-margin-top: 64px;
   }
-  .settings-group__title { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
-  .settings-group__hint { color: #666; margin: 0 0 18px; }
+  .settings-group__title { font-size: 18px; margin: 0 0 4px; font-weight: 650; }
+  .settings-group__hint { color: var(--agora-text-3); margin: 0 0 18px; }
 
   /* Inputs stop at a readable width instead of spanning the whole column. */
   .settings-field { margin-bottom: 18px; max-width: 540px; }
   .settings-field > label { font-weight: 600; margin-bottom: 4px; }
   .settings-field .checkbox { margin: 0; }
   .settings-field .checkbox label { font-weight: 400; }
-  .settings-field__help { color: #666; margin: 5px 0 0; font-size: 13px; }
-  .settings-field__error { color: #a94442; margin: 5px 0 0; }
+  .settings-field__help { color: var(--agora-text-3); margin: 5px 0 0; font-size: 13px; }
+  .settings-field__error { color: var(--agora-danger); margin: 5px 0 0; }
 
   /* Sections whose controls are still hand-built get the same heading
      treatment, so one page does not read as two. */
   .settings-legacy-heading {
     font-size: 18px; font-weight: 600;
     margin: 28px 0 12px; padding-top: 8px;
-    border-top: 1px solid #e5e5e5;
+    border-top: 1px solid var(--agora-border);
   }
 
   /* Save stays reachable from anywhere on the page. */
   .settings-actions {
-    position: sticky; bottom: 0; z-index: 10;
-    background: #fff; border-top: 1px solid #e5e5e5;
-    padding: 14px 0; margin-top: 24px;
+    position: sticky; bottom: 12px; z-index: 10;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    background: color-mix(in oklab, var(--agora-surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--agora-border); border-radius: 14px;
+    box-shadow: var(--agora-shadow-lg);
+    padding: 12px 14px; margin-top: 24px;
   }
 </style>

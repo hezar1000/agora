@@ -1,25 +1,61 @@
 {% load static %}<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light" style="--agora-brand: {{ institution.brand_colour|default:'#1f3a5f' }};">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>{% block title %}Agora{% endblock %}</title>
+  <script>
+    (function () {
+      var stored = 'auto';
+      try { stored = localStorage.getItem('agora-theme') || 'auto'; } catch (e) {}
+      var dark = stored === 'dark' || (stored === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
   <link href="{% static 'images/hand_raise.png' %}" type="image/x-icon" rel="shortcut icon"/>
+  <link rel="preload" href="{% static 'vendor/inter/InterVariable.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'css/agora-ui.css' %}" rel="stylesheet">
   <style>
-    body { background: {{ institution.brand_colour|default:"#1f3a5f" }}; }
-    .auth-column { max-width: 450px; min-height: 100vh; margin: 0 auto; padding: 2em 16px;
-                   display: flex; flex-direction: column; justify-content: center; }
-    .auth-card { padding: 1.25rem; margin-bottom: 1rem; }
-    .auth-note { color: rgba(0, 0, 0, .6); }
+    /* The institution's colour, behind the gradient, for browsers without
+       color-mix() and as the panel's own colour. */
+    .auth-hero { background-color: {{ institution.brand_colour|default:"#1f3a5f" }}; }
   </style>
+  {% block auth_style %}{% endblock %}
 </head>
 <body>
-<main class="auth-column">
-  <div class="card auth-card">
-    {% block card %}{% endblock %}
-  </div>
-  {% block below %}{% endblock %}
-</main>
+<div class="auth">
+  <aside class="auth-hero" aria-hidden="true">
+    <div class="auth-hero__brand">
+      <span class="app-mark"><span class="bi bi-hand-index-thumb-fill"></span></span>
+      <span>Agora{% if institution.name %}<small>{{ institution.name }}</small>{% endif %}</span>
+    </div>
+    <div>
+      <p class="auth-hero__title">Every hand in the room, heard in turn.</p>
+      <p class="auth-hero__lede">Raise a hand from your phone, get called on fairly, and see your participation as it counts. Polls and questions live in the same place.</p>
+      <div class="auth-hero__lists">
+        <span><i style="background:#3fbf7f"></i>Green</span>
+        <span><i style="background:#6f9cf0"></i>Blue</span>
+        <span><i style="background:#ef7a70"></i>Red</span>
+        <span><i style="background:#f2c25b"></i>Yellow</span>
+      </div>
+    </div>
+    <div class="auth-hero__foot">Open source participation for live classes.</div>
+  </aside>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <a class="app-brand auth-card__mobile-brand" href="{% url 'account:login' %}">
+        <span class="app-mark" aria-hidden="true"><span class="bi bi-hand-index-thumb-fill"></span></span>
+        <span>Agora{% if institution.name %}<span class="app-brand__sub">{{ institution.name }}</span>{% endif %}</span>
+      </a>
+      {% block card %}{% endblock %}
+      {% block below %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% block auth_script %}{% endblock %}
 </body>
 </html>

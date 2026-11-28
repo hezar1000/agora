@@ -1,590 +1,363 @@
-* {
-    box-sizing: border-box;
-  }
-  
-  .column {
-    float: left;
-    width: 33%;
-    padding: 1px 0.2px 1px 11.9px;
-  }
+/* ==========================================================================
+   Lecture screen (and the polls page, which shares a few rules).
+   Colours and type come from agora-ui.css; this file is layout and the
+   pieces only the lecture has: the four list cards, the queue, the hand
+   buttons, and the pop-ups the screen's scripts show and hide.
+   ========================================================================== */
 
-  .horizontal-checkboxes {
-    display: flex;
-    flex-wrap: wrap;      
-    gap: 1rem;           
-    align-items: center;  
-  }
-  .horizontal-checkboxes label {
-    margin: 0;            
-  }
-  
-  .btn-toolbar .btn {
-    padding: 12px 15px; 
-    font-size: 18px; 
-    border-radius: 10px; 
-    width: 100%; 
-    max-width: 300px; 
-    text-align: center; 
-    margin: 5px; 
-  }
-  
-  @media screen and (min-width: 1000px) {
-    .btn-toolbar .btn {
-      width: 30%; 
-    }
-  }
-  
-  .btn-dark {
-    background-color: #444; 
-    color: #fff; 
-    border: none; 
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); 
-  }
-  
-  .btn-dark {
-    background-color: #444;  
-    color: #fff;
-    border-color: #333;
-  }
-  
-  .row:after {
-    content: "";
-    display: table;
-    clear: both;
-  }
-  
-  .popup {
-    display: none;
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    padding: 20px;
-    background-color: #fff;
-    border-radius: 5px;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-    z-index: 999;
-  }
-  
-  #agora-header-with-btn {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-direction: row;
-  }
-  
-  #agora-header-with-btn div:nth-child(2) {
-    display: flex;
-    gap: 0;
-  }
-  
-  #agora-header-with-btn div:nth-child(2) .btn {
-    border-radius: 0;
-  }
-  
-  input[type="date"] {
-    appearance: none;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 6px;
-    color: #333;
-    background-color: #fff;
-    font-size: 16px;
-  }
-  
-  input[type="date"]::-webkit-calendar-picker-indicator {
-    color: #999;
-  }
-  
-  #student-chosen-popup {
-    width: 50%;
-  }
-  
-  #hand-controls {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1%;
-  }
-  
-  #hand-controls #control-buttons {
-    width: 70%;
-  }
-  
-  #hand-controls #instructor-notification {
-    width: 30%;
-  }
-  
-  @media screen and (max-width: 600px) {
-    #agora-header-with-btn {
-      flex-direction: column;
-      justify-content: center;
-    }
-  
-    #agora-header-with-btn div:nth-child(2) {
-      flex-direction: column;
-      width: 90%;
-    }
-  
-    #agora-header-with-btn div:nth-child(2) .btn {
-      width: 100%;
-      margin: 5px;
-      border-radius: 5px;
-    }
-  
-    .dropdown-menu {
-      width: 100%;
-    }
-  
-    #hand-controls #control-buttons {
-      display: flex;
-      flex-direction: column;
-    }
-  
-    #hand-controls #control-buttons button {
-      width: 30%;
-      height: 80px;
-      margin: 2px;
-      white-space: normal;
-    }
-  
-    #hand-controls #control-buttons .bi {
-      display: none;
-    }
-  
-    #hand-controls #instructor-notification {
-      width: 60%;
-      margin: auto;
-      text-align: center;
-    }
-  
-    #hand-controls #instructor-notification h3 {
-      font-size: 20px;
-      white-space: normal;
-    }
-  }
-  
-  .divider {
-    border-right: 2px solid #ddd;
-  }
-  
-  .btn-xl {
-    padding: 10px 20px;
-    font-size: 16px;
-    border-radius: 10px;
-    width: 300px;
-  }
+/* --- header ---------------------------------------------------------------- */
 
-  .modal.fade-out {
-    animation: fadeOut 1s forwards;
-  }
-  
-  @keyframes fadeOut {
-    100% { opacity: 0; visibility: hidden; }
-  }
-  
-#session-started-popup,
-#session-ended-popup {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 9999;
-  box-sizing: border-box; 
-
-  width: 350px; 
-  max-width: 90vw;
-  padding: 25px 35px;
-  
-  background-color: #fff;
-  border: 1px solid #ccc;
-  border-radius: 8px; 
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); 
-
+#agora-header-with-btn {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  margin-bottom: 1rem;
 }
-
-#session-started-popup h4,
-#session-ended-popup h4 {
+#agora-header-with-btn h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 500; 
-  color: #333;
-  text-align: center;
+  font-size: clamp(1.35rem, 1.1rem + .8vw, 1.75rem);
+  letter-spacing: -.025em;
+}
+#agora-header-with-btn > div:nth-child(2) { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lecture-eyebrow { display: flex; align-items: center; gap: .5rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .3rem; }
+.lecture-eyebrow .chip { text-transform: none; letter-spacing: 0; }
+
+.lecture-guests {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .6rem;
+  padding: .75rem 1rem;
+  margin: 0 0 1rem;
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  background: var(--agora-surface);
+  box-shadow: var(--agora-shadow-sm);
 }
 
-  
-  .btn-hand {
-    width: 40%;
-    height: 80px;
-    font-size: 20px;
-    margin: 2.5px;
-  }
-  
-  .btn-ms {
-    padding: 12px 15px;
-    font-size: 18px;
-    border-radius: 10px;
-    width: 200px;
-  }
-  
-  .btn-tbl {
-    padding: 0.0001px 5px;
-    font-size: 14px;
-    border-radius: 0.0001px;
-  }
-  
-  @media screen and (max-width: 800px) {
-    #student-chosen-popup {
-      width: 90%;
-    }
-  }
-  
-  @media screen and (max-width: 999px) {
-    #hand-controls {
-      flex-direction: column;
-    }
-  
-    #hand-controls #control-buttons {
-      width: 100%;
-      margin: auto;
-      text-align: center;
-    }
-  
-    #hand-controls #control-buttons button {
-      width: 30%;
-      font-size: medium;
-    }
-  
-    #hand-controls #instructor-notification {
-      width: 90%;
-      margin: auto;
-      text-align: center;
-    }
-  
-    .divider {
-      border: none;
-    }
-  }
-  
-  @media screen and (min-width: 1000px) {
-    #hand-controls #control-buttons {
-      width: 80%;
-    }
-  
-    #hand-controls #control-buttons button {
-      width: 30%;
-    }
-  
-    #hand-controls #instructor-notification {
-      width: 20%;
-    }
-  }
-  
-  .column1 {
-    float: left;
-    width: 50%;
-    padding: 1px 0.1px 1px 11.9px;
-  }
-  
-  .agora-console {
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    background-color: #fff;
-    margin-bottom: 20px;
-    padding-top: 4px;
-    padding-right: 17px;
-    padding-left: 17px;
-  }
-  
-  @media screen and (max-width: 800px) {
-    .agora-console {
-      margin-top: 20px;
-    }
-  }
-  
-  .column {
-    float: left;
-    width: 33%;
-    padding: 1px 0.2px 1px 11.9px;
-  }
-  
-  .row:after {
-    content: "";
-    display: table;
-    clear: both;
-  }
-  
-  #message-board-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    /* "Message Board" plus its two buttons want 308px on one line. In a
-       tablet-width column that pushed the whole page sideways, so the
-       Disable button sat off the right edge of the screen. */
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  
-  #message-board-header > div:first-child {
-    /* basis auto, not 0: with a zero basis the heading shrinks to nothing
-       and the buttons sit on top of it instead of wrapping below. */
-    flex: 1 1 auto;
-    min-width: 140px;
-  }
-  
-  #message-board-header > div:last-child {
-    display: flex;
-    gap: 5px;
-  }
-  
-  #myDIV {
-    width: 100%;
-    padding: 5px 0;
-    background-color: lightblue;
-    margin-top: 5px;
-  }
-  
-  table tr#ROW1 {
-    background-color: rgb(115, 202, 115);
-  }
-  
-  table tr#ROW2 {
-    background-color: rgb(168, 210, 247);
-  }
-  
-  table tr#ROW3 {
-    background-color: rgb(250, 137, 137);
-  }
-  
-  table tr#ROW4 {
-    background-color: rgb(250, 224, 137);
-  }
-  
-  .rename-icon {
-    margin-left: 5px;
-    cursor: pointer;
-    display: inline-block;
-  }
-  
-  #hide_green, #hide_blue, #hide_red, #hide_yellow {
-    margin-left: 5px;
-    cursor: pointer;
-    display: inline-block; 
-  }
-  
-  #color-block-green .bi-eye-slash,
-  #color-block-blue .bi-eye-slash,
-  #color-block-red .bi-eye-slash,
-  #color-block-yellow .bi-eye-slash {
-    display: inline-block; 
-    margin-left: 5px; 
-  }
+/* --- instructor console: one card per list --------------------------------- */
+
+.agora-console {
+  margin-bottom: 1rem;
+}
+#hand-controls {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 1200px) {
+  #hand-controls { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+#hand-controls #control-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+#control-buttons > div { flex: 1 1 250px; min-width: 0; }
 
 #color-block-green,
 #color-block-blue,
 #color-block-red,
-#color-block-black,
 #color-block-yellow {
+  --list: var(--list-green);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  grid-template-areas:
+    "enable enable rename hide"
+    "next   clear  clear  clear";
+  gap: .45rem;
+  padding: .85rem .85rem .85rem 1rem;
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow-sm);
+  overflow: hidden;
+}
+#color-block-green::before,
+#color-block-blue::before,
+#color-block-red::before,
+#color-block-yellow::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--list);
+}
+#color-block-blue { --list: var(--list-blue); }
+#color-block-red { --list: var(--list-red); }
+#color-block-yellow { --list: var(--list-yellow); }
+
+#color-block-green > .btn,
+#color-block-blue > .btn,
+#color-block-red > .btn,
+#color-block-yellow > .btn { min-height: 42px; font-size: .875rem; white-space: normal; line-height: 1.2; }
+#color-block-green > [id^="enable"], #color-block-blue > [id^="enable"], #color-block-red > [id^="enable"], #color-block-yellow > [id^="enable"] { grid-area: enable; }
+#next_student, #next_student_blue, #next_student_red, #next_student_yellow { grid-area: next; }
+#clear_all, #clear_all_blue, #clear_all_red, #clear_all_yellow {
+  grid-area: clear;
+  /* Clearing is the quieter action: the list's colour as an outline. */
+  --bs-btn-color: var(--list);
+  --bs-btn-bg: var(--agora-surface);
+  --bs-btn-border-color: color-mix(in oklab, var(--list) 45%, transparent);
+  --bs-btn-hover-color: var(--list);
+  --bs-btn-hover-bg: color-mix(in oklab, var(--list) 10%, var(--agora-surface));
+  --bs-btn-hover-border-color: var(--list);
+  --bs-btn-disabled-color: var(--agora-text-3);
+  --bs-btn-disabled-bg: var(--agora-surface);
+  --bs-btn-disabled-border-color: var(--agora-border);
+}
+#color-block-green .rename-icon, #color-block-blue .rename-icon, #color-block-red .rename-icon, #color-block-yellow .rename-icon { grid-area: rename; }
+#hide_green, #hide_blue, #hide_red, #hide_yellow { grid-area: hide; }
+
+/* The "everything" row spans the grid. */
+#control-buttons > #color-block-black {
+  flex-basis: 100%;
   display: flex;
-  flex-wrap: wrap; 
-  gap: 6px;       
-  align-items: center; 
-  margin-bottom: 10px; 
-}
-
-#color-block-green > .btn.btn-ms,
-#color-block-blue > .btn.btn-ms,
-#color-block-red > .btn.btn-ms,
-#color-block-yellow > .btn.btn-ms {
-  width: auto;      
-  flex-grow: 1;     
-  flex-shrink: 1;  
-  flex-basis: 0;    
-}
-
-#color-block-black > .btn.btn-ms { 
-  width: auto;
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0;
-}
-
-#color-block-green > .bi,
-#color-block-blue > .bi,
-#color-block-red > .bi,
-#color-block-yellow > .bi {
-  flex-shrink: 0; 
-  display: inline-flex; 
+  flex-wrap: wrap;
+  gap: .5rem;
   align-items: center;
+  padding: .6rem;
+  background: var(--agora-surface-2);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+}
+#color-block-black > .btn { flex: 1 1 140px; min-height: 40px; font-size: .875rem; }
+#color-block-black .dropdown-group { display: flex; flex: 0 0 auto; }
+#color-block-black .dropdown-toggle { min-height: 40px; padding: .4rem .7rem; }
+
+.clickable-icon-bg {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--agora-border);
+  background: var(--agora-surface-2);
+  color: var(--agora-text-2);
+  cursor: pointer;
+  transition: background-color .12s, color .12s, border-color .12s;
+}
+.clickable-icon-bg:hover { background: var(--agora-surface-sunken); color: var(--agora-text); border-color: var(--agora-border-strong); }
+
+.dropdown-menu .check-icon { margin-right: 10px; visibility: hidden; width: 15px; display: inline-block; }
+.dropdown-menu li.list-is-visible .check-icon { visibility: visible; }
+
+/* The student just called on. */
+#hand-controls #instructor-notification {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  min-height: 92px;
+  padding: 1rem 1.1rem;
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow-sm);
+}
+#hand-controls #instructor-notification:has(#student:empty)::before {
+  content: "Called-on students appear here.";
+  color: var(--agora-text-3);
+  font-size: .875rem;
+}
+#instructor-notification #student { margin: 0; font-size: 1.15rem; line-height: 1.35; font-weight: 600; }
+#instructor-notification #student b { font-size: 1.35rem; letter-spacing: -.02em; }
+#instructor-notification #student_photo {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--agora-border);
+  flex: none;
 }
 
-#color-block-black .dropdown-group {
-  display: flex;  
-  flex-grow: 0;  
-  flex-shrink: 0; 
-  flex-basis: auto; 
+/* --- the three columns ------------------------------------------------------ */
+
+.lecture-panel {
+  height: 100%;
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.lecture-panel__head,
+#message-board-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .8rem 1rem;
+  border-bottom: 1px solid var(--agora-border);
+}
+#message-board-header > div:first-child { flex: 1 1 auto; min-width: 140px; }
+/* The page reloads this header with jQuery's .load(url + " #message-board-header"),
+   which puts the fetched header inside the existing one. Draw only the outer. */
+#message-board-header #message-board-header { padding: 0; border: 0; width: 100%; }
+#message-board-header > div:last-child { display: flex; gap: .4rem; }
+.lecture-panel h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+#status, #status_spoken {
+  margin: 0;
+  padding: .6rem 1rem;
+  font-size: .8125rem;
+  font-weight: 500;
+  color: var(--agora-text-2);
+  background: var(--agora-surface-2);
+  border-bottom: 1px solid var(--agora-border);
+}
+#status:empty, #status_spoken:empty { display: none; }
+.lecture-scroll { flex: 1 1 auto; }
+.lecture-scroll .table > thead > tr > th { position: sticky; top: 0; z-index: 1; }
+.lecture-scroll .table td { font-size: .875rem; }
+.lecture-scroll .table td .btn { --bs-btn-padding-y: .15rem; --bs-btn-padding-x: .5rem; --bs-btn-font-size: .75rem; }
+.lecture-chart-details { border-top: 1px solid var(--agora-border); }
+.lecture-chart-details summary { padding: .65rem 1rem; cursor: pointer; font-size: .8125rem; font-weight: 600; color: var(--agora-text-2); }
+.lecture-chart { padding: 0 1rem 1rem; }
+.lecture-panel iframe { flex: 1 1 auto; display: block; background: transparent; }
+
+.lecture-undo { display: flex; justify-content: flex-start; margin-top: 1rem; }
+
+/* --- student view ----------------------------------------------------------- */
+
+.lecture-standing {
+  padding: .85rem 1rem;
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow-sm);
+  width: 100%;
+}
+.lecture-standing:empty { display: none; }
+
+.student-hands { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1rem; }
+#color-buttons {
+  display: grid;
+  /* Hidden lists take no track, so one list fills the row and four make
+     two rows of two on a phone. */
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: .75rem;
+}
+.btn-hand {
+  min-height: 112px;
+  flex-direction: column;
+  gap: .35rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+  border-radius: 18px;
+  --bs-btn-border-radius: 18px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .15) inset, var(--agora-shadow);
+}
+.btn-hand .bi { font-size: 1.9rem; line-height: 1; }
+.btn-hand:disabled, .btn-hand.disabled {
+  --bs-btn-disabled-bg: var(--agora-surface-sunken);
+  --bs-btn-disabled-border-color: var(--agora-border);
+  --bs-btn-disabled-color: var(--agora-text-3);
+  --bs-btn-disabled-opacity: 1;
+  box-shadow: none;
+}
+/* A raised hand: lifted, with a ring in its own colour. */
+.btn-hand:has(.bi-hand-index-thumb-fill) { box-shadow: 0 0 0 4px color-mix(in oklab, var(--bs-btn-bg) 30%, transparent), var(--agora-shadow-lg); transform: translateY(-1px); }
+#hand-notif { margin: 0; text-align: center; font-size: 1rem; font-weight: 600; min-height: 1.5em; }
+#hand-notif small { display: block; font-weight: 500; color: var(--agora-text-3); margin-top: .25rem; }
+
+.attendance-banner { text-align: center; }
+
+.poll-inline {
+  margin-bottom: 1rem;
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  background: var(--agora-surface);
+  box-shadow: var(--agora-shadow);
+  overflow: hidden;
+  width: 100%;
 }
 
-/* Inline floating panel, on top of hands */
+/* --- pop-ups ---------------------------------------------------------------- */
+
+#student-chosen-popup { text-align: center; z-index: 1065; }
+#student-chosen-popup h3 { font-size: 1.35rem; margin: .5rem 0 .25rem; }
+.picked-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--agora-accent-soft); color: var(--agora-accent-text); font-size: 1.6rem; }
+
+/* "Session has started/ended": a toast at the top, not a box in the middle. */
+#session-started-popup,
+#session-ended-popup {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1080;
+  padding: .7rem 1.1rem;
+  background: var(--agora-text);
+  color: var(--agora-surface);
+  border-radius: 999px;
+  box-shadow: var(--agora-shadow-lg);
+  align-items: center;
+  gap: .5rem;
+}
+#session-started-popup h4,
+#session-ended-popup h4 { margin: 0; font-size: .9rem; font-weight: 600; color: inherit; }
+#session-started-popup h4::before { content: "\25CF\00a0"; color: var(--list-green); }
+#session-ended-popup h4::before { content: "\25A0\00a0"; color: var(--list-red); }
+
+.modal.fade-out, .fade-out { animation: fadeOut 1s forwards; }
+@keyframes fadeOut { 100% { opacity: 0; visibility: hidden; } }
+
+/* --- export dialog ---------------------------------------------------------- */
+
+.horizontal-checkboxes { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.horizontal-checkboxes label { margin: 0; font-weight: 500; display: inline-flex; align-items: center; gap: .35rem; }
+.horizontal-checkboxes br { display: none; }
+.export-choices .btn { justify-content: flex-start; flex-direction: column; align-items: flex-start; }
+
+/* --- floating poll panel (lecture) ------------------------------------------ */
+
 .poll-panel {
   position: fixed;
   right: 16px;
-  bottom: 16px;             /* change to top:16px; if you want it at the top */
+  bottom: 16px;
   width: 480px;
   max-width: calc(100vw - 32px);
   height: 420px;
   max-height: calc(100vh - 32px);
-  background: #fff;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.2);
-  z-index: 10050;           /* higher than your 9999 popups */
-  display: none;            /* hidden by default */
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow-lg);
+  z-index: 10050;
+  display: none;
+  overflow: hidden;
 }
-
 .poll-panel.visible { display: block; }
-
-.poll-panel__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  border-bottom: 1px solid #eee;
-  font-size: 14px;
-}
-
-.poll-panel__close {
-  background: transparent;
-  border: 0;
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-#poll-iframe {
-  width: 100%;
-  height: calc(100% - 44px); /* header height */
-  border: 0;
-}
-
-/* Mobile: make it full width at the bottom */
+.poll-panel__header { display: flex; align-items: center; justify-content: space-between; padding: .55rem .85rem; border-bottom: 1px solid var(--agora-border); font-size: .875rem; font-weight: 600; }
+.poll-panel__close { background: transparent; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: var(--agora-text-2); }
+#poll-iframe { width: 100%; height: calc(100% - 44px); border: 0; }
 @media (max-width: 600px) {
-  .poll-panel {
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-    width: auto;
-    height: 50vh;
-    border-radius: 10px;
+  .poll-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 50vh; }
+}
+
+/* --- shared button sizes (also used by the polls page) ----------------------- */
+
+.btn-ms { min-height: 42px; }
+.btn-xl { padding: .7rem 1.25rem; font-size: 1rem; border-radius: 10px; min-width: 260px; }
+.btn-tbl { --bs-btn-padding-y: .1rem; --bs-btn-padding-x: .45rem; --bs-btn-font-size: .8125rem; }
+.btn-toolbar { gap: .5rem; }
+.btn-toolbar .btn { padding: .7rem 1rem; font-size: 1rem; border-radius: 10px; flex: 1 1 220px; max-width: 320px; }
+
+input[type="date"] { color-scheme: light dark; }
+
+/* --- small screens ----------------------------------------------------------- */
+
+@media (max-width: 575px) {
+  #agora-header-with-btn > div:nth-child(2) { width: 100%; }
+  #agora-header-with-btn > div:nth-child(2) .btn { flex: 1; }
+  #color-buttons { gap: .6rem; }
+  .btn-hand { min-height: 96px; font-size: 1.05rem; }
+  #color-block-green, #color-block-blue, #color-block-red, #color-block-yellow {
+    grid-template-columns: 1fr 1fr auto auto;
   }
-}
-
-
-#color-block-black .dropdown-toggle {
-  padding: 7px 7px !important;   
-  line-height: normal !important;
-  height: auto !important;
-  min-height: 48px !important;      
-  box-sizing: border-box !important;
-
-  width: auto !important;         
-  white-space: nowrap;            
-
-  flex-grow: 0 !important;       
-  flex-shrink: 0 !important;       
-}
-
-@media screen and (max-width: 600px) { 
-
-  #color-block-black .dropdown-group {
-    flex: 1 1 100%; 
-  }
-
-  #color-block-black .dropdown-toggle {
-    width: 100% !important;
-    padding: 12px 15px !important;
-    white-space: normal; 
-    flex-grow: 1 !important; 
-  }
-}
-
-.dropdown-menu .check-icon {
-  margin-right: 10px; 
-  visibility: hidden;   
-  width: 15px;          
-  display: inline-block;
-}
-
-.dropdown-menu li.list-is-visible .check-icon {
-  visibility: visible;
-}
-
-@media screen and (max-width: 991px) {
-  .divider {
-    border-right: none !important; /* Remove the vertical border */
-    margin-bottom: 20px;          /* Add some space below the stacked item */
-    padding-bottom: 20px;         /* Add some padding above the new bottom border */
-  }
-}
-
-.clickable-icon-bg {
-  display: inline-flex;  /* Helps to center the icon vertically and horizontally */
-  align-items: center;
-  justify-content: center;
-  
-  background-color: #f0f0f0; /* A light grey background */
-  padding: 8px;           /* Adjust padding as needed */
-  border-radius: 50%;     /* Creates a circular shape */
-  
-  cursor: pointer;        /* Ensures the cursor changes to a pointer */
-  transition: background-color 0.2s ease-in-out; /* Smooth hover effect */
-  
-  /* Make sure it doesn't add unwanted width to the flex container */
-  flex-shrink: 0;
-}
-
-.clickable-icon-bg:hover {
-  background-color: #e0e0e0; /* A slightly darker grey on hover */
-}
-
-#color-block-black .dropdown-group {
-    width: 75px; 
-    justify-content: flex-end;
-}
-/* Specific adjustment for dropdowns to make them look good */
-.dropdown-toggle.clickable-icon-bg {
-    border: 1px solid #ccc; /* Adds a border to match other buttons */
-    padding: 7px 10px;      /* Fine-tune padding for dropdowns */
-}
-
-
-/* Teaching console: keep the queues visible on an iPad in either orientation. */
-.agora-instructor #agora-header-with-btn h2 { font-size:22px; margin:10px 0; }
-.agora-instructor .agora-console { padding:8px; margin-top:0; }
-.agora-instructor #hand-controls { flex-direction:column; align-items:stretch; gap:4px; }
-.agora-instructor #hand-controls #control-buttons { width:100%; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px 12px; }
-.agora-instructor #control-buttons > div { margin:0; gap:4px; flex-wrap:nowrap; }
-.agora-instructor #hand-controls #control-buttons button { min-height:44px; height:auto; font-size:14px; padding:6px 8px; width:auto; white-space:normal; }
-.agora-instructor #color-block-black { grid-column:1 / -1; }
-.agora-instructor #hand-controls #instructor-notification { width:100%; text-align:left; display:flex; align-items:center; gap:10px; }
-.agora-instructor #instructor-notification h3 { margin:4px 0; font-size:18px; }
-.agora-instructor #instructor-notification #student_photo { max-width:44px !important; max-height:44px; margin-bottom:0 !important; }
-.agora-instructor .lecture-panel { min-height:0; }
-.agora-instructor .lecture-panel h3 { font-size:18px; margin:6px 0; }
-.agora-instructor .lecture-scroll--hands, .agora-instructor .lecture-scroll--spoken { height:clamp(220px, calc(100dvh - 450px), 520px); }
-.agora-instructor .lecture-panel--hands { display:flex; flex-direction:column; }
-.agora-instructor .lecture-panel--hands .lecture-scroll--hands { order:2; }
-.agora-instructor .lecture-chart-details { order:3; }
-.agora-instructor .lecture-chart-details summary { padding:10px 0; cursor:pointer; }
-@media (max-width:700px) {
-  .agora-instructor #hand-controls #control-buttons { grid-template-columns:1fr; }
-}
-
-@media (min-width:768px) and (max-width:900px) {
-  .agora-instructor .lecture-panels > .lecture-panel { width:50%; }
-  .agora-instructor .lecture-panels > .lecture-panel:last-child { width:100%; margin-top:12px; }
-  .agora-instructor .lecture-scroll--hands, .agora-instructor .lecture-scroll--spoken { height:240px; }
 }

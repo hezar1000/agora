@@ -1,485 +1,199 @@
-#view-saved-polls {
-margin: 0 auto;
-width: 80%;
-opacity: 0;
-}
+/* ==========================================================================
+   Polls and the message board (both are also shown inside the lecture
+   screen's frames). Colours come from agora-ui.css tokens, so the frames
+   follow the light and dark themes.
+   ========================================================================== */
 
-.view-results-block {
-    padding: 10px;
-    border: 3px solid #ddd;
-    border-top: 1px solid #e7e7e7; /* Lighter top border to look connected */
-    margin-top: -3px; /* Overlap the bottom border of the container above */
-    background-color: #fafafa;
-}
+html, body { touch-action: manipulation; }
 
-.inline-instances-list {
-    list-style-type: none;
-    padding: 0;
-    margin: 0;
-}
+/* --- message board ---------------------------------------------------------- */
 
-.inline-instances-list .loading-results {
-    color: #777;
-    text-align: center;
-    padding: 10px;
-}
-
-/* ADJUSTMENT TO THE ORIGINAL POLL CONTAINER */
-#poll-container {
-    border: 3px solid #ddd;
-    /* This makes the two blocks appear seamlessly connected */
-    border-bottom: none;
-    padding: 10px;
-    text-align: center;
-}
-
-#view-poll {
-padding: 20px;
-margin: 20px;
-border-bottom: 2px solid #ddd;
-}
-
-
-#poll-data {
-display: flex;
-justify-content: center;
-align-items: center;
-border: none !important;
-}
-
-#poll-header {
-display: flex;
-flex-direction: row;
-justify-content: space-between;
-cursor: pointer;
-}
-
-#poll-actions {
-display: flex;
-flex-direction: row;
-}
-
-#poll-actions div:nth-child(2) {
-margin-left: 20px;
-margin-top: 5px;
-}
-
-#poll-actions h4 {
-margin: 0;
-cursor: pointer;
-}
-
-@media screen and (max-width: 400px) {
-#poll-header {
-flex-direction: column;
-align-items: center;
-margin-bottom: 10px;
-}
-
-#poll-actions div {
-flex-direction: column;
-align-items: center;
-}
-
-#poll-actions button {
-width: 100%;
-}
-}
-
-input[type="radio"] {
-opacity: 0;
-position: fixed;
-width: 0;
-}
-
-.options-container label {
-margin: 5px;
-}
-
-input[type="radio"]:checked+label {
-background-color: rgb(87, 180, 255);
-color: white;
-}
-
-fieldset {
-    margin: 0 0 !important; /* Reduces top/bottom margin */
-    padding: 1em !important;   /* Reduces padding slightly */
-}
-
-.participation-btn {
-    background-color: #e8f5e9; 
-    border-color: #c8e6c9;
-}
-
-.participation-btn.active {
-    background-color: #dcedc8; 
-    border-color: #a5d6a7;
-    box-shadow: inset 0 3px 5px rgba(0,0,0,.125);
-}
-
-.chat-container {
-display: flex;
-flex-direction: column;
-height: 100vh;
-/* max-height: 80%; */
-}
-
-.message-container {
-flex: 1;
-overflow-y: auto;
-padding: 10px;
-}
-
+.chat-container { display: flex; flex-direction: column; height: 100vh; }
+.message-container { flex: 1; overflow-y: auto; padding: .75rem; display: flex; flex-direction: column; gap: .6rem; }
 .message {
-margin: 10px;
-padding: 10px;
-border-radius: 5px;
-word-wrap: break-word;
+  margin: 0;
+  padding: .7rem .85rem;
+  border-radius: 14px;
+  border: 1px solid var(--agora-border);
+  background: var(--agora-surface-2);
+  word-wrap: break-word;
+  font-size: .9rem;
 }
-
-.student-message {
-background-color: #e6f7ff;
-}
-
-.message-name {
-/* align center vertically */
-display: flex;
-align-items: center;
-}
-
+.message p { margin: 0; }
+.student-message { background: var(--agora-accent-soft); border-color: transparent; }
+.message-name { display: flex; align-items: center; gap: .5rem; font-size: .85rem; }
 .message-name span {
-cursor: pointer;
-font-size: 18px;
-margin-right: 10px;
+  cursor: pointer;
+  font-size: 1rem;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--agora-text-3);
 }
-
-.message-text {
-margin-top: 5px;
-margin-bottom: 5px;
-margin-left: 20px;
-}
-
+.message-name span:hover { background: var(--agora-surface-sunken); }
+.message-name .bi-slash-circle { color: var(--agora-danger) !important; }
+.message-name .bi-megaphone-fill { color: var(--agora-info) !important; }
+.message-text { margin: .3rem 0 .2rem; }
 .reply-message {
-margin-left: 20px;
-background-color: #f0f0f0;
-border-left: 4px solid #ccc;
-border-radius: 5px;
-padding: 10px;
+  margin-top: .5rem;
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-left: 3px solid var(--agora-accent);
+  border-radius: 10px;
+  padding: .55rem .75rem;
 }
-
+.reply-message.input-container { border-left-width: 1px; }
 .input-container {
-display: flex;
-align-items: center;
-padding: 10px;
-background-color: #f0f0f0;
-}
-
-.form-control {
-width: 90%;
-margin-right: 10px;
-}
-
-.wrapper {width:100%; margin:0 auto;}
-.resize {width:100%; height:auto;}
-
-.wrapper img {
-border: 5px solid black;
-max-width: 100%;
-height: auto;
-}
-
-#view-poll-data {
-border: 3px solid black;
-}
-
-html, body {
-touch-action: manipulation;
-}
-
-.ql-pick-window-button::after {
-content: 'Pick Window';
-display: inline-block;
-width: 100px;
-}
-
-#poll-type-fieldset label {
-background: #fff;
-color: #333;
-border: 1px solid #ccc;
-padding: 6px 12px;
-border-radius: 4px;
-cursor: pointer;
-margin-right: 4px;
-}
-#poll-type-fieldset label.selected {
-background: #337ab7;
-color: #fff;
-border-color: #337ab7;
-box-shadow: 0 0 5px rgba(51,122,183,0.6);
-}
-input[type="date"] {
-appearance: none;
-border: 1px solid #ccc;
-border-radius: 4px;
-padding: 6px;
-color: #333;
-background-color: #fff;
-font-size: 16px;
-}
-input[type="date"]::-webkit-calendar-picker-indicator {
-color: #999;
-}
-
-fieldset span {
-font-size: 12px;
-}
-
-input[name="poll-title"] {
-width: 50%;
-}
-@media screen and (max-width: 800px) {
-input[name="poll-title"] {
-width: 100%;
-}
-}
-
-.edit-label-input {
-width: 100px;
-display: inline;
-}
-.edit-pencil {
-cursor: pointer;
-margin-right: 15px;
-}
-
-.list-button-group .list-text {
-    font-size: 14px; /* Bootstrap's default body font size */
-}
-.list-label {
-display: inline-flex;
-align-items: center;
-}
-.list-label .edit-pencil {
-margin-left: 4px;
-font-size: 0.9em;
-}
-#poll-editor{
-height: 35vh;         
-max-height: 300px;     
-min-height: 180px;     
-}
-
-.list-button-group {
-    display: inline-flex;  /* Use flexbox for nice alignment */
-    align-items: center;   /* Vertically align items in the middle */
-    margin-right: 20px;    /* Add space between each color group */
-    margin-bottom: 10px;   /* Add space on smaller screens if they wrap */
-}
-
-.list-button-group .edit-pencil {
-    margin-left: 5px;      /* Space between the button and its pencil icon */
-    cursor: pointer; /* pencil icon */
-}
-
-/* Optional: Make radio buttons toggle visually like a btn-group */
-.list-button-group input[type="radio"]:checked + label {
-    box-shadow: inset 0 3px 5px rgba(0,0,0,.125);
-}
-
-.checkbox-switch-container {
-    display: flex;
-    align-items: center;
-    margin-bottom: 15px;
-}
-
-.switch-label {
-    margin-left: 10px;
-    font-weight: normal;
-    margin-bottom: 0;
-}
-
-.switch {
-    position: relative;
-    display: inline-block;
-    width: 50px; /* Smaller width */
-    height: 28px; /* Smaller height */
-}
-
-.switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #ccc;
-    transition: .4s;
-}
-
-.slider:before {
-    position: absolute;
-    content: "";
-    height: 20px; /* Adjusted size */
-    width: 20px;  /* Adjusted size */
-    left: 4px;
-    bottom: 4px;
-    background-color: white;
-    transition: .4s;
-}
-
-input:checked + .slider {
-    background-color: #337ab7; /* Bootstrap Primary Blue */
-}
-
-input:checked + .slider:before {
-    transform: translateX(22px); /* Adjusted translation */
-}
-
-.slider.round {
-    border-radius: 28px;
-}
-
-.slider.round:before {
-    border-radius: 50%;
-}
-.poll-toggle-icon {
-display: inline-block;
-font-size: 1.2em; 
-color: #333;
-line-height: 1; 
-transition: transform 0.25s ease-in-out; 
-user-select: none; 
-}
-
-.poll-toggle-icon.expanded {
-transform: rotate(-90deg); 
-}
-
-#poll-container > div:not(#poll-data) > p {
-display: inline-block;
-margin: 10px;
-}
-
-#poll-data {
-border: none !important;
-}
-
-#poll-instances-list {
-list-style-type: none;
-padding: 0;
-margin-top: 15px;
-}
-.poll-data {
-display: flex;
-justify-content: center;
-align-items: center;
-border: none !important;
-}
-
-#poll-instances-list li {
-padding: 10px;
-border-bottom: 1px solid #ddd;
-}
-
-#poll-instances-list li:last-child {
-border-bottom: none;
-}
-
-#poll-instances-list a {
-text-decoration: none;
-color: #007bff;
-display: block;
-}
-
-#poll-instances-list a:hover {
-text-decoration: underline;
-background-color: #f0f0f0;
-}
-.instance-item {
-padding: 10px;
-border-bottom: 1px solid #ddd;
-}
-.instance-item:last-child {
-border-bottom: none;
-}
-.instance-row {
-display: flex;
-justify-content: space-between;
-align-items: center;
-}
-.instance-date {
-font-weight: 500;
-flex-grow: 1; 
-}
-.instance-actions {
-display: flex;
-align-items: center;
-}
-.instance-actions .btn {
-margin-left: 10px;
-}
-#poll-instances-list .instance-actions a.btn {
-color: #fff !important; 
-}
-#poll-instances-list .instance-actions a.btn:hover {
-background-color: #0056b3; 
-}
-
-.instance-actions .graph-toggle-icon {
-font-size: 1.5em;
-cursor: pointer;
-color: #5bc0de; 
-margin-left: 8px;
-}
-.instance-actions .graph-toggle-icon:hover {
-color: #31b0d5;
-}
-.graph-container {
-display: none; 
-padding: 15px;
-margin-top: 10px;
-background-color: #f9f9f9;
-border-top: 1px solid #eee;
-text-align: center; 
-}
-.graph-container canvas {
-max-width: 100%;
-margin-bottom: 15px;
-}
-.poll-data .ql-editor {
-height: auto;       
-max-height: 250px;  
-overflow-y: auto;   
-}
-.poll-option {
-color: #007bff; 
-display: inline-block;
-margin: 10px;
-}
-
-.poll-option.correct-answer {
-color: #dc3545; 
-font-weight: bold;
-}
-
-.poll-data img,
-.poll-data .ql-editor img {
-  max-width:100% !important;
-  height:auto !important;
-  width:auto !important;
-  display:block;
-  object-fit:contain;
-}
-
-
-#viewResultsModal.show {
-  display: flex !important;
-  justify-content: center;
+  display: flex;
   align-items: center;
+  gap: .5rem;
+  padding: .65rem;
+  background: var(--agora-surface-2);
+  border-top: 1px solid var(--agora-border);
 }
+.input-container .form-control { flex: 1; min-width: 0; }
+.input-container + span, .input-container ~ span { display: block; padding: .4rem .75rem .6rem; font-size: .8rem; color: var(--agora-text-3); }
+
+/* --- poll pages --------------------------------------------------------------- */
+
+#view-saved-polls { margin: 0 auto; width: 100%; max-width: 1000px; opacity: 0; }
+
+#poll-container {
+  border: 1px solid var(--agora-border);
+  border-bottom: none;
+  border-radius: var(--agora-radius-lg) var(--agora-radius-lg) 0 0;
+  background: var(--agora-surface);
+  padding: 1rem;
+  text-align: center;
+}
+.view-results-block {
+  padding: .75rem;
+  border: 1px solid var(--agora-border);
+  border-radius: 0 0 var(--agora-radius-lg) var(--agora-radius-lg);
+  background: var(--agora-surface-2);
+  margin-bottom: 1rem;
+}
+.inline-instances-list { list-style-type: none; padding: 0; margin: 0; }
+.inline-instances-list .loading-results { color: var(--agora-text-3); text-align: center; padding: 10px; }
+
+#view-poll { padding: 1.25rem; margin: 1rem 0; border-bottom: 1px solid var(--agora-border); }
+#poll-data, .poll-data { display: flex; justify-content: center; align-items: center; border: none !important; }
+#poll-header { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: .75rem; cursor: pointer; }
+#poll-actions { display: flex; flex-direction: row; align-items: center; gap: .75rem; }
+#poll-actions h4 { margin: 0; cursor: pointer; }
+@media screen and (max-width: 400px) {
+  #poll-header { flex-direction: column; align-items: center; margin-bottom: 10px; }
+  #poll-actions div { flex-direction: column; align-items: center; }
+  #poll-actions button { width: 100%; }
+}
+
+/* Answer options: the radio itself is hidden and its label is the button.
+   Scoped to the poll option rows: unscoped, this hid every radio button on
+   the pages that load this file, course settings among them. */
+.options-container input[type="radio"],
+.radio-container input[type="radio"] { opacity: 0; position: fixed; width: 0; }
+.options-container label { margin: 5px; }
+.options-container input[type="radio"]:checked + label,
+.radio-container input[type="radio"]:checked + label { background-color: var(--agora-accent); border-color: var(--agora-accent); color: #fff; }
+[data-bs-theme="dark"] .options-container input[type="radio"]:checked + label,
+[data-bs-theme="dark"] .radio-container input[type="radio"]:checked + label { color: #0b0e13; }
+
+fieldset { margin: 0 0 !important; padding: 1em !important; }
+fieldset span { font-size: 12px; }
+
+.participation-btn { background-color: var(--list-green-soft); border-color: color-mix(in oklab, var(--list-green) 30%, transparent); }
+.participation-btn.active { background-color: color-mix(in oklab, var(--list-green) 22%, var(--agora-surface)); border-color: var(--list-green); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .1); }
+
+.wrapper { width: 100%; margin: 0 auto; }
+.resize { width: 100%; height: auto; }
+.wrapper img { border: 1px solid var(--agora-border); border-radius: var(--agora-radius); max-width: 100%; height: auto; }
+#view-poll-data { border: 1px solid var(--agora-border); border-radius: var(--agora-radius); }
+
+.ql-pick-window-button::after { content: 'Pick Window'; display: inline-block; width: 100px; }
+
+/* Poll type chooser: a segmented row. */
+#poll-type-fieldset label {
+  background: var(--agora-surface);
+  color: var(--agora-text-2);
+  border: 1px solid var(--agora-border-strong);
+  padding: .4rem .85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 0 4px 4px 0;
+  font-weight: 550;
+}
+#poll-type-fieldset label:hover { background: var(--agora-surface-2); color: var(--agora-text); }
+#poll-type-fieldset label.selected {
+  background: var(--agora-accent);
+  color: #fff;
+  border-color: var(--agora-accent);
+  box-shadow: 0 0 0 3px var(--agora-accent-ring);
+}
+[data-bs-theme="dark"] #poll-type-fieldset label.selected { color: #0b0e13; }
+
+input[type="date"] { color-scheme: light dark; }
+
+input[name="poll-title"] { width: 50%; }
+@media screen and (max-width: 800px) { input[name="poll-title"] { width: 100%; } }
+
+.edit-label-input { width: 100px; display: inline; }
+.edit-pencil { cursor: pointer; margin-right: 15px; color: var(--agora-text-3); }
+.edit-pencil:hover { color: var(--agora-text); }
+.list-button-group .list-text { font-size: 14px; }
+.list-label { display: inline-flex; align-items: center; }
+.list-label .edit-pencil { margin-left: 4px; font-size: .9em; }
+#poll-editor { height: 35vh; max-height: 300px; min-height: 180px; }
+.list-button-group { display: inline-flex; align-items: center; margin-right: 20px; margin-bottom: 10px; }
+.list-button-group .edit-pencil { margin-left: 5px; cursor: pointer; }
+.list-button-group input[type="radio"]:checked + label { box-shadow: inset 0 3px 5px rgba(0, 0, 0, .125); }
+
+/* Toggle switch. */
+.checkbox-switch-container { display: flex; align-items: center; margin-bottom: 15px; }
+.switch-label { margin-left: 10px; font-weight: normal; margin-bottom: 0; }
+.switch { position: relative; display: inline-block; width: 44px; height: 26px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; inset: 0; background-color: var(--agora-border-strong); transition: .2s; }
+.slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: #fff; transition: .2s; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+input:checked + .slider { background-color: var(--agora-accent); }
+input:checked + .slider:before { transform: translateX(18px); }
+.slider.round { border-radius: 26px; }
+.slider.round:before { border-radius: 50%; }
+
+.poll-toggle-icon { display: inline-block; font-size: 1.2em; color: var(--agora-text-2); line-height: 1; transition: transform .25s ease-in-out; user-select: none; }
+.poll-toggle-icon.expanded { transform: rotate(-90deg); }
+#poll-container > div:not(#poll-data) > p { display: inline-block; margin: 10px; }
+
+/* Past results. */
+#poll-instances-list { list-style-type: none; padding: 0; margin-top: 15px; }
+#poll-instances-list li { padding: 10px; border-bottom: 1px solid var(--agora-border); }
+#poll-instances-list li:last-child { border-bottom: none; }
+#poll-instances-list a { color: var(--agora-accent-text); display: block; }
+#poll-instances-list a:hover { background-color: var(--agora-surface-2); }
+.instance-item { padding: 10px; border-bottom: 1px solid var(--agora-border); }
+.instance-item:last-child { border-bottom: none; }
+.instance-row { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.instance-date { font-weight: 500; flex-grow: 1; }
+.instance-actions { display: flex; align-items: center; gap: .5rem; }
+#poll-instances-list .instance-actions a.btn { color: #fff !important; }
+.instance-actions .graph-toggle-icon { font-size: 1.3em; cursor: pointer; color: var(--agora-text-3); margin-left: 4px; }
+.instance-actions .graph-toggle-icon:hover { color: var(--agora-text); }
+.graph-container { display: none; padding: 15px; margin-top: 10px; background-color: var(--agora-surface-2); border-top: 1px solid var(--agora-border); border-radius: var(--agora-radius); text-align: center; }
+.graph-container canvas { max-width: 100%; margin-bottom: 15px; }
+
+.poll-data .ql-editor { height: auto; max-height: 250px; overflow-y: auto; }
+.poll-option { color: var(--agora-accent-text); display: inline-block; margin: 10px; }
+.poll-option.correct-answer { color: var(--agora-danger); font-weight: bold; }
+.poll-data img, .poll-data .ql-editor img { max-width: 100% !important; height: auto !important; width: auto !important; display: block; object-fit: contain; }
+
+#viewResultsModal.show { display: flex !important; justify-content: center; align-items: center; }
+
+/* Quill's editor and toolbar on the theme's surfaces. */
+.ql-toolbar.ql-snow, .ql-container.ql-snow { border-color: var(--agora-border-strong) !important; }
+.ql-toolbar.ql-snow { border-radius: 10px 10px 0 0; background: var(--agora-surface-2); }
+.ql-container.ql-snow { border-radius: 0 0 10px 10px; background: var(--agora-surface); color: var(--agora-text); }
+[data-bs-theme="dark"] .ql-snow .ql-stroke { stroke: var(--agora-text-2); }
+[data-bs-theme="dark"] .ql-snow .ql-fill { fill: var(--agora-text-2); }
+[data-bs-theme="dark"] .ql-snow .ql-picker { color: var(--agora-text-2); }
+[data-bs-theme="dark"] .ql-snow .ql-picker-options { background: var(--agora-surface); }

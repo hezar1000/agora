@@ -1,15 +1,31 @@
 {% load static %}
-{% block extra_style %}
-<link rel="stylesheet" href="{% static 'peer_lecture/polls.css' %}">
-{% endblock %}
-
-<link href="{% static 'css/form.css' %}" rel="stylesheet">
+{% comment %}
+  Shared head for the pages shown inside the lecture screen's frames (message
+  boards, polls). They follow the parent's theme from the same stored choice,
+  and paint the panel's surface colour so they sit flush inside it.
+{% endcomment %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  (function () {
+    var stored = 'auto';
+    try { stored = localStorage.getItem('agora-theme') || 'auto'; } catch (e) {}
+    var dark = stored === 'dark' || (stored === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+    document.documentElement.style.setProperty('--agora-brand', '{{ institution.brand_colour|default:"#1f3a5f"|escapejs }}');
+  })();
+</script>
 
 <script src="{% static 'vendor/jquery-3.7.1/jquery.min.js' %}"></script>
 
 <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
 <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
-<link href="{% static 'css/agora.css' %}" rel="stylesheet">
+<link href="{% static 'css/agora-ui.css' %}" rel="stylesheet">
+{% block extra_style %}
+<link rel="stylesheet" href="{% static 'peer_lecture/polls.css' %}">
+{% endblock %}
+<style>
+  html, body { background: var(--agora-surface); }
+</style>
 <script src="{% static 'vendor/bootstrap-5.3.8/bootstrap.bundle.min.js' %}"></script>
 
 <link href="{% static 'css/quilljs/quilljs.com_1.3.6_quill.snow.css' %}" rel="stylesheet">

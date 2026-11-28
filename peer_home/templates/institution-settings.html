@@ -2,26 +2,27 @@
 
 {% block extra_style %}
 <style>
-  .institution-page { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
-  .institution-page h1 { font-size: 28px; margin-bottom: 4px; }
-  .institution-intro { color: #555; max-width: 60ch; }
+  .institution-page { max-width: 1080px; margin: 0 auto; }
+  .institution-page h1 { margin-bottom: .35rem; }
+  .institution-intro { color: var(--agora-text-2); max-width: 60ch; }
   .institution-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
   @media (max-width: 860px) { .institution-grid { grid-template-columns: 1fr; } }
-  .institution-section { margin-bottom: 28px; }
-  .institution-section h2 { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
-  .institution-preview { position: sticky; top: 90px; }
-  .institution-preview__frame { border-radius: 10px; padding: 28px 18px; color: #fff; text-align: center; }
+  .institution-section { margin-bottom: 1rem; background: var(--agora-surface); border: 1px solid var(--agora-border); border-radius: var(--agora-radius-lg); box-shadow: var(--agora-shadow); padding: 1.15rem 1.25rem; }
+  .institution-section h2 { font-size: 1rem; font-weight: 650; margin-bottom: .85rem; }
+  .institution-preview { position: sticky; top: 1.5rem; }
+  .institution-preview__frame { border-radius: var(--agora-radius-lg); box-shadow: var(--agora-shadow-lg); padding: 28px 18px; color: #fff; text-align: center; }
   .institution-preview__title { font-size: 34px; font-weight: 700; margin: 0; }
   .institution-preview__name { opacity: .9; margin: 2px 0 16px; }
-  .institution-preview__card { background: #fff; border-radius: 6px; padding: 14px; text-align: left; color: #212529; }
-  .institution-preview__help { font-size: 13px; color: #6c757d; margin-top: 8px; }
+  .institution-preview__card { background: var(--agora-surface); border-radius: 10px; padding: 14px; text-align: left; color: var(--agora-text); }
+  .institution-preview__help { font-size: 13px; color: var(--agora-text-3); margin-top: 8px; }
 </style>
 {% endblock %}
 
 {% block content %}
 <main class="institution-page">
+  <div class="page-header__eyebrow"><span class="bi bi-building" aria-hidden="true"></span> Site</div>
   <h1>Institution settings</h1>
-  <p class="institution-intro">
+  <p class="institution-intro mb-4">
     How this Agora names the institution that runs it. Everything here can be
     changed later; nothing about any particular university is built in.
   </p>

@@ -1,34 +1,32 @@
 {% extends "form_simp_base.html" %}
+{% block page_title %}Two-factor authentication · Agora{% endblock %}
 {% block content %}
-<div class="container-fluid">
-  <div class="col-md-6 offset-md-3">
-
-    <div class="pb-2 mt-4 mb-3 border-bottom">
-      <h2>Two-factor authentication</h2>
-    </div>
-
-    <form method="post" action="{% url 'account:mfa_verify' %}">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{{ next }}">
-      <input type="hidden" name="reauth" value="{{ reauth }}">
-      <div class="mb-3">
-        <label for="token">Code from your authenticator app</label>
-        <input type="text" class="form-control" id="token" name="token"
+<div class="page" style="max-width:480px">
+  <div class="panel mt-lg-5">
+    <div class="panel__body p-4">
+      <span class="empty__icon mb-3" style="margin:0"><span class="bi bi-shield-lock" aria-hidden="true"></span></span>
+      <h1 class="h3 mt-3">Two-factor authentication</h1>
+      <p class="text-2">Open your authenticator app and enter the code it shows for Agora.</p>
+      <form method="post" action="{% url 'account:mfa_verify' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <input type="hidden" name="reauth" value="{{ reauth }}">
+        <label class="form-label" for="token">Code from your authenticator app</label>
+        <input type="text" class="form-control form-control-lg font-monospace" id="token" name="token"
                inputmode="numeric" autocomplete="one-time-code"
                maxlength="20" required autofocus
-               style="max-width:12em; font-size:1.4em; letter-spacing:3px;">
+               style="font-size:1.5rem; letter-spacing:.3em;">
         <p class="form-text">
           Lost your phone? A recovery code works here too. Each one works
           once.
         </p>
-      </div>
-      <button type="submit" class="btn btn-primary">Continue</button>
-    </form>
-    <form method="post" action="{% url 'account:logout' %}" style="display:inline;">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-link">Sign out</button>
-    </form>
-
+        <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">Continue</button>
+      </form>
+      <form method="post" action="{% url 'account:logout' %}" class="text-center mt-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-link">Sign out</button>
+      </form>
+    </div>
   </div>
 </div>
 {% endblock %}

@@ -17,7 +17,7 @@
 }
 
 .bar {
-  background-color: #3498db;
+  background-color: var(--agora-accent);
   color: white;
   padding: 5px;
   position: relative;
@@ -118,8 +118,8 @@ font-size: 24px;
   width: 95%;
   margin: 20px auto;
   padding: 15px;
-  background-color: #fff;
-  border: 1px solid #ddd;
+  background-color: var(--agora-surface);
+  border: 1px solid var(--agora-border);
   border-radius: 4px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
@@ -127,7 +127,7 @@ font-size: 24px;
 #text-poll-results h4 {
   margin-top: 0;
   margin-bottom: 15px;
-  color: #333;
+  color: var(--agora-text);
   font-weight: 600;
 }
 
@@ -138,24 +138,24 @@ font-size: 24px;
 }
 
 #text-poll-results .table thead {
-  background-color: #f5f5f5;
+  background-color: var(--agora-surface-2);
 }
 
 #text-poll-results .table thead th {
   padding: 12px 15px;
   text-align: left;
   font-weight: 600;
-  color: #333;
-  border-bottom: 2px solid #ddd;
+  color: var(--agora-text);
+  border-bottom: 2px solid var(--agora-border);
   vertical-align: bottom;
 }
 
 #text-poll-results .table tbody tr {
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--agora-border);
 }
 
 #text-poll-results .table tbody tr:hover {
-  background-color: #f9f9f9;
+  background-color: var(--agora-surface-2);
 }
 
 #text-poll-results .table tbody td {
@@ -167,16 +167,16 @@ font-size: 24px;
 
 #text-poll-results .table tbody td:first-child {
   font-weight: 500;
-  color: #555;
+  color: var(--agora-text-2);
 }
 
 #text-poll-results .table tbody td small {
-  color: #777;
+  color: var(--agora-text-3);
   font-size: 0.9em;
 }
 
 #text-poll-results > div {
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--agora-border);
   border-radius: 4px;
-  background-color: #fafafa;
+  background-color: var(--agora-surface-2);
 }

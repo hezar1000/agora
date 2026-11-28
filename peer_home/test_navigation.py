@@ -12,7 +12,7 @@ class NavigationTests(SimpleTestCase):
     def setUp(self):
         self.source = NAV.read_text()
         nav = re.search(
-            r'<ul class="navbar-nav me-auto">(.*?)</ul>', self.source, re.S
+            r'<ul class="app-nav" id="app-nav-main">(.*?)</ul>', self.source, re.S
         ).group(1)
         # Strip comments in both forms: they explain the old names, and would
         # otherwise trip the checks that those names are gone.

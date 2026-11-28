@@ -1,13 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+{% load static %}
+<html lang="en" data-bs-theme="light" style="--agora-brand: {{ institution.brand_colour|default:'#1f3a5f' }};">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block page_title %}{% if course.displayname %}{{ course.displayname }} · {% endif %}Agora{% endblock %}</title>
 
-  <title>Agora</title>
+  {% comment %}
+    The theme is chosen before anything paints, so a dark-mode reader never
+    sees a white flash. "auto" follows the system setting.
+  {% endcomment %}
+  <script>
+    (function () {
+      var stored = 'auto';
+      try { stored = localStorage.getItem('agora-theme') || 'auto'; } catch (e) {}
+      var dark = stored === 'dark' || (stored === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-agora-theme', stored);
+    })();
+  </script>
 
-  {% load static %}
   <link href="{% static 'images/hand_raise.png' %}" type="image/x-icon" rel="shortcut icon"/>
+  <link rel="preload" href="{% static 'vendor/inter/InterVariable.woff2' %}" as="font" type="font/woff2" crossorigin>
   {% comment %}
     jQuery is loaded first so Bootstrap 5 also exposes its components as
     jQuery plugins ($(el).modal('show'), .tooltip()), which the lecture
@@ -27,122 +42,194 @@
 
   <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
-  <link href="{% static 'css/form.css' %}" rel="stylesheet">
-  <link href="{% static 'css/agora.css' %}" rel="stylesheet">
-  <style>
-    /* A floor for the fixed bar; the real height is measured below, because
-       the bar wraps to two rows on a tablet and carries a course name whose
-       length nobody here controls. */
-    body { padding-top: 70px; }
-  </style>
+  <link href="{% static 'css/agora-ui.css' %}" rel="stylesheet">
   {% block extra_style %}{% endblock %}
 </head>
 
-<body>
+<body class="{% block body_class %}{% endblock %}">
 
 {% block nav_bar %}
-<nav class="navbar navbar-expand-md fixed-top agora-navbar" aria-label="Main">
-  <div class="container-fluid">
-    <span class="navbar-brand">
-      <span class="bi bi-cloud-arrow-up-fill" aria-hidden="true"></span> Agora
-    </span>
-    <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#agora-main-nav"
-            aria-controls="agora-main-nav" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
+<div class="app">
+  {% comment %}
+    One navigation, two presentations: a sidebar from 992px up and a drawer
+    behind the menu button below that (Bootstrap's responsive offcanvas).
+  {% endcomment %}
+  <aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="app-sidebar" aria-label="Main">
+    <div class="offcanvas-body">
+      <div class="d-flex align-items-center justify-content-between">
+        <a class="app-brand" href="{% if user.is_authenticated %}/course/list/{% else %}{% url 'account:login' %}{% endif %}">
+          <span class="app-mark" aria-hidden="true"><span class="bi bi-hand-index-thumb-fill"></span></span>
+          <span>Agora{% if institution.name %}<span class="app-brand__sub">{{ institution.name }}</span>{% endif %}</span>
+        </a>
+        <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#app-sidebar" aria-label="Close menu"></button>
+      </div>
 
-    <div class="collapse navbar-collapse" id="agora-main-nav">
-      <ul class="navbar-nav me-auto">
-        {% if 'course_id' in request.session %}
-          {% comment %} Three destinations, named for what they are. "Dashboard" and
-             "Participation" both used to point at the lecture screen, which is
-             why nobody could find the course's own page: there wasn't one, and
-             two of the three links went to the same place. {% endcomment %}
-          <li class="nav-item">
-            <a class="nav-link{% if request.resolver_match.url_name == 'view' %} active" aria-current="page{% endif %}" href="/course/{{ request.session.course_id }}/">Course</a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link{% if request.resolver_match.url_name == 'agora_dash' or request.resolver_match.url_name == 'home' %} active" aria-current="page{% endif %}" href="{% url 'peer_home:agora_dash' %}">Lecture</a>
-          </li>
-          {% comment %}
-            TAs were the one role this was hidden from, while the polls view
-            has always let them in -- so a TA who knew the URL could use a
-            feature their navigation denied existed. They run lectures too.
-          {% endcomment %}
-          <li class="nav-item">
-            <a class="nav-link{% if request.resolver_match.url_name == 'polls' %} active" aria-current="page{% endif %}" href="{% url 'peer_home:polls' %}">Polls</a>
-          </li>
-        {% endif %}
+      {% if user.is_authenticated %}
+        <a class="app-course" href="/course/list/" title="Switch course">
+          {% if course.displayname %}
+            <span class="app-course__avatar" aria-hidden="true">{{ course.displayname|slice:":2"|upper }}</span>
+            <span class="app-course__text">
+              <span class="app-course__label">Course</span>
+              <span class="app-course__name">{{ course.displayname }}</span>
+            </span>
+          {% else %}
+            <span class="app-course__avatar" aria-hidden="true"><span class="bi bi-collection"></span></span>
+            <span class="app-course__text">
+              <span class="app-course__label">Courses</span>
+              <span class="app-course__name">Choose a course</span>
+            </span>
+          {% endif %}
+          <span class="bi bi-chevron-expand" aria-hidden="true"></span>
+        </a>
+      {% endif %}
 
-        {% comment %} Outside the course block: administration does not depend on having
-           picked a course, and nesting it there hid it until you had. {% endcomment %}
-        {% if request.user.is_superuser %}
-          <li class="nav-item"><a class="nav-link" href="/admin/">Administration</a></li>
-          <li class="nav-item">
-            <a class="nav-link{% if request.resolver_match.url_name == 'institution' %} active" aria-current="page{% endif %}" href="{% url 'peer_home:institution' %}">Institution</a>
-          </li>
-        {% endif %}
-      </ul>
+      <nav aria-label="Primary">
+        <ul class="app-nav" id="app-nav-main">
+          {% if 'course_id' in request.session %}
+            {% comment %} Three destinations, named for what they are. "Dashboard" and
+               "Participation" both used to point at the lecture screen, which is
+               why nobody could find the course's own page: there wasn't one, and
+               two of the three links went to the same place. {% endcomment %}
+            <li>
+              <a class="{% if request.resolver_match.url_name == 'view' %}active" aria-current="page{% endif %}" href="/course/{{ request.session.course_id }}/">
+                <span class="bi bi-house" aria-hidden="true"></span> Course
+              </a>
+            </li>
+            <li>
+              <a class="{% if request.resolver_match.url_name == 'agora_dash' or request.resolver_match.url_name == 'home' %}active" aria-current="page{% endif %}" href="{% url 'peer_home:agora_dash' %}">
+                <span class="bi bi-broadcast" aria-hidden="true"></span> Lecture
+              </a>
+            </li>
+            {% comment %}
+              TAs were the one role this was hidden from, while the polls view
+              has always let them in -- so a TA who knew the URL could use a
+              feature their navigation denied existed. They run lectures too.
+            {% endcomment %}
+            <li>
+              <a class="{% if request.resolver_match.url_name == 'polls' %}active" aria-current="page{% endif %}" href="{% url 'peer_home:polls' %}">
+                <span class="bi bi-bar-chart" aria-hidden="true"></span> Polls
+              </a>
+            </li>
+          {% endif %}
 
-      <ul class="navbar-nav">
+          {% comment %} Outside the course block: administration does not depend on having
+             picked a course, and nesting it there hid it until you had. {% endcomment %}
+          {% if request.user.is_superuser %}
+            <li class="app-nav__heading">Site</li>
+            <li><a href="/admin/"><span class="bi bi-shield-lock" aria-hidden="true"></span> Administration</a></li>
+            <li>
+              <a class="{% if request.resolver_match.url_name == 'institution' %}active" aria-current="page{% endif %}" href="{% url 'peer_home:institution' %}">
+                <span class="bi bi-building" aria-hidden="true"></span> Institution
+              </a>
+            </li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <div class="app-sidebar__foot">
+        <div class="theme-switch" role="group" aria-label="Colour theme">
+          <button type="button" data-theme-choice="auto" title="Match the system" aria-label="Match the system"><span class="bi bi-circle-half" aria-hidden="true"></span></button>
+          <button type="button" data-theme-choice="light" title="Light" aria-label="Light"><span class="bi bi-sun" aria-hidden="true"></span></button>
+          <button type="button" data-theme-choice="dark" title="Dark" aria-label="Dark"><span class="bi bi-moon-stars" aria-hidden="true"></span></button>
+        </div>
+
         {% if user.is_authenticated %}
-          <li class="nav-item">
-            <a class="nav-link{% if 'course' in request.resolver_match.namespaces %} active{% endif %}" href="/course/list/">
-              Courses {% if course %}<span class="agora-navbar__course">({{ course.displayname }})</span>{% endif %}
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link{% if 'account' in request.resolver_match.namespaces %} active{% endif %}" href="{% url 'account:view' user.id %}">
-              {{ request.user.first_name }} {{ request.user.last_name }}
-              {% if user_role_display and user_role != 'student' %}({{ user_role_display }}){% endif %}
-            </a>
-          </li>
-          <li class="nav-item">
-            <form id="account-logout-form" method="post" action="{{ logout_address }}" class="d-inline">
-              {% csrf_token %}
-              <button type="submit" class="nav-link" aria-label="Log out" title="Log out">
-                <span class="bi bi-box-arrow-right" aria-hidden="true"></span>
-                <span class="d-md-none">Log out</span>
-              </button>
-            </form>
-          </li>
+          <div class="dropup">
+            <button type="button" class="app-user" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="app-avatar" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}</span>
+              <span class="app-user__text">
+                <span class="app-user__name">{{ request.user.first_name }} {{ request.user.last_name }}</span>
+                <span class="app-user__role">{% if user_role_display and user_role != 'student' %}{{ user_role_display }}{% else %}{{ request.user.username }}{% endif %}</span>
+              </span>
+              <span class="bi bi-three-dots-vertical text-3" aria-hidden="true"></span>
+            </button>
+            <ul class="dropdown-menu w-100">
+              <li><a class="dropdown-item" href="{% url 'account:view' user.id %}"><span class="bi bi-person me-2" aria-hidden="true"></span>Your profile</a></li>
+              {% if request.user.has_usable_password %}
+                <li><a class="dropdown-item" href="{% url 'account:password_change' %}"><span class="bi bi-key me-2" aria-hidden="true"></span>Change password</a></li>
+              {% endif %}
+              <li><a class="dropdown-item" href="{% url 'account:about' %}"><span class="bi bi-info-circle me-2" aria-hidden="true"></span>About Agora</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form id="account-logout-form" method="post" action="{{ logout_address|default:'/account/logout/' }}">
+                  {% csrf_token %}
+                  <button type="submit" class="dropdown-item" aria-label="Log out">
+                    <span class="bi bi-box-arrow-right me-2" aria-hidden="true"></span>Log out
+                  </button>
+                </form>
+              </li>
+            </ul>
+          </div>
         {% else %}
-          <li class="nav-item"><a class="nav-link" href="{% url 'account:login' %}">Log in</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'account:signup' %}">Sign up</a></li>
+          <div class="d-grid gap-2">
+            <a class="btn btn-primary" href="{% url 'account:login' %}">Sign in</a>
+            {% if SIGNUP_ENABLED %}<a class="btn btn-secondary" href="{% url 'account:signup' %}">Create an account</a>{% endif %}
+          </div>
         {% endif %}
-      </ul>
+      </div>
     </div>
-  </div>
-</nav>
+  </aside>
+
+  <div class="app-main">
+    <header class="app-topbar d-lg-none">
+      <button type="button" class="app-icon-btn" data-bs-toggle="offcanvas" data-bs-target="#app-sidebar" aria-controls="app-sidebar" aria-label="Open menu">
+        <span class="bi bi-list" aria-hidden="true"></span>
+      </button>
+      <a class="app-brand" href="{% if user.is_authenticated %}/course/list/{% else %}{% url 'account:login' %}{% endif %}">
+        <span class="app-mark" aria-hidden="true"><span class="bi bi-hand-index-thumb-fill"></span></span>
+        <span>Agora</span>
+      </a>
+      <span class="app-topbar__course">{% if course.displayname %}{{ course.displayname }}{% endif %}</span>
+    </header>
 {% endblock %}
 
-{% if messages %}
-<div class="container-fluid agora-messages">
-  {% for message in messages %}
-    <div class="alert alert-{% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}danger{% elif message.level == DEFAULT_MESSAGE_LEVELS.WARNING %}warning{% elif message.level == DEFAULT_MESSAGE_LEVELS.SUCCESS %}success{% else %}info{% endif %} alert-dismissible" role="alert">
-      <span class="bi bi-exclamation-circle-fill" aria-hidden="true"></span>
-      {{ message | safe }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    {% if messages %}
+    <div class="app-messages" role="region" aria-label="Notifications">
+      {% for message in messages %}
+        <div class="alert alert-{% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}danger{% elif message.level == DEFAULT_MESSAGE_LEVELS.WARNING %}warning{% elif message.level == DEFAULT_MESSAGE_LEVELS.SUCCESS %}success{% else %}info{% endif %} alert-dismissible" role="alert">
+          <span class="bi {% if message.level == DEFAULT_MESSAGE_LEVELS.SUCCESS %}bi-check-circle-fill{% elif message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}bi-x-octagon-fill{% elif message.level == DEFAULT_MESSAGE_LEVELS.WARNING %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %}" aria-hidden="true"></span>
+          <div>{{ message | safe }}</div>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
     </div>
-  {% endfor %}
-</div>
-{% endif %}
+    {% endif %}
 
-{% block content %}
+    <main class="app-content {% block content_class %}{% endblock %}" id="main">
+      {% block content %}
+      {% endblock %}
+    </main>
+
+{% block nav_bar_end %}
+  </div>
+</div>
 {% endblock %}
 
 <script>
-  // 70px was the height of a one-row bar on a laptop. At 768pt the bar wraps
-  // and stands 118px tall, which put the course title and the End Lecture
-  // button behind it. Measure instead of guessing.
+  // Theme switch: remembered per browser; "auto" follows the system and
+  // keeps following it if the system changes while the page is open.
   (function () {
-    var nav = document.querySelector('nav.navbar');
-    if (!nav) return;
-    function fit() { document.body.style.paddingTop = nav.offsetHeight + 'px'; }
-    fit();
-    window.addEventListener('resize', fit);
-    window.addEventListener('orientationchange', fit);
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(nav);
+    var root = document.documentElement;
+    var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    function apply(choice) {
+      var dark = choice === 'dark' || (choice === 'auto' && media && media.matches);
+      root.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+      root.setAttribute('data-agora-theme', choice);
+      document.querySelectorAll('[data-theme-choice]').forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-theme-choice') === choice ? 'true' : 'false');
+      });
+      document.dispatchEvent(new CustomEvent('agora:theme', { detail: { dark: dark } }));
+    }
+    var current = root.getAttribute('data-agora-theme') || 'auto';
+    apply(current);
+    document.querySelectorAll('[data-theme-choice]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        current = b.getAttribute('data-theme-choice');
+        try { localStorage.setItem('agora-theme', current); } catch (e) {}
+        apply(current);
+      });
+    });
+    if (media && media.addEventListener) media.addEventListener('change', function () { if (current === 'auto') apply('auto'); });
   })();
 </script>
 </body>

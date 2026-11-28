@@ -9,9 +9,9 @@
   .grade-section { margin-top: 28px; }
   .standing { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-start; margin-top: 8px; }
   .standing__figures { display: flex; flex-direction: column; gap: 14px; flex: 0 0 260px; }
-  .figure__value { display: block; font-size: 28px; font-weight: 600; line-height: 1.1; color: #2f6fb0; }
-  .figure__value small { font-size: 15px; font-weight: 500; color: #6b6b6b; }
-  .figure__label { display: block; color: #555; font-size: 13px; margin-top: 2px; max-width: 260px; }
+  .figure__value { display: block; font-size: 28px; font-weight: 600; line-height: 1.1; color: var(--agora-accent-text); }
+  .figure__value small { font-size: 15px; font-weight: 500; color: var(--agora-text-3); }
+  .figure__label { display: block; color: var(--agora-text-2); font-size: 13px; margin-top: 2px; max-width: 260px; }
   .participation-meter { display: block; margin-top: 6px; max-width: 100%; }
   .standing__chart { flex: 1 1 320px; min-width: 0; }
   .participation-chart-scroll { overflow-x: auto; }
@@ -19,14 +19,14 @@
   .lecture-bar { cursor: pointer; }
   .lecture-bar:hover { filter: brightness(0.85); }
   .chart-tip { position: absolute; pointer-events: none; background: #222; color: #fff; font-size: 12px; padding: 5px 8px; border-radius: 4px; white-space: nowrap; z-index: 20; transform: translate(-50%, -100%); }
-  details.grade-section summary { cursor: pointer; color: #2f6fb0; }
+  details.grade-section summary { cursor: pointer; color: var(--agora-accent-text); }
   .chart-heading { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
   .caption { font-size: 13px; margin-top: 2px; }
   .rubric-notes p { margin: 0 0 6px; }
-  .staff-only { border-top: 1px dashed #bbb; padding-top: 16px; }
+  .staff-only { border-top: 1px dashed var(--agora-border); padding-top: 16px; }
   .grade-total { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 4px; }
   .grade-total__value { font-size: 32px; font-weight: 600; line-height: 1; }
-  .grade-total__of { color: #666; }
+  .grade-total__of { color: var(--agora-text-3); }
 </style>
 {% endblock %}
 
@@ -261,7 +261,7 @@
         var row = document.getElementById(id); if (!row) return;
         var details = row.closest("details"); if (details) details.open = true;
         row.scrollIntoView({ behavior: "smooth", block: "center" });
-        row.style.background = "#eef4fb"; setTimeout(function () { row.style.background = ""; }, 1600);
+        row.style.background = "var(--agora-accent-soft)"; setTimeout(function () { row.style.background = ""; }, 1600);
       });
     });
   })();

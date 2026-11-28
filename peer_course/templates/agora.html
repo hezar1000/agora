@@ -2,17 +2,19 @@
 
 {% extends "base.html" %}
 
+{% block content_class %}app-content--flush{% endblock %}
+
 {% block content %}
 <style>
   /* What this lecture has earned, in the terms the course grades in. */
   .lecture-standing { font-size: 15px; line-height: 1.5; }
   .lecture-standing p { margin: 0 0 2px; }
-  .lecture-standing__counted { color: #2f6f3e; font-weight: 600; }
-  .lecture-standing__waiting { color: #666; }
-  .lecture-standing__ungraded { color: #8a6d3b; font-weight: 600; }
-  .lecture-standing__count { color: #333; }
-  .lecture-standing__number { color: #245b8f; font-weight: 700; }
-  .lecture-standing__hint { color: #666; font-size: 13px; margin-top: 4px; }
+  .lecture-standing__counted { color: var(--agora-success); font-weight: 600; }
+  .lecture-standing__waiting { color: var(--agora-text-2); }
+  .lecture-standing__ungraded { color: var(--agora-warning); font-weight: 600; }
+  .lecture-standing__count { color: var(--agora-text); }
+  .lecture-standing__number { color: var(--agora-accent-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lecture-standing__hint { color: var(--agora-text-3); font-size: 13px; margin-top: 4px; }
 </style>
 
 {% load static %}
@@ -71,12 +73,14 @@
     z-index: 1030;
     margin: 0 0 0.75rem;
     padding: 0.6rem 0.9rem;
-    border-radius: 4px;
-    border: 1px solid currentColor;
-    background: #fffbe6;
-    color: #6b5900;
+    border-radius: var(--agora-radius);
+    border: 1px solid var(--agora-warning);
+    border-left-width: 4px;
+    background: var(--agora-warning-soft);
+    color: var(--agora-text);
+    box-shadow: var(--agora-shadow);
   }
-  .agora-notice[data-kind="error"] { background: #fdecea; color: #7a1c12; }
+  .agora-notice[data-kind="error"] { background: var(--agora-danger-soft); border-color: var(--agora-danger); color: var(--agora-text); }
   /* Not colour alone: the border and the wording carry the meaning too. */
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
@@ -690,10 +694,9 @@ function getTempSelectedLists() {
       Guests join this lecture with a name and these digits; they never count
       in grades, exports or attendance, and are deleted when it ends.
     {% endcomment %}
-    <section class="lecture-guests" aria-label="Guest code"
-             style="border: 1px solid #d8dee4; border-radius: 6px; background: #fafbfc; padding: 10px 16px; margin: 12px 0;">
+    <section class="lecture-guests" aria-label="Guest code">
       <strong>Guests:</strong> join at <span style="user-select: all;">{{ guest_join_url }}</span>
-      with code <strong style="font-size: 1.4em; letter-spacing: 3px; user-select: all;">{{ guest_code }}</strong>
+      with code <strong class="code-token">{{ guest_code }}</strong>
       <span class="text-muted">&middot; {{ guest_count }} joined &middot; removed when this lecture ends</span>
     </section>
   {% endif %}
@@ -713,6 +716,10 @@ function getTempSelectedLists() {
     <div class="{% if is_instructor or is_ta %}col-12{% else %}col-12 col-sm-10 col-md-8 col-lg-8 offset-md-2 offset-sm-1{% endif %}">
       <div id="agora-header-with-btn">
         <div>
+          <div class="lecture-eyebrow">
+            <span id="lecture-live-chip" class="chip chip--success chip--live"{% if not lecture %} hidden{% endif %}>Live</span>
+            <span class="text-3">Lecture</span>
+          </div>
           {% if "temp" not in course.displayname|lower %}
           <h2>{{ course.displayname }}</h2>
         {% else %}
@@ -723,7 +730,7 @@ function getTempSelectedLists() {
         {% if is_instructor or is_ta or request.user.is_superuser %}
         <div>
           {% if is_instructor or request.user.is_superuser %}
-            <button style="display: none" class="btn btn-success" id="begin-lecture" name="begin-lecture">
+            <button style="display: none" class="btn btn-success" id="begin-lecture" name="begin-lecture"><span class="bi bi-play-fill" aria-hidden="true"></span>
               Start Lecture
             </button>
             {% comment %}
@@ -731,11 +738,11 @@ function getTempSelectedLists() {
               the branches swap: offering the export is now the true case.
             {% endcomment %}
             {% if course.export_prompt_at_end %}
-              <button class="btn btn-danger" id="end-lecture" name="end-lecture" data-bs-toggle="modal" data-bs-target="#emailTempCSvModal">
+              <button class="btn btn-danger" id="end-lecture" name="end-lecture" data-bs-toggle="modal" data-bs-target="#emailTempCSvModal"><span class="bi bi-stop-fill" aria-hidden="true"></span>
                 End Lecture
               </button>
             {% else %}
-              <button class="btn btn-danger" id="end-lecture" name="end-lecture">
+              <button class="btn btn-danger" id="end-lecture" name="end-lecture"><span class="bi bi-stop-fill" aria-hidden="true"></span>
                 End Lecture
               </button>
             {% endif %}
@@ -814,10 +821,11 @@ function getTempSelectedLists() {
         {% endif %}
       </div>
 
-      <div id="student-chosen-popup" class="popup">
-        <h3>You have been picked to speak</h3>
-        <br><br>
-        <button class="btn btn-primary" onclick="closeStudentPickedPopup()">OK</button>
+      <div id="student-chosen-popup" class="popup" role="alertdialog" aria-labelledby="picked-title">
+        <span class="picked-icon" aria-hidden="true"><span class="bi bi-megaphone-fill"></span></span>
+        <h3 id="picked-title">You have been picked to speak</h3>
+        <p class="text-2">The instructor has called on you.</p>
+        <button class="btn btn-primary btn-lg w-100" onclick="closeStudentPickedPopup()">OK</button>
       </div>
 
       <script>
@@ -841,19 +849,18 @@ function getTempSelectedLists() {
         <div id="poll-inline-container" class="poll-inline" aria-live="polite" aria-hidden="true" style="display:none; margin-bottom:12px;">
             <iframe id="poll-inline-iframe" src="" title="Poll" frameborder="0" style="width:100%; height:420px; border:0;"></iframe>
         </div>
-        <div class="col-md-6" style="text-align: center">
+        <div class="col-lg-7 student-hands">
 
           <style>
-            .attendance-banner { background: #fcf8e3; border: 1px solid #c09853; border-radius: 4px;
-                                 color: #3a2c0f; font-size: 16px; margin: 0 auto 12px; max-width: 520px; padding: 10px 14px; }
+            .attendance-banner { background: var(--agora-warning-soft); border: 1px solid var(--agora-warning); border-left-width: 4px;
+                                 border-radius: var(--agora-radius); color: var(--agora-text); font-size: 15px; margin: 0; padding: 10px 14px; }
           </style>
           <div id="attendance-banner" class="attendance-banner" role="status" aria-live="polite" hidden>
             <strong>Attendance is being taken.</strong>
             Raise your hand in the list your instructor names out loud.
           </div>
-          <div id="color-buttons"></div>
-          <br>
-          <h3 id="hand-notif"></h3>
+          <div id="color-buttons" role="group" aria-label="Raise your hand"></div>
+          <h3 id="hand-notif" aria-live="polite"></h3>
         </div>
         {{ queue_labels|json_script:"queue-labels" }}
         <script>
@@ -873,7 +880,7 @@ function getTempSelectedLists() {
           const named = (position, fallback) => queueLabels[position] || fallback;
           const colors = [
             { id: 'green',  label: named('1', 'Green'),  style: 'btn-success' },
-            { id: 'blue',   label: named('2', 'Blue'),   style: 'btn-primary' },
+            { id: 'blue',   label: named('2', 'Blue'),   style: 'btn-list-blue' },
             { id: 'red',    label: named('3', 'Red'),    style: 'btn-danger' },
             { id: 'yellow', label: named('4', 'Yellow'), style: 'btn-warning' },
           ];
@@ -908,10 +915,12 @@ function getTempSelectedLists() {
             });
         </script>
 
-        <div class="col-md-6">
-          <h3>Message Board</h3>
-          <iframe id="message-student" src="/message/student/" width="100%" height="400px" onload="iframeLoaded()"
-            frameborder="0"></iframe>
+        <div class="col-lg-5">
+          <section class="lecture-panel lecture-panel--messages">
+            <div class="lecture-panel__head"><h3>Message Board</h3></div>
+            <iframe id="message-student" src="/message/student/" width="100%" height="400px" onload="iframeLoaded()"
+              frameborder="0" title="Message board"></iframe>
+          </section>
         </div>
       </div>
 
@@ -953,7 +962,7 @@ function getTempSelectedLists() {
                     <span class="bi bi-hand-index-thumb-fill"></span> 
                     <span id="hand_green_label">${colorNames.green}</span>`;
                   btn_green_up = true;
-                  hand_notif.style.color = "#198754";
+                  hand_notif.style.color = "var(--list-green)";
                   let msg = "Hand raised in " + colorNames.green + " list";
                   if (spokenNote) {
                     msg += "<br><small>" + spokenNote + "</small>";
@@ -989,7 +998,7 @@ function getTempSelectedLists() {
                     <span class="bi bi-hand-index-thumb-fill"></span>
                     <span id="hand_blue_label">${colorNames.blue}</span>`;
                   btn_blue_up = true;
-                  hand_notif.style.color = "#0d6efd";
+                  hand_notif.style.color = "var(--list-blue)";
                   let msg = "Hand raised in " + colorNames.blue + " list";
                   if (spokenNote) {
                       msg += "<br><small>" + spokenNote + "</small>";
@@ -1024,7 +1033,7 @@ function getTempSelectedLists() {
                     <span class="bi bi-hand-index-thumb-fill"></span>
                     <span id="hand_red_label">${colorNames.red}</span>`;
                   btn_red_up = true;
-                  hand_notif.style.color = "#dc3545";
+                  hand_notif.style.color = "var(--list-red)";
                   let msg = "Hand raised in " + colorNames.red + " list";
                   if (spokenNote) {
                       msg += "<br><small>" + spokenNote + "</small>";
@@ -1060,7 +1069,7 @@ function getTempSelectedLists() {
                     <span class="bi bi-hand-index-thumb-fill"></span>
                     <span id="hand_yellow_label">${colorNames.yellow}</span>`;
                   btn_yellow_up = true;
-                  hand_notif.style.color = "#ffc107";
+                  hand_notif.style.color = "var(--list-yellow)";
                   let msg = "Hand raised in " + colorNames.yellow + " list";
                   if (spokenNote) {
                       msg += "<br><small>" + spokenNote + "</small>";
@@ -1103,7 +1112,7 @@ function getTempSelectedLists() {
                   } else {
                       hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_green_label">${colorNames.green}</span> <span class="n" onclick="renameColor('green')"></span>`;
                       btn_green_up = true;
-                      hand_notif.style.color = "#198754";
+                      hand_notif.style.color = "var(--list-green)";
                       let msg = "Hand raised in " + colorNames.green + " list";
                       if (spokenNote) {
                           msg += "<br><small>" + spokenNote + "</small>";
@@ -1130,7 +1139,7 @@ function getTempSelectedLists() {
                   } else {
                       hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
                       btn_blue_up = true;
-                      hand_notif.style.color = "#0d6efd";
+                      hand_notif.style.color = "var(--list-blue)";
                       let msg = "Hand raised in " + colorNames.blue + " list";
                       if (spokenNote) {
                           msg += "<br><small>You have already spoken in this session, so  points automatically</small>";
@@ -1157,7 +1166,7 @@ function getTempSelectedLists() {
                   } else {
                       hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_red_label">${colorNames.red}</span>`;
                       btn_red_up = true;
-                      hand_notif.style.color = "#dc3545";
+                      hand_notif.style.color = "var(--list-red)";
                       let msg = "Hand raised in " + colorNames.red + " list";
                       if (spokenNote) {
                           msg += "<br><small>" + spokenNote + "</small>";
@@ -1184,7 +1193,7 @@ function getTempSelectedLists() {
                   } else {
                       hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
                       btn_yellow_up = true;
-                      hand_notif.style.color = "#ffc107";
+                      hand_notif.style.color = "var(--list-yellow)";
                       let msg = "Hand raised in " + colorNames.yellow + " list";
                       if (spokenNote) {
                           msg += "<br><small>" + spokenNote + "</small>";
@@ -1308,19 +1317,22 @@ function getTempSelectedLists() {
             {% include "blocks/all.html" %}        
             </div> 
             <div id="instructor-notification">
-              <img id="student_photo" 
-                  src="" 
-                  alt="Profile Photo" 
-                  style="max-width:100px; display: none; margin-bottom: 15px;" />
+              <img id="student_photo"
+                  src=""
+                  alt="Profile Photo"
+                  style="display: none;" />
               <h3 id="student"></h3>
           </div>
       </div>
       {% include "blocks/attendance-panel.html" %}
 
-      <div class="row lecture-panels" style="padding: 10px">
-      <div class="divider col-12 col-sm-4 lecture-panel lecture-panel--hands" style="background-color: #fff; padding: 4px">
-          <h3>Hands up <button class="btn btn-primary" onclick="count_hands_up('false');"><span
-                class="bi bi-arrow-clockwise"></span></button></h3>
+      <div class="row g-3 lecture-panels">
+      <div class="col-12 col-md-4 lecture-panel-col"><div class="lecture-panel lecture-panel--hands">
+          <div class="lecture-panel__head">
+            <h3>Hands up</h3>
+            <button class="btn btn-secondary btn-sm" onclick="count_hands_up('false');" title="Refresh the queue" aria-label="Refresh the queue"><span
+                class="bi bi-arrow-clockwise"></span></button>
+          </div>
           <h5 id="status"></h5>
           <div class="lecture-scroll lecture-scroll--hands">
             <table class="table table-striped">
@@ -1338,10 +1350,10 @@ function getTempSelectedLists() {
           <details class="lecture-chart-details"><summary>Queue chart</summary>
             <div class="lecture-chart"><canvas id="myChart" height="200"></canvas></div>
           </details>
-        </div>
+        </div></div>
 
-        <div class="col-12 col-sm-4 divider lecture-panel" style="background-color: #fff; padding-left: 15px">
-          <h3>Already spoken</h3>
+        <div class="col-12 col-md-4 lecture-panel-col"><div class="lecture-panel">
+          <div class="lecture-panel__head"><h3>Already spoken</h3></div>
           <h5 id="status_spoken"></h5>
           <div class="lecture-scroll lecture-scroll--spoken">
             <table class="table table-striped">
@@ -1356,23 +1368,23 @@ function getTempSelectedLists() {
               </tbody>
             </table>
           </div>
-        </div>
+        </div></div>
 
-        <div class="col-12 col-sm-4 lecture-panel">
+        <div class="col-12 col-md-4 lecture-panel-col"><div class="lecture-panel lecture-panel--messages">
          <div id="message-board-header">
-            <div style="display: flex; align-items: center; gap: 8px;">
+            <div class="d-flex align-items-center gap-2">
               <h3>Message Board</h3>
-              <i class="bi bi-question-circle-fill"
-                style="font-size: 16px; color: #666; cursor: pointer;"
+              <i class="bi bi-question-circle text-3"
+                style="font-size: 15px; cursor: pointer;"
                 data-bs-toggle="tooltip"
                 data-bs-placement="top"
                 title="Messages are sent privately to instructors by students, and can be broadcasted to the entire class if desired.">
               </i>
             </div>
             <div>
-              <button class="btn btn-light border" onclick="openBlockedListPopup()">Blocked List</button>
+              <button class="btn btn-secondary btn-sm" onclick="openBlockedListPopup()"><span class="bi bi-person-slash" aria-hidden="true"></span> Blocked List</button>
               {% if lecture %}
-              <button class="btn btn-primary" id="toggle-message-board-btn" onclick="toggleMessageBoard()">
+              <button class="btn btn-primary btn-sm" id="toggle-message-board-btn" onclick="toggleMessageBoard()">
                 {% if lecture.enable_messages %}
                 Disable
                 {% else %}
@@ -1383,18 +1395,17 @@ function getTempSelectedLists() {
             </div>
           </div>
           <iframe id="message-instructor" src="/message/instructor/" width="100%" height="400px"
-            onload="iframeLoaded()" frameborder="0">
+            onload="iframeLoaded()" frameborder="0" title="Message board">
           </iframe>
-        </div>
+        </div></div>
       </div>
 
       <div id="blocked-list-popup" class="popup">
-        <p>Click the student to unblock</p>
-        <br>
+        <h3 class="h5">Blocked students</h3>
+        <p class="text-3">Click the student to unblock</p>
         <div style="height: 200px; overflow-y: auto;">
         </div>
-        <br>
-        <button class="btn btn-danger" onclick="closeBlockedListPopup()">Close</button>
+        <button class="btn btn-secondary w-100 mt-3" onclick="closeBlockedListPopup()">Close</button>
       </div>
 
         <script>
@@ -1590,10 +1601,10 @@ function getTempSelectedLists() {
           </div>
         </div>
 
-      <div class="row">
-        <a class="btn btn-secondary btn-lg " id="undo">
-          <span class="bi bi-arrow-left"></span> Undo Last Call
-        </a>
+      <div class="lecture-undo">
+        <button type="button" class="btn btn-secondary" id="undo">
+          <span class="bi bi-arrow-counterclockwise"></span> Undo Last Call
+        </button>
       </div>
 
       </div>
@@ -1752,7 +1763,7 @@ function getTempSelectedLists() {
           if (data['student_id'] !== 'None') {
             // This line has been changed to format the name
             document.getElementById("student").innerHTML =
-              `<span style="opacity: 0.8; color:${responseColorKey};">${escapeHtml(colorNames[responseColorKey])}: <br><b>${escapeHtml(firstName)}</b> <span style="opacity: 0.8;">${escapeHtml(lastName)}</span></span>`;
+              `<span style="opacity: 0.8; color:var(--list-${responseColorKey});">${escapeHtml(colorNames[responseColorKey])}: <br><b>${escapeHtml(firstName)}</b> <span style="opacity: 0.8;">${escapeHtml(lastName)}</span></span>`;
 
             if (data['student_photo']) {
               document.getElementById("student_photo").src = data['student_photo'];
@@ -1769,7 +1780,7 @@ function getTempSelectedLists() {
           } else {
             console.warn("[pickNextStudent] No valid student was returned.");
             document.getElementById("student").innerHTML =
-              `<span style="color:${responseColorKey}">No available student in ${colorNames[responseColorKey]} list.</span>`;
+              `<span style="color:var(--list-${responseColorKey})">No available student in ${colorNames[responseColorKey]} list.</span>`;
             document.getElementById("student_photo").src = "";
             document.getElementById("student_photo").style.display = "none";
           }
@@ -1837,7 +1848,7 @@ function getTempSelectedLists() {
 
       // This line is updated to show the picked student with new formatting
       document.getElementById("student").innerHTML =
-        `<span style="opacity: 0.8; color:${style};">${escapeHtml(label)}: <br> <b>${escapeHtml(firstName)}</b> <span style="opacity: 0.8;">${escapeHtml(lastName)}</span></span>`;
+        `<span style="opacity: 0.8; color:var(--list-${style});">${escapeHtml(label)}: <br> <b>${escapeHtml(firstName)}</b> <span style="opacity: 0.8;">${escapeHtml(lastName)}</span></span>`;
         
         if (data['student_photo']) {
           document.getElementById("student_photo").src = data['student_photo'];
@@ -1921,8 +1932,10 @@ function getTempSelectedLists() {
           const btn_start = document.getElementById("begin-lecture");
           const btn_end = document.getElementById("end-lecture");
           if (!btn_start || !btn_end) return;
-          btn_start.style.display = running ? "none" : "block";
-          btn_end.style.display = running ? "block" : "none";
+          btn_start.style.display = running ? "none" : "";
+          btn_end.style.display = running ? "" : "none";
+          const liveChip = document.getElementById("lecture-live-chip");
+          if (liveChip) liveChip.hidden = !running;
         }
 
         function lecture_status() {
@@ -2154,7 +2167,10 @@ function getTempSelectedLists() {
         function plot_chart(input) {
           var xValues = [ colorNames.green, colorNames.blue, colorNames.red, colorNames.yellow ];
           var yValues = input['count_total'];
-          var barColors = ["green", "blue", "red", "orange"];
+          var listStyle = getComputedStyle(document.documentElement);
+          var barColors = ["green", "blue", "red", "yellow"].map(function (c) {
+            return listStyle.getPropertyValue("--list-" + c).trim() || c;
+          });
 
           // Chart.js 4 throws rather than reuse a canvas, and this runs on
           // every refresh, so from the second hand raise of a lecture onward
@@ -2213,10 +2229,10 @@ function getTempSelectedLists() {
         
         // Map color keys to light background colors for highlighting
         const colorHighlightMap = {
-            'green': '#dff0d8', // Light green
-            'blue':  '#d9edf7', // Light blue
-            'red':   '#f2dede', // Light red
-            'yellow':'#fcf8e3'  // Light yellow
+            'green': 'var(--list-green-soft)',
+            'blue':  'var(--list-blue-soft)',
+            'red':   'var(--list-red-soft)',
+            'yellow':'var(--list-yellow-soft)'
         };
 
         let max_len = Math.min(alreadySpoken.length, 100);
@@ -2527,7 +2543,7 @@ function getTempSelectedLists() {
         }
       </script>
 
-      <div id="session-active-popup" style="display:none; position:fixed; top:50%; left:50%; transform: translate(-50%, -50%); z-index:9999; background:#fff; padding:20px; border:1px solid #ccc;">
+      <div id="session-active-popup" class="popup" style="display:none;">
         <p>Session is active. Please wait for the instructor to end the session.</p>
         <button class="btn btn-danger" onclick="hideSessionActivePopup()">Close</button>
       </div>

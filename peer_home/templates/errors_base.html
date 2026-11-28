@@ -1,11 +1,16 @@
 {% extends 'base.html' %}
 
 {% block content %}
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-md-8 offset-md-2">
-                <h1>{% block error_title %}{% endblock %}</h1>
-                <h4>{% block error_body %}{% endblock %}</h4>
+    <div class="page page--narrow">
+        <div class="panel mt-lg-5">
+            <div class="empty py-5">
+                <span class="empty__icon"><span class="bi bi-signpost-split" aria-hidden="true"></span></span>
+                <h1 class="h3 m-0">{% block error_title %}{% endblock %}</h1>
+                <h4 class="h6 fw-normal text-2 m-0" style="max-width: 46ch;">{% block error_body %}{% endblock %}</h4>
+                <div class="d-flex gap-2 mt-3">
+                    <a class="btn btn-primary" href="/">Go to Agora</a>
+                    <a class="btn btn-secondary" href="javascript:history.back()">Go back</a>
+                </div>
             </div>
         </div>
     </div>

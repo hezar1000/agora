@@ -1,273 +1,253 @@
 {% extends "form_simp_base.html" %}
 
-{% block content %}
-<div class="container-fluid">
-  <div class="row offset-md-1">
+{% block page_title %}Your courses · Agora{% endblock %}
 
+{% block content %}
+<div class="page page--wide">
+  <header class="page-header">
+    <div>
+      <div class="page-header__eyebrow"><span class="bi bi-collection" aria-hidden="true"></span> Courses</div>
+      <h1 class="page-header__title">{% if has_visible_course %}Choose a course{% else %}Get started{% endif %}</h1>
+      <p class="page-header__lede">{% if user.first_name %}Welcome back, {{ user.first_name }}. {% endif %}Pick up where you left off, or join a new course with its enrollment code.</p>
+    </div>
+  </header>
+
+  <div class="row g-4">
     {% if has_visible_course %}
-      <div class="col-md-5">
-        <div class="pb-2 mt-4 mb-3 border-bottom">
-          <h2>Choose a course</h2>
-        </div>
+      <div class="col-xl-8 d-flex flex-column gap-4">
 
         {% if courses_as_instructor and length == 0 %}
-          <h3>Create a new course to continue.</h3>
+          <div class="panel"><div class="empty">
+            <span class="empty__icon"><span class="bi bi-plus-square" aria-hidden="true"></span></span>
+            <h3 class="empty__title h6 m-0">Create a new course to continue.</h3>
+          </div></div>
         {% elif courses_as_instructor %}
-          <div class="list-group">
-            <li class="list-group-item disabled"> Courses enrolled as an Instructor </li>
-            {% for cm in courses_as_instructor %}
-              <a href="{% url 'course:view' cid=cm.course.id %}{% if next %}?next={{ next }}{% endif %}" class="list-group-item">
-                <h4 class="list-group-item-heading citem-heading">{{ cm.course.displayname }}</h4>
-                {% if not cm.course.browsable %}
-                  <p class="list-group-item-text citem-text">(Hidden from students)</p>
-                {% endif %}
-              </a>
-            {% endfor %}
-          </div>
+          <section aria-labelledby="as-instructor">
+            <h2 class="app-nav__heading p-0 mb-2" id="as-instructor">Courses enrolled as an Instructor</h2>
+            <div class="course-grid">
+              {% for cm in courses_as_instructor %}
+                <a href="{% url 'course:view' cid=cm.course.id %}{% if next %}?next={{ next }}{% endif %}" class="course-tile{% if cm.course.id == request.session.course_id %} is-current{% endif %}">
+                  <span class="course-tile__avatar" aria-hidden="true">{{ cm.course.displayname|slice:":2"|upper }}</span>
+                  <span class="course-tile__name citem-heading">{{ cm.course.displayname }}</span>
+                  <span class="course-tile__meta">
+                    <span class="chip chip--accent">Instructor</span>
+                    {% if not cm.course.browsable %}<span class="chip citem-text">(Hidden from students)</span>{% endif %}
+                  </span>
+                </a>
+              {% endfor %}
+            </div>
+          </section>
         {% endif %}
 
         {% if courses_as_ta and length == 0 %}
-          <h3>No course is available right now. Come back later.</h3>
+          <div class="panel"><div class="empty">
+            <span class="empty__icon"><span class="bi bi-hourglass" aria-hidden="true"></span></span>
+            <h3 class="empty__title h6 m-0">No course is available right now. Come back later.</h3>
+          </div></div>
         {% elif courses_as_ta %}
-          <div class="list-group">
-            <li class="list-group-item disabled"> Courses enrolled as a TA </li>
-            {% for cm in courses_as_ta %}
-              <a href="{% url 'course:view' cid=cm.course.id %}{% if next %}?next={{ next }}{% endif %}" class="list-group-item">
-                <h4 class="list-group-item-heading citem-heading">{{ cm.course.displayname }}</h4>
-                {% if not cm.course.browsable %}
-                  <p class="list-group-item-text citem-text">(Hidden from students)</p>
-                {% endif %}
-              </a>
-            {% endfor %}
-          </div>
+          <section aria-labelledby="as-ta">
+            <h2 class="app-nav__heading p-0 mb-2" id="as-ta">Courses enrolled as a TA</h2>
+            <div class="course-grid">
+              {% for cm in courses_as_ta %}
+                <a href="{% url 'course:view' cid=cm.course.id %}{% if next %}?next={{ next }}{% endif %}" class="course-tile{% if cm.course.id == request.session.course_id %} is-current{% endif %}">
+                  <span class="course-tile__avatar" aria-hidden="true">{{ cm.course.displayname|slice:":2"|upper }}</span>
+                  <span class="course-tile__name citem-heading">{{ cm.course.displayname }}</span>
+                  <span class="course-tile__meta">
+                    <span class="chip chip--accent">TA</span>
+                    {% if not cm.course.browsable %}<span class="chip citem-text">(Hidden from students)</span>{% endif %}
+                  </span>
+                </a>
+              {% endfor %}
+            </div>
+          </section>
         {% endif %}
 
         {% if courses_as_student and length == 0 %}
-          <h3>No course is available right now. Come back later.</h3>
+          <div class="panel"><div class="empty">
+            <span class="empty__icon"><span class="bi bi-hourglass" aria-hidden="true"></span></span>
+            <h3 class="empty__title h6 m-0">No course is available right now. Come back later.</h3>
+          </div></div>
         {% elif courses_as_student %}
-          <div class="list-group">
-            <li class="list-group-item disabled"> Courses enrolled as a Student </li>
-            {% for cm in courses_as_student %}
-              <a class="list-group-item" href="{% url 'course:view' cid=cm.course.id %}{% if next %}?next={{ next }}{% endif %}">
-                <h4 class="list-group-item-heading citem-heading">{{ cm.course.displayname }}</h4>
-              </a>
-            {% endfor %}
-          </div>
+          <section aria-labelledby="as-student">
+            <h2 class="app-nav__heading p-0 mb-2" id="as-student">Courses enrolled as a Student</h2>
+            <div class="course-grid">
+              {% for cm in courses_as_student %}
+                <a class="course-tile{% if cm.course.id == request.session.course_id %} is-current{% endif %}" href="{% url 'course:view' cid=cm.course.id %}{% if next %}?next={{ next }}{% endif %}">
+                  <span class="course-tile__avatar" aria-hidden="true">{{ cm.course.displayname|slice:":2"|upper }}</span>
+                  <span class="course-tile__name citem-heading">{{ cm.course.displayname }}</span>
+                  <span class="course-tile__meta"><span class="chip">Student</span></span>
+                </a>
+              {% endfor %}
+            </div>
+          </section>
         {% endif %}
 
         {% if request.user.is_superuser %}
           {% if courses|length == 0 %}
-            <p>No courses.</p>
+            <p class="text-3">No courses.</p>
           {% else %}
-            <div class="list-group">
-              <li class="list-group-item disabled">Regular Courses</li>
-              {% for course in courses %}
-                {% if "temp" not in course.displayname %}
-                  <a href="{% url 'course:view' cid=course.id %}" class="list-group-item">
-                    <h4 class="list-group-item-heading citem-heading">{{ course.displayname }}</h4>
-                    {% if not course.browsable %}
-                      <p class="list-group-item-text citem-text">(Hidden from students)</p>
-                    {% endif %}
-                  </a>
-                {% endif %}
-              {% endfor %}
-            </div>
+            <section aria-labelledby="all-courses">
+              <h2 class="app-nav__heading p-0 mb-2" id="all-courses">Regular Courses</h2>
+              <div class="course-grid">
+                {% for course in courses %}
+                  {% if "temp" not in course.displayname %}
+                    <a href="{% url 'course:view' cid=course.id %}" class="course-tile">
+                      <span class="course-tile__avatar" aria-hidden="true" style="background: var(--agora-text-3)">{{ course.displayname|slice:":2"|upper }}</span>
+                      <span class="course-tile__name citem-heading">{{ course.displayname }}</span>
+                      <span class="course-tile__meta">
+                        {% if not course.browsable %}<span class="chip citem-text">(Hidden from students)</span>{% endif %}
+                      </span>
+                    </a>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </section>
           {% endif %}
         {% endif %}
       </div>
     {% endif %}
 
-    <div class="col-sm-12 col-md-5">
-      {% if request.user.is_superuser %}
-        <div class="pb-2 mt-4 mb-3 border-bottom">
-          <h2>Create a course</h2>
-        </div>
-        <form method="post" action="/course/create/">
-          {% csrf_token %}
-          <div class="input-group">
-            <span class="input-group-text" id="basic-addon1">Course name </span>
-            <input aria-label="Cname" type="text" class="form-control" placeholder="e.g. CPSC121 {% now 'Y' %}W1"
-                   name="cname" aria-describedby="basic-addon1" required>
-            <button type="submit" class="btn btn-primary">Submit</button>
+    <div class="{% if has_visible_course %}col-xl-4{% else %}col-lg-7{% endif %} d-flex flex-column gap-4">
+      <section class="panel" aria-labelledby="enroll-heading">
+        <div class="panel__head">
+          <div>
+            <h2 id="enroll-heading">Enroll in a course</h2>
+            <p class="panel__sub">Your instructor shares the code.</p>
           </div>
-        </form>
-
-
-        <div class="pb-2 mt-4 mb-3 border-bottom">
-          <h2>Enroll in a course</h2>
+          <span class="stat__icon"><span class="bi bi-key" aria-hidden="true"></span></span>
         </div>
-        <form method="post" action="/course/enroll/">
+        <form method="post" action="/course/enroll/" class="panel__body d-flex flex-column gap-2">
           {% csrf_token %}
-          <div class="input-group">
-            <span class="input-group-text" id="basic-addon1">Enrollment code </span>
-            <input aria-label="Coursecode" type="text" class="form-control" placeholder="e.g. 555x555x"
-                   name="coursecode" aria-describedby="basic-addon1">
+          <label class="form-label m-0" for="enroll-code">Enrollment code</label>
+          <div class="d-flex gap-2">
+            <input id="enroll-code" aria-label="Coursecode" type="text" class="form-control font-monospace" placeholder="e.g. 555x555x"
+                   name="coursecode" autocomplete="off">
             <button type="submit" class="btn btn-primary">Enroll</button>
           </div>
         </form>
+      </section>
 
-      {% elif courses_as_instructor %}
-          <div class="pb-2 mt-4 mb-3 border-bottom">
-            <h2>Create a course</h2>
+      {% if request.user.is_superuser or courses_as_instructor %}
+        <section class="panel" aria-labelledby="create-heading">
+          <div class="panel__head">
+            <div>
+              <h2 id="create-heading">Create a course</h2>
+              <p class="panel__sub">You become its instructor.</p>
+            </div>
+            <span class="stat__icon"><span class="bi bi-plus-lg" aria-hidden="true"></span></span>
           </div>
-          <form method="post" action="/course/create/">
+          <form method="post" action="/course/create/" class="panel__body d-flex flex-column gap-2">
             {% csrf_token %}
-            <div class="input-group">
-              <span class="input-group-text" id="basic-addon1">Course name </span>
-              <input aria-label="Cname" type="text" class="form-control" placeholder="e.g. CPSC121 {% now 'Y' %}W1"
-                     name="cname" aria-describedby="basic-addon1">
+            <label class="form-label m-0" for="create-name">Course name</label>
+            <div class="d-flex gap-2">
+              <input id="create-name" aria-label="Cname" type="text" class="form-control" placeholder="e.g. CPSC121 {% now 'Y' %}W1"
+                     name="cname" {% if request.user.is_superuser %}required{% endif %}>
               <button type="submit" class="btn btn-primary">Submit</button>
             </div>
           </form>
-          <div class="pb-2 mt-4 mb-3 border-bottom">
-            <h2>Enroll in a course</h2>
-          </div>
-          <form method="post" action="/course/enroll/">
-            {% csrf_token %}
-            <div class="input-group">
-              <span class="input-group-text" id="basic-addon1">Enrollment code </span>
-              <input aria-label="Coursecode" type="text" class="form-control" placeholder="e.g. 555x555x"
-                     name="coursecode" aria-describedby="basic-addon1">
-              <button type="submit" class="btn btn-primary">Enroll</button>
-            </div>
-          </form>
+        </section>
+      {% endif %}
 
-      {% else %}
-        <div class="pb-2 mt-4 mb-3 border-bottom">
-          <h2>Enroll in a course</h2>
-        </div>
-        <form method="post" action="/course/enroll/">
-          {% csrf_token %}
-          <div class="input-group">
-            <span class="input-group-text" id="basic-addon1">Enrollment code </span>
-            <input aria-label="Coursecode" type="text" class="form-control" placeholder="e.g. 555x555x"
-                   name="coursecode" aria-describedby="basic-addon1">
-            <button type="submit" class="btn btn-primary">Enroll</button>
+      {% if GUEST_SESSIONS_ENABLED %}
+        {% comment %}
+          The only way into a demonstration class. Without this the feature is
+          reachable only by typing its URL, which is not a flow.
+
+          Below the course list, and quieter than it, on purpose. When it sat
+          beside the list a student who had just enrolled pressed it twice, became
+          the instructor of two demo classes, and could not find the real course
+          underneath them.
+        {% endcomment %}
+        <section class="panel" aria-labelledby="try-heading">
+          <div class="panel__body">
+            <h2 class="h6 mb-1" id="try-heading">Try Agora</h2>
+            <p class="text-3 small">
+              A throwaway class with a lecture already running and a six-digit code,
+              so you can see how a lecture behaves before using it in your own
+              course. It touches nothing real and deletes itself.
+            </p>
+            <a class="btn btn-secondary btn-sm" href="{% url 'course:sandbox_start' %}">
+              <span class="bi bi-easel" aria-hidden="true"></span> Start a demonstration class
+            </a>
           </div>
-        </form>
+        </section>
       {% endif %}
     </div>
-
   </div>
-
-  {% if GUEST_SESSIONS_ENABLED %}
-    {% comment %}
-      The only way into a demonstration class. Without this the feature is
-      reachable only by typing its URL, which is not a flow.
-
-      Below the course list, and quieter than it, on purpose. When it sat
-      beside the list a student who had just enrolled pressed it twice, became
-      the instructor of two demo classes, and could not find the real course
-      underneath them.
-    {% endcomment %}
-    <div class="row offset-md-1">
-      <div class="col-md-10">
-        <hr>
-        <h4 class="text-muted">Try Agora</h4>
-        <p class="text-muted">
-          A throwaway class with a lecture already running and a six-digit code,
-          so you can see how a lecture behaves before using it in your own
-          course. It touches nothing real and deletes itself.
-        </p>
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'course:sandbox_start' %}">
-          Start a demonstration class
-        </a>
-      </div>
-    </div>
-  {% endif %}
 </div>
 
 <div class="modal fade" id="firstNameModal" tabindex="-1" role="dialog" aria-labelledby="firstNameModalLabel" aria-hidden="true">
-  <div class="modal-dialog" role="document">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
     <div class="modal-content">
+      <form method="POST" action="{% url 'account:update_name' %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h4 class="modal-title" id="firstNameModalLabel">Please enter your name</h4>
+        </div>
 
-      <div class="modal-header">
-        <h4 class="modal-title" id="firstNameModalLabel">Please enter your name</h4>
-      </div>
-
-      <div class="modal-body">
-        <form method="POST" action="{% url 'account:update_name' %}">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label for="first_name">Your Name</label>
-            <input 
-              type="text"
-              class="form-control"
-              id="first_name"
-              name="first_name"
-              placeholder="Your Name"
-              required
-            >
+        <div class="modal-body d-flex flex-column gap-3">
+          <div>
+            <label class="form-label" for="first_name">Your Name</label>
+            <input type="text" class="form-control form-control-lg" id="first_name" name="first_name" placeholder="Your Name" required>
           </div>
 
-      <div class="modal-header">
-                  <h4 class="modal-title">Please Read the Terms Below</h4>
-                </div>
+          <div>
+            <h5 class="mb-2">Please Read the Terms Below</h5>
+            <div class="terms-content panel p-3" style="height: 220px; overflow-y: auto; box-shadow: none; background: var(--agora-surface-2);">
+              <p>
+                Welcome! Before you start using Agora, please review these guidelines carefully.{% if institution.support_email %} If you have any questions, contact
+                <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a> for clarifications.{% endif %} Understanding these guidelines helps you know what to expect from Agora and what is expected from you.
+              </p>
 
-                <!-- Scrollable terms container -->
-                <div class="terms-content" style="height: 150px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; margin-bottom: 1rem;">
-                  
-                  <p>
-                    Welcome! Before you start using Agora, please review these guidelines carefully.{% if institution.support_email %} If you have any questions, contact
-                    <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a> for clarifications.{% endif %} Understanding these guidelines helps you know what to expect from Agora and what is expected from you.
-                  </p>
+              <h5>Your Personal Information</h5>
+              <p>When you use Agora:</p>
+              <ul>
+                <li>
+                  <strong>Be cautious about what you share:</strong>
+                  Avoid sharing sensitive information that is not required for classroom activities. Additionally, refrain from disclosing any information with which you are uncomfortable sharing with the rest of the class.
+                </li>
+                <li>
+                  <strong>Photo Use:</strong>
+                  You can choose not to have your photo displayed during classroom activities. To do this, go to your profile settings in Agora and delete your photo.
+                </li>
+                <li>
+                  <strong>Need help opting out?</strong>
+                  If you are having trouble or need help, please reach out to
+                  {% if institution.support_email %}<a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>{% else %}your instructor{% endif %}.
+                </li>
+              </ul>
 
-                  <h5>Your Personal Information</h5>
-                  <p>When you use Agora:</p>
-                  <ul>
-                    <li>
-                      <strong>Be cautious about what you share:</strong> 
-                      Avoid sharing sensitive information that is not required for classroom activities. Additionally, refrain from disclosing any information with which you are uncomfortable sharing with the rest of the class.
-                    </li>
-                    <li>
-                      <strong>Photo Use:</strong> 
-                      You can choose not to have your photo displayed during classroom activities. To do this, go to your profile settings in Agora and delete your photo.
-                    </li>
-                    <li>
-                      <strong>Need help opting out?</strong> 
-                      If you are having trouble or need help, please reach out to
-                      {% if institution.support_email %}<a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>{% else %}your instructor{% endif %}.
-                    </li>
-                  </ul>
+              <h5>What We Collect and Why</h5>
+              <ul>
+                <li>
+                  <strong>Participation, messages, and poll responses during class:</strong>
+                  to enhance classroom discussions and interactions.
+                </li>
+                <li>
+                  <strong>Images for identification (optional):</strong>
+                  If you are comfortable, you can upload your photo to help instructors recognize you during classes.
+                </li>
+              </ul>
+              <p>
+                All this information is used to support your learning and participation in class. We keep this information only as long as needed to serve its educational purpose, following {{ institution.display_name }}’s guidelines for retention.
+              </p>
 
-                  <h5>What We Collect and Why</h5>
-                  <ul>
-                    <li>
-                      <strong>Participation, messages, and poll responses during class:</strong> 
-                      to enhance classroom discussions and interactions.
-                    </li>
-                    <li>
-                      <strong>Images for identification (optional):</strong> 
-                      If you are comfortable, you can upload your photo to help instructors recognize you during classes.
-                    </li>
-                  </ul>
-                  <p>
-                    All this information is used to support your learning and participation in class. We keep this information only as long as needed to serve its educational purpose, following {{ institution.display_name }}’s guidelines for retention.
-                  </p>
-
-                  <h5>Follow the Rules</h5>
-                  <p>
-                    By using Agora, you agree to follow the rules outlined here and {{ institution.display_name }}’s policies{% if institution.policies_name %}, including {% if institution.policies_url %}<a href="{{ institution.policies_url }}" target="_blank" rel="noopener">{{ institution.policies_name }}</a>{% else %}{{ institution.policies_name }}{% endif %}{% endif %}. These rules help ensure that everyone uses the system fairly and respectfully.
-                  </p>
-
-                </div>
-
-                
-
-                <div class="modal-actions-footer" style="display: flex; align-items: center; margin-top: 15px;">
-                  
-                  <button type="submit" class="btn btn-primary" style="margin-right: 15px;">Save</button>
-                  
-                  <div class="form-check"><input class="form-check-input" type="checkbox" id="termsCheckbox" required> <label class="form-check-label" for="termsCheckbox">I have read and agree to the terms above.</label>
-                  </div>
-
-                </div>
-              
-              </form>
+              <h5>Follow the Rules</h5>
+              <p class="mb-0">
+                By using Agora, you agree to follow the rules outlined here and {{ institution.display_name }}’s policies{% if institution.policies_name %}, including {% if institution.policies_url %}<a href="{{ institution.policies_url }}" target="_blank" rel="noopener">{{ institution.policies_name }}</a>{% else %}{{ institution.policies_name }}{% endif %}{% endif %}. These rules help ensure that everyone uses the system fairly and respectfully.
+              </p>
             </div>
           </div>
         </div>
-      </div>
+
+        <div class="modal-footer modal-actions-footer justify-content-between">
+          <div class="form-check m-0"><input class="form-check-input" type="checkbox" id="termsCheckbox" required> <label class="form-check-label" for="termsCheckbox">I have read and agree to the terms above.</label></div>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {

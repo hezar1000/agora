@@ -12,15 +12,15 @@
     }
     /* This styles the label like a button and highlights it when its checkbox is checked */
     .radio-container input[type="checkbox"]:checked + label {
-        background-color: #337ab7; /* Bootstrap Primary Blue */
+        background-color: var(--agora-accent); /* Bootstrap Primary Blue */
         color: white;
-        border-color: #2e6da4;
+        border-color: var(--agora-accent);
     }
 /* ───────── Base button colours (same hexes you gave) ───────── */
-.btn-green  { background:#5cb85c; border-color:#4cae4c; color:#fff; }
-.btn-blue   { background:#337ab7; border-color:#2e6da4; color:#fff; }
-.btn-red    { background:#d9534f; border-color:#d43f3a; color:#fff; }
-.btn-yellow { background:#f0ad4e; border-color:#eea236; color:#fff; }
+.btn-green  { background: var(--list-green); border-color: var(--list-green); color:#fff; }
+.btn-blue   { background: var(--list-blue); border-color: var(--list-blue); color:#fff; }
+.btn-red    { background: var(--list-red); border-color: var(--list-red); color:#fff; }
+.btn-yellow { background: var(--list-yellow); border-color: var(--list-yellow); color:#fff; }
 
 /* ───────── Default = washed-out ───────── */
 .radio-container input + label {          /* every label, any colour */
@@ -31,14 +31,14 @@
 /* ───────── Checked state ───────── */
 .radio-container input:checked + label      { opacity:1; transform:scale(1.05); }
 
-.radio-container input:checked + label.btn-green  { background:#449d44; }
-.radio-container input:checked + label.btn-blue   { background:#286090; }
-.radio-container input:checked + label.btn-red    { background:#c9302c; }
-.radio-container input:checked + label.btn-yellow { background:#ec971f; }
+.radio-container input:checked + label.btn-green  { background: color-mix(in oklab, var(--list-green) 85%, black); }
+.radio-container input:checked + label.btn-blue   { background: color-mix(in oklab, var(--list-blue) 85%, black); }
+.radio-container input:checked + label.btn-red    { background: color-mix(in oklab, var(--list-red) 85%, black); }
+.radio-container input:checked + label.btn-yellow { background: color-mix(in oklab, var(--list-yellow) 85%, black); }
 
 .poll-submit-row { margin-top: 15px; text-align: center; }
 .poll-submit-row .btn { min-width: 12em; }
-.poll-submit-status { margin: 8px 0 0; font-size: 14px; color: #555; }
+.poll-submit-status { margin: 8px 0 0; font-size: 14px; color: var(--agora-text-2); }
 </style>
 </style>
 
@@ -96,7 +96,7 @@
             wordCountDiv.id = 'word-count-display';
             wordCountDiv.style.marginTop = '5px';
             wordCountDiv.style.fontSize = '12px';
-            wordCountDiv.style.color = '#666';
+            wordCountDiv.style.color = 'var(--agora-text-3)';
             
             // Submit button
             const submitButton = document.createElement('button');
@@ -119,19 +119,19 @@
                 
                 if (wordCount < minWords) {
                     wordCountDiv.textContent = `Word count: ${wordCount}/${maxWords} (minimum ${minWords} words required)`;
-                    wordCountDiv.style.color = '#f0ad4e';
-                    textarea.style.borderColor = '#f0ad4e';
+                    wordCountDiv.style.color = 'var(--agora-warning)';
+                    textarea.style.borderColor = 'var(--agora-warning)';
                     submitButton.disabled = true;
                     submitButton.style.opacity = '0.6';
                 } else if (wordCount > maxWords) {
                     wordCountDiv.textContent = `Word count: ${wordCount}/${maxWords} (exceeds limit)`;
-                    wordCountDiv.style.color = '#d9534f';
-                    textarea.style.borderColor = '#d9534f';
+                    wordCountDiv.style.color = 'var(--agora-danger)';
+                    textarea.style.borderColor = 'var(--agora-danger)';
                     submitButton.disabled = true;
                     submitButton.style.opacity = '0.6';
                 } else {
                     wordCountDiv.textContent = `Word count: ${wordCount}/${maxWords}`;
-                    wordCountDiv.style.color = '#666';
+                    wordCountDiv.style.color = 'var(--agora-text-3)';
                     textarea.style.borderColor = '';
                     submitButton.disabled = false;
                     submitButton.style.opacity = '1';
@@ -152,7 +152,7 @@
                 submitButton.disabled = false;
                 submitButton.onclick = editAnswer; // Change click handler to edit function
                 textarea.disabled = true;
-                textarea.style.backgroundColor = '#f5f5f5';
+                textarea.style.backgroundColor = 'var(--agora-surface-2)';
                 updateWordCount(); // Update word count display
                 isEditMode = false;
             }

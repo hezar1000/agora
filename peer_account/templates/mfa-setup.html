@@ -1,52 +1,57 @@
 {% extends "form_simp_base.html" %}
+{% block page_title %}Two-factor authentication · Agora{% endblock %}
 {% block content %}
-<div class="container-fluid">
-  <div class="col-md-8 offset-md-2">
-
-    <div class="pb-2 mt-4 mb-3 border-bottom">
-      <h2>{% if replacing %}Replace your authenticator{% else %}Set up two-factor authentication{% endif %}</h2>
+<div class="page page--form">
+  <header class="page-header">
+    <div>
+      <div class="page-header__eyebrow"><span class="bi bi-shield-check" aria-hidden="true"></span> Security</div>
+      <h1 class="page-header__title">{% if replacing %}Replace your authenticator{% else %}Set up two-factor authentication{% endif %}</h1>
+      <p class="page-header__lede">
+        This account signs in with a password, so it needs a second factor.
+        Scan this with an authenticator app on your phone &mdash;
+        <strong>Duo Mobile</strong>, Google Authenticator, Microsoft
+        Authenticator, 1Password, Aegis: any of them, whichever you already
+        use. They all speak the same standard.
+      </p>
     </div>
+  </header>
 
-    <p>
-      This account signs in with a password, so it needs a second factor.
-      Scan this with an authenticator app on your phone &mdash;
-      <strong>Duo Mobile</strong>, Google Authenticator, Microsoft
-      Authenticator, 1Password, Aegis: any of them, whichever you already
-      use. They all speak the same standard.
-    </p>
-
-    <div style="background:#fff; display:inline-block; padding:12px; border:1px solid #ddd; max-width:280px;">
-      {{ qr_svg|safe }}
+  <div class="row g-4">
+    <div class="col-md-5">
+      <section class="panel h-100">
+        <div class="panel__head"><h2><span class="chip chip--accent me-2">1</span>Scan</h2></div>
+        <div class="panel__body text-center">
+          {% comment %} The QR stays black on white in both themes: scanners need the contrast. {% endcomment %}
+          <div class="d-inline-block p-3 rounded-3 border" style="background:#fff; max-width:260px;">
+            {{ qr_svg|safe }}
+          </div>
+          <p class="small text-3 mt-3 mb-1">Can't scan it? Type this key into the app by hand instead:</p>
+          <code class="code-token" style="font-size:.95rem; letter-spacing:.08em;">{{ secret }}</code>
+          <p class="small text-3 mt-2 mb-0">It will appear in the app as &ldquo;{{ issuer }}&rdquo;.</p>
+        </div>
+      </section>
     </div>
-
-    <p style="margin-top:1em;">
-      Can't scan it? Type this key into the app by hand instead:
-      <code style="font-size:1.1em; letter-spacing:1px;">{{ secret }}</code>
-      <br>
-      <small class="text-muted">It will appear in the app as &ldquo;{{ issuer }}&rdquo;.</small>
-    </p>
-
-    <hr>
-
-    <form method="post" action="{% url 'account:mfa_setup' %}">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{{ next }}">
-      <div class="mb-3">
-        <label for="token">Enter the six digits the app is showing now</label>
-        <input type="text" class="form-control" id="token" name="token"
-               inputmode="numeric" autocomplete="one-time-code"
-               pattern="[0-9 ]*" maxlength="9" required autofocus
-               style="max-width:12em; font-size:1.4em; letter-spacing:3px;">
-        <p class="form-text">
-          Nothing is switched on until a code from your app has been checked,
-          so a QR you never managed to scan cannot lock you out.
-        </p>
-      </div>
-      <button type="submit" class="btn btn-primary">
-        {% if replacing %}Replace authenticator{% else %}Turn on two-factor authentication{% endif %}
-      </button>
-    </form>
-
+    <div class="col-md-7">
+      <form method="post" action="{% url 'account:mfa_setup' %}" class="panel h-100">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="panel__head"><h2><span class="chip chip--accent me-2">2</span>Confirm</h2></div>
+        <div class="panel__body">
+          <label class="form-label" for="token">Enter the six digits the app is showing now</label>
+          <input type="text" class="form-control form-control-lg font-monospace" id="token" name="token"
+                 inputmode="numeric" autocomplete="one-time-code"
+                 pattern="[0-9 ]*" maxlength="9" required autofocus
+                 style="max-width:12em; font-size:1.5rem; letter-spacing:.3em;">
+          <p class="form-text">
+            Nothing is switched on until a code from your app has been checked,
+            so a QR you never managed to scan cannot lock you out.
+          </p>
+          <button type="submit" class="btn btn-primary btn-lg mt-2">
+            {% if replacing %}Replace authenticator{% else %}Turn on two-factor authentication{% endif %}
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
 {% endblock %}

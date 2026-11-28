@@ -10,9 +10,9 @@
 }
 
 #answer-section .options-container input[type="checkbox"]:checked+label {
-    background-color: #337ab7;
+    background-color: var(--agora-accent);
     color: white;
-    border-color: #2e6da4;
+    border-color: var(--agora-accent);
 }
 
 input.placeholder-text,
@@ -36,7 +36,7 @@ input.placeholder-text,
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
-    <link href="{% static 'css/agora.css' %}" rel="stylesheet">
+    <link href="{% static 'css/agora-ui.css' %}" rel="stylesheet">
     <link href="{% static 'css/quilljs/quilljs.com_1.3.6_quill.snow.css' %}" rel="stylesheet">
     <script src="{% static 'vendor/jquery-3.7.1/jquery.min.js' %}"></script>
     <script src="{% static 'vendor/bootstrap-5.3.8/bootstrap.bundle.min.js' %}"></script>
@@ -135,7 +135,7 @@ input.placeholder-text,
 
         <div class="list-button-group">
             <input type="radio" id="target-list-1" name="target-list" value="1" autocomplete="off" class="btn-check">
-            <label id="label-list-green" for="target-list-1" class="btn" style="background:#5cb85c; color:#fff;">
+            <label id="label-list-green" for="target-list-1" class="btn" style="background: var(--list-green); color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.0 }}{% else %}Green{% endif %}</span>
             </label>
             <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-green','input-list-green')"></span>
@@ -144,7 +144,7 @@ input.placeholder-text,
 
         <div class="list-button-group">
             <input type="radio" id="target-list-2" name="target-list" value="2" autocomplete="off" class="btn-check">
-            <label id="label-list-blue" for="target-list-2" class="btn list-label" style="background:#337ab7; color:#fff;">
+            <label id="label-list-blue" for="target-list-2" class="btn list-label" style="background: var(--list-blue); color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.1 }}{% else %}Blue{% endif %}</span>
             </label>
             <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-blue','input-list-blue')"></span>
@@ -153,7 +153,7 @@ input.placeholder-text,
 
         <div class="list-button-group">
             <input type="radio" id="target-list-3" name="target-list" value="3" autocomplete="off" class="btn-check">
-            <label id="label-list-red" for="target-list-3" class="btn list-label" style="background:#d9534f; color:#fff;">
+            <label id="label-list-red" for="target-list-3" class="btn list-label" style="background: var(--list-red); color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.2 }}{% else %}Red{% endif %}</span>
             </label>
             <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-red','input-list-red')"></span>
@@ -162,7 +162,7 @@ input.placeholder-text,
 
         <div class="list-button-group">
             <input type="radio" id="target-list-4" name="target-list" value="4" autocomplete="off" class="btn-check">
-            <label id="label-list-yellow" for="target-list-4" class="btn list-label" style="background:#f0ad4e; color:#fff;">
+            <label id="label-list-yellow" for="target-list-4" class="btn list-label" style="background: var(--list-yellow); color:#fff;">
                 <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.3 }}{% else %}Yellow{% endif %}</span>
             </label>
             <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-yellow','input-list-yellow')"></span>

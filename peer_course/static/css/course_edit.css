@@ -7,7 +7,7 @@
   width: 1.1em;  
   height: 1.1em;
   flex: 0 0 1.1em;
-  accent-color: #007bff;
+  accent-color: var(--agora-accent);
 }
 
 .horizontal-checkbox-group {
@@ -53,10 +53,10 @@
 .preset-block {
   flex: 1 1 180px;              
   min-width: 160px; 
-  border: 1px solid #ddd;
+  border: 1px solid var(--agora-border);
   border-radius: 6px;
   padding: 1rem;
-  background: #f8f9fa; 
+  background: var(--agora-surface-2); 
   cursor: pointer;
   transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out, background-color .15s ease-in-out;
   position: relative; 
@@ -74,7 +74,7 @@
   margin-bottom: 0.75rem; 
   text-align: center;
   font-size: 1em;     
-  color: #333;        
+  color: var(--agora-text);        
 }
 
 .preset-block .preset-desc {
@@ -82,23 +82,23 @@
   font-size: 0.875em; 
   line-height: 1.5;  
   text-align: left;   
-  color: #555;        
+  color: var(--agora-text-2);        
   flex-grow: 1;       
 }
 
 .preset-block:not(.selected):hover {
-  border-color: #adb5bd;   
-  background-color: #e9ecef; 
+  border-color: var(--agora-border-strong);   
+  background-color: var(--agora-surface-sunken); 
 }
 
 .preset-block.selected {
-  border-color: #007bff; 
-  background-color: #e7f3ff; 
+  border-color: var(--agora-accent); 
+  background-color: var(--agora-accent-soft); 
   box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25); 
 }
 .preset-block.selected .preset-title {
-  color: #004085; 
+  color: var(--agora-accent-text); 
 }
 .preset-block.selected .preset-desc {
-  color: #004085;
+  color: var(--agora-accent-text);
 }

@@ -8,29 +8,29 @@
 {% endcomment %}
 <style>
   .demo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 18px;
-               border-bottom: 1px solid #e5e5e5; padding: 16px 0; margin-bottom: 16px; }
+               border-bottom: 1px solid var(--agora-border); padding: 16px 0; margin-bottom: 16px; }
   .demo-code { font-size: 40px; font-weight: 700; letter-spacing: 6px;
-               line-height: 1; color: #245b8f; }
+               line-height: 1; color: var(--agora-accent-text); }
   .demo-code__label { font-size: 12px; text-transform: uppercase;
-                      letter-spacing: 0.6px; color: #777; display: block; }
+                      letter-spacing: 0.6px; color: var(--agora-text-3); display: block; }
   .demo-head__spacer { flex: 1 1 auto; }
-  .demo-meta { font-size: 13px; color: #555; }
+  .demo-meta { font-size: 13px; color: var(--agora-text-2); }
   .demo-panes { display: grid; grid-template-columns: 1fr 380px; gap: 16px; }
-  .demo-pane { border: 1px solid #e5e5e5; border-radius: 4px; overflow: hidden;
+  .demo-pane { border: 1px solid var(--agora-border); border-radius: var(--agora-radius-lg); overflow: hidden; background: var(--agora-surface); box-shadow: var(--agora-shadow);
                min-width: 0; }
-  .demo-pane__title { font-size: 13px; font-weight: 600; background: #f6f8fa;
-                      border-bottom: 1px solid #e5e5e5; padding: 7px 10px; }
-  .demo-pane__title span { font-weight: 400; color: #666; }
+  .demo-pane__title { font-size: 13px; font-weight: 600; background: var(--agora-surface-2);
+                      border-bottom: 1px solid var(--agora-border); padding: 7px 10px; }
+  .demo-pane__title span { font-weight: 400; color: var(--agora-text-3); }
   .demo-frame { width: 100%; height: 620px; border: 0; display: block; }
   .demo-roster { list-style: none; margin: 0; padding: 8px 10px; max-height: 240px;
                  overflow-y: auto; font-size: 13px; }
   .demo-roster li { padding: 2px 0; }
-  .demo-roster__up { font-weight: 600; color: #2f6f3e; }
-  .demo-guest { color: #245b8f; }
+  .demo-roster__up { font-weight: 600; color: var(--agora-success); }
+  .demo-guest { color: var(--agora-accent-text); }
   @media (max-width: 991px) { .demo-panes { grid-template-columns: 1fr; }
                               .demo-frame { height: 460px; } }
 </style>
-<main class="container-fluid" id="main-content" style="max-width: 1400px;">
+<div class="page page--wide" id="main-content">
   <div class="demo-head">
     <div>
       <span class="demo-code__label">Join code</span>
@@ -108,7 +108,7 @@
       </div>
     </div>
   </div>
-</main>
+</div>
 <script>
   // The roster is a snapshot, so it is refreshed -- the roster only. This
   // reloaded the whole page every fifteen seconds, which reloaded the framed

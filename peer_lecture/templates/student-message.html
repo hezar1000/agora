@@ -3,10 +3,24 @@
 {% block content %}
 
 <style>
-    .input-container {
-      position: sticky;
-      bottom: 0;
-    }
+    .input-container { position: sticky; bottom: 0; }
+    /* Every message takes the column's full width: a ragged stack of
+       right-aligned bubbles, each as wide as its own text, read badly in a
+       column this narrow. Who sent it goes on its own line above the text. */
+    .message.student-message { width: 100%; }
+    .message.is-mine { background: var(--agora-accent-soft); border-color: transparent; }
+    .message.is-classmate { background: var(--agora-surface-2); border-color: var(--agora-border); }
+    .message-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .2rem; }
+    .message-who { font-size: .75rem; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--agora-text-3); }
+    .is-mine .message-who { color: var(--agora-accent-text); }
+    .message-body { margin: 0; white-space: pre-wrap; }
+    .reply-who { display: block; font-size: .75rem; font-weight: 650; color: var(--agora-accent-text); margin-bottom: .1rem; }
+    /* The send button is an icon here: the column is too narrow for both a
+       box to type in and the words "Send to Instructor". */
+    .send-btn { flex: none; width: 42px; height: 38px; padding: 0; }
+    .chat-hint { display: block; padding: .4rem .75rem .6rem; font-size: .8rem; color: var(--agora-text-3); }
+    .chat-hint--blocked { color: var(--agora-danger); font-weight: 600; }
+    .chat-empty { margin: auto; text-align: center; color: var(--agora-text-3); font-size: .875rem; padding: 2rem 1rem; }
 </style>
 
 {% if lecture and lecture.enable_messages %}
@@ -19,16 +33,19 @@
       {% if not message.hidden %}
 
         {% if message.auth_user_id == auth_id or message.broadcast %}
-          <div class="message student-message">
-            <p><strong>{% if message.auth_user_id == auth_id %}You{% else %}Classmate{%endif%}</strong> {{ message.message }}</p>
+          <div class="message student-message {% if message.auth_user_id == auth_id %}is-mine{% else %}is-classmate{% endif %}">
+            <div class="message-head">
+              <span class="message-who">{% if message.auth_user_id == auth_id %}You{% else %}Classmate{%endif%}</span>
+              {% if message.broadcast and message.auth_user_id == auth_id %}
+                <span class="chip chip--accent" title="The instructor shared this with the whole class"><span class="bi bi-megaphone" aria-hidden="true"></span> Shared with class</span>
+              {% endif %}
+            </div>
+            <p class="message-body">{{ message.message }}</p>
             {% if message.reply_message %}
             <div class="reply-message">
-              <p><strong>Instructor</strong> {{ message.reply_message }}</p>
+              <span class="reply-who">Instructor</span>
+              <p class="message-body">{{ message.reply_message }}</p>
             </div>
-            {% endif %}
-
-            {% if message.broadcast and message.auth_user_id == auth_id %}
-            <p style="margin-top: 10px">(Broadcasted)</p>
             {% endif %}
           </div>
         {% endif %}
@@ -36,23 +53,25 @@
       {% endif %}
 
       {% endfor %}
+    {% else %}
+      <p class="chat-empty"><span class="bi bi-chat-dots d-block fs-3 mb-1" aria-hidden="true"></span>Ask the instructor a question. Only they see it unless they share it.</p>
     {% endif %}
   </div>
 
   <div class="input-container">
     <input aria-label="Message..." class="form-control" type="text" name="message" placeholder="Message..." {% if blocked %} disabled {% endif %}>
-    <button class="btn btn-primary" onclick="send_message()" {% if blocked %} disabled {% endif %}>Send to Instructor</button>
+    <button class="btn btn-primary send-btn" onclick="send_message()" title="Send to Instructor" {% if blocked %} disabled {% endif %}><span class="bi bi-send-fill" aria-hidden="true"></span><span class="visually-hidden">Send to Instructor</span></button>
 </div>
 {% if blocked %}
-<span style="color: red; font-weight: bold;">You have been blocked</span>
+<span class="chat-hint chat-hint--blocked">You have been blocked</span>
 {% else %}
-<span>Instructor can broadcast this message to the entire class</span>
+<span class="chat-hint">Instructor can broadcast this message to the entire class</span>
 {% endif %}
 
 {% elif not lecture %}
-<p>Lecture not started.</p>
+<p class="chat-empty"><span class="bi bi-clock d-block fs-3 mb-1" aria-hidden="true"></span>Lecture not started.</p>
 {% elif lecture and not lecture.enable_messages %}
-<p>Feature disabled.</p>
+<p class="chat-empty"><span class="bi bi-chat-square-dots d-block fs-3 mb-1" aria-hidden="true"></span>Feature disabled.</p>
 {% endif %}
 
 <script>
@@ -69,7 +88,13 @@
       data: { message: message },
       success: function (response) {
         $("input[name='message']").val('');
-        $('.message-container').load(window.location.href + ' .message-container');
+        // "> *": the fetched list's contents, not the list itself. Loading
+        // ".message-container" put a second list inside the first on every
+        // send, each one padded and indented further than the last.
+        $('.message-container').load(window.location.href + ' .message-container > *', function () {
+          // Show the message just sent, not the top of the conversation.
+          this.scrollTop = this.scrollHeight;
+        });
       },
       error: function (error) {
         console.error("Error sending message:", error);

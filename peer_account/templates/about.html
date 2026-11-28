@@ -1,61 +1,99 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>About Agora</title>
-  <link href="{% static 'images/hand_raise.png' %}" type="image/x-icon" rel="shortcut icon"/>
-  <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
+{% extends "base.html" %}
 
-  <style>
-    body { background-color: {{ institution.brand_colour|default:"#1f3a5f" }}; }
-    .about-column { max-width: 800px; margin: 0 auto; padding: 2em 16px; }
-    .about-title { font-size: 4em; font-weight: 700; text-align: center; margin: 0.5em 0; }
-    .about-title a { color: #fff; }
-    .about-card {
-      background: #fff;
-      color: #000;
-      padding: 3em;
-      border-radius: 10px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-    }
-    @media (max-width: 575px) { .about-card { padding: 1.5em; } }
-  </style>
-</head>
+{% block page_title %}About Agora{% endblock %}
 
-<body>
-  <main class="about-column">
-      <h1 class="about-title">
-        <a href="{% url 'account:login' %}">Agora Explained</a>
-      </h1>
+{% block extra_style %}
+<style>
+  .about-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: clamp(1.75rem, 4vw, 3.25rem);
+    color: #fff;
+    background:
+      radial-gradient(900px 400px at 0% 0%, color-mix(in oklab, var(--agora-brand) 55%, white) 0%, transparent 60%),
+      var(--agora-brand);
+    background-color: {{ institution.brand_colour|default:"#1f3a5f" }};
+    margin-bottom: 2rem;
+  }
+  .about-hero h1 { color: #fff; font-size: clamp(2rem, 1.3rem + 2vw, 2.9rem); letter-spacing: -.035em; max-width: 18ch; margin-bottom: .75rem; }
+  .about-hero p { font-size: 1.05rem; opacity: .88; max-width: 60ch; margin: 0; }
+  .about-hero .btn-light { --bs-btn-bg: #fff; --bs-btn-color: #111; --bs-btn-border-color: #fff; --bs-btn-hover-bg: #f1f1f1; --bs-btn-hover-color: #111; }
+  .feature-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .feature { padding: 1.25rem; }
+  .feature h2 { font-size: 1rem; margin: .75rem 0 .35rem; }
+  .feature p { color: var(--agora-text-2); margin: 0; font-size: .9rem; }
+</style>
+{% endblock %}
 
-      <div class="about-card">
-        <p>Agora is an interactive participation platform designed to modernize the classroom experience. It provides real-time hand-raising, live class polling, and automated participation tracking — all in a single, unified interface.</p>
-        
-        <p><strong>Key Features:</strong></p>
-        <ul>
-          <li><strong>Multi-Color Hand Lists:</strong> Four separate hand-raising queues (Green, Blue, Red, Yellow) to segment questions, quick polls, clarifications, or special activities.</li>
-          <li><strong>Automated Session Management:</strong> Schedule sessions in advance, auto-start and auto-end based on course settings or manual overrides.</li>
-          <li><strong>Live Participation Scoring:</strong> Points are awarded automatically as students speak, with bonus points for follow-on contributions.</li>
-          <li><strong>Built-In Message Board & Polls:</strong> Seamlessly integrate instructor announcements, Q&amp;A, and live polling without leaving the session.</li>
-          <li><strong>Classroom Microphone:</strong> Chosen students can speak through their device's microphone and the classroom speakers. Instructors can keep an iPad silent while a laptop runs sound-only mode.</li>
-        </ul>
+{% block content %}
+<div class="page">
+  <section class="about-hero">
+    <h1 class="about-title">Agora Explained</h1>
+    <p>Agora is an interactive participation platform designed to modernize the classroom experience. It provides real-time hand-raising, live class polling, and automated participation tracking — all in a single, unified interface.</p>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+      {% if user.is_authenticated %}
+        <a class="btn btn-light btn-lg" href="/course/list/">Go to your courses</a>
+      {% else %}
+        <a class="btn btn-light btn-lg" href="{% url 'account:login' %}">Log In/Try a Temp Account</a>
+        {% if SIGNUP_ENABLED %}<a class="btn btn-outline-light btn-lg" href="{% url 'account:signup' %}">Sign Up</a>{% endif %}
+      {% endif %}
+    </div>
+  </section>
 
-        <p><strong>Why Choose Agora?</strong></p>
-        <p>The classroom microphone idea and initial prototype are thanks to
-          <a href="https://github.com/Guolinn" target="_blank" rel="noopener">Guolin Wang</a>,
-          who built <a href="https://github.com/Guolinn/classroom-mic" target="_blank" rel="noopener">Classroom mic</a>.</p>
-        <p>Traditional lecture tools often force awkward pauses or page reloads whenever you want to call on a student. Agora leverages WebSockets and Django Channels to keep everything instantly in sync for instructors and students alike.</p>
+  <h2 class="h4 mb-3">Key Features:</h2>
+  <div class="feature-grid mb-4">
+    <article class="panel feature">
+      <span class="stat__icon"><span class="bi bi-hand-index-thumb" aria-hidden="true"></span></span>
+      <h2>Multi-Color Hand Lists:</h2>
+      <p>Four separate hand-raising queues (Green, Blue, Red, Yellow) to segment questions, quick polls, clarifications, or special activities.</p>
+    </article>
+    <article class="panel feature">
+      <span class="stat__icon"><span class="bi bi-calendar-check" aria-hidden="true"></span></span>
+      <h2>Automated Session Management:</h2>
+      <p>Schedule sessions in advance, auto-start and auto-end based on course settings or manual overrides.</p>
+    </article>
+    <article class="panel feature">
+      <span class="stat__icon"><span class="bi bi-graph-up-arrow" aria-hidden="true"></span></span>
+      <h2>Live Participation Scoring:</h2>
+      <p>Points are awarded automatically as students speak, with bonus points for follow-on contributions.</p>
+    </article>
+    <article class="panel feature">
+      <span class="stat__icon"><span class="bi bi-chat-square-text" aria-hidden="true"></span></span>
+      <h2>Built-In Message Board &amp; Polls:</h2>
+      <p>Seamlessly integrate instructor announcements, Q&amp;A, and live polling without leaving the session.</p>
+    </article>
+    <article class="panel feature">
+      <span class="stat__icon"><span class="bi bi-mic" aria-hidden="true"></span></span>
+      <h2>Classroom Microphone:</h2>
+      <p>Chosen students can speak through their device's microphone and the classroom speakers. Instructors can keep an iPad silent while a laptop runs sound-only mode.</p>
+    </article>
+  </div>
 
-        <p><strong>Technical Stack:</strong> Built on Python/Django, Channels (WebSockets), PostgreSQL, and Bootstrap. Everything runs in the browser — no client installs required.</p>
-
-        <p><strong>Getting Started:</strong> To begin, <a href="{% url 'account:login' %}">Log In/Try a Temp Account</a> or <a href="{% url 'account:signup' %}">Sign Up</a>. Instructors can create and schedule a session in seconds, while students join instantly with a session code.</p>
-
-        {% if institution.support_email %}
-        <p>For help with Agora{% if institution.name %} at {{ institution.name }}{% endif %}, write to <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>.</p>
-        {% endif %}
-      </div>
-  </main>
-</body>
-</html>
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <section class="panel h-100">
+        <div class="panel__head"><h2>Why Choose Agora?</h2></div>
+        <div class="panel__body text-2">
+          <p>Traditional lecture tools often force awkward pauses or page reloads whenever you want to call on a student. Agora leverages WebSockets and Django Channels to keep everything instantly in sync for instructors and students alike.</p>
+          <p class="mb-0">The classroom microphone idea and initial prototype are thanks to
+            <a href="https://github.com/Guolinn" target="_blank" rel="noopener">Guolin Wang</a>,
+            who built <a href="https://github.com/Guolinn/classroom-mic" target="_blank" rel="noopener">Classroom mic</a>.</p>
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-5">
+      <section class="panel h-100">
+        <div class="panel__head"><h2>Getting Started:</h2></div>
+        <div class="panel__body text-2">
+          <p>Instructors can create and schedule a session in seconds, while students join instantly with a session code.</p>
+          <p class="mb-0"><strong>Technical Stack:</strong> Built on Python/Django, Channels (WebSockets), PostgreSQL, and Bootstrap. Everything runs in the browser — no client installs required.</p>
+          {% if institution.support_email %}
+          <p class="mt-3 mb-0">For help with Agora{% if institution.name %} at {{ institution.name }}{% endif %}, write to <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

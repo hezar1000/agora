@@ -53,11 +53,17 @@
     socket.onerror = (err) => { console.error('Polls WebSocket error:', err); };
 </script>
 {% endif %}
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12 col-md-8 offset-md-2">
-            <h3>{{ course.displayname }} - Polls</h3>
-            <hr>
+<div class="page page--form">
+    <div>
+        <div>
+            <header class="page-header">
+              <div>
+                <div class="page-header__eyebrow"><span class="bi bi-bar-chart" aria-hidden="true"></span> {{ course.displayname }}</div>
+                <h1 class="page-header__title">Polls</h1>
+                <p class="page-header__lede">{% if is_instructor or is_ta or request.user.is_superuser %}Write a question, run it live in the lecture, and see the answers come in.{% else %}Answer the question your instructor is running, and look back at past results.{% endif %}</p>
+              </div>
+            </header>
+            <div class="panel p-2 p-md-3">
 
             {% if is_instructor or is_ta or request.user.is_superuser%}
             <div>
@@ -76,6 +82,7 @@
                 iFrameResize({ heightCalculationMethod: 'documentElementOffset' }, '#polling-student');
             </script>
             {% endif %}
+            </div>
         </div>
     </div>
 </div>

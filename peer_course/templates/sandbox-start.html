@@ -1,20 +1,25 @@
 {% extends "base.html" %}
 {% block content %}
-<main class="container" id="main-content" style="max-width: 760px;">
-  <h1 style="font-size: 28px; margin: 24px 0 8px;">Try Agora</h1>
-  <p class="text-muted" style="font-size: 15px;">
+<div class="page page--narrow" id="main-content">
+  <header class="page-header">
+  <div>
+  <div class="page-header__eyebrow"><span class="bi bi-easel" aria-hidden="true"></span> Demonstration</div>
+  <h1 class="page-header__title">Try Agora</h1>
+  <p class="page-header__lede">
     A class with a lecture already open, and a six-digit code for joining it.
     Open the join page in another browser &mdash; or hand the code to a room
     &mdash; and every hand raised behaves exactly as it will in your own
     course. Nothing here touches a real course, and it deletes itself after
     {{ lifetime_hours }} hours.
   </p>
+  </div>
+  </header>
 
   {% if running %}
-    <h2 style="font-size: 18px; margin-top: 28px;">Running now</h2>
-    <ul style="list-style: none; padding: 0;">
+    <h2 class="app-nav__heading p-0 mb-2">Running now</h2>
+    <ul class="list-unstyled d-flex flex-column gap-2 mb-4">
       {% for course in running %}
-        <li style="border: 1px solid #e5e5e5; border-radius: 4px; padding: 12px 14px; margin-bottom: 8px;">
+        <li class="panel px-3 py-2">
           <a href="{% url 'course:sandbox_console' cid=course.id %}"><strong>{{ course.displayname }}</strong></a>
           <span class="text-muted" style="font-size: 13px;">
             &middot; code <strong>{{ course.join_code }}</strong>
@@ -29,21 +34,21 @@
     <div class="alert alert-danger" role="alert">{{ error }}</div>
   {% endif %}
 
-  <form method="post" style="margin-top: 20px;">
+  <form method="post" class="panel panel__body d-flex flex-column gap-2 align-items-start">
     {% csrf_token %}
     {% if guest %}
       {% comment %}
         Signed out: the class gets a temporary instructor, deleted with it.
         The name is what students see; it is optional.
       {% endcomment %}
-      <label for="name" style="font-weight: normal;">Your name <span class="text-muted">(optional, shown to students)</span></label>
+      <label for="name" class="form-label">Your name <span class="text-muted">(optional, shown to students)</span></label>
       <input id="name" name="name" class="form-control" maxlength="40"
-             placeholder="Demo instructor" style="max-width: 320px; margin-bottom: 12px;">
+             placeholder="Demo instructor" style="max-width: 320px;">
     {% endif %}
     <button type="submit" class="btn btn-primary btn-lg">Start a demonstration class</button>
   </form>
   {% if guest %}
-    <p class="text-muted" style="font-size: 13px; margin-top: 10px;">
+    <p class="text-muted small mt-2">
       No account needed. You will be the instructor of this class only, and
       that access ends when the class deletes itself.
     </p>
@@ -54,8 +59,8 @@
     before then is an instruction a first-time reader cannot follow. The code
     and the link are on the console, next to each other, once there is one.
   {% endcomment %}
-  <h2 style="font-size: 15px; margin: 28px 0 8px;">What happens when you press it</h2>
-  <ol class="text-muted" style="font-size: 14px; padding-left: 20px; max-width: 640px;">
+  <h2 class="h6 mt-4 mb-2">What happens when you press it</h2>
+  <ol class="text-2 small ps-3">
     <li>A class appears with a lecture already running, so hands can go up
       straight away.</li>
     <li>You get a six-digit code. Anyone who opens the join page and types it
@@ -65,5 +70,5 @@
       exactly as you would in your own course.</li>
     <li>It deletes itself, along with everyone who joined it.</li>
   </ol>
-</main>
+</div>
 {% endblock %}

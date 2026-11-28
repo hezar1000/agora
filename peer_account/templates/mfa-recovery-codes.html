@@ -1,28 +1,32 @@
 {% extends "form_simp_base.html" %}
+{% block page_title %}Recovery codes · Agora{% endblock %}
 {% block content %}
-<div class="container-fluid">
-  <div class="col-md-8 offset-md-2">
-
-    <div class="pb-2 mt-4 mb-3 border-bottom">
-      <h2>Two-factor authentication is on</h2>
+<div class="page page--narrow">
+  <header class="page-header">
+    <div>
+      <div class="page-header__eyebrow"><span class="chip chip--success">On</span></div>
+      <h1 class="page-header__title">Two-factor authentication is on</h1>
     </div>
+  </header>
 
-    <div class="alert alert-warning">
+  <div class="alert alert-warning">
+    <span class="bi bi-exclamation-triangle-fill" aria-hidden="true"></span>
+    <div>
       <strong>Save these recovery codes somewhere that is not your phone.</strong>
       They are shown once and never again. Each one signs you in exactly
       once, and they are the way back in if you lose the phone.
     </div>
-
-    <pre style="font-size:1.2em; line-height:1.8; letter-spacing:2px;">{% for code in codes %}{{ code }}
-{% endfor %}</pre>
-
-    <p>
-      Setting up your authenticator again replaces this list with a fresh
-      one.
-    </p>
-
-    <a class="btn btn-primary" href="{{ next }}">Done</a>
-
   </div>
+
+  <section class="panel">
+    <div class="panel__body">
+      <pre class="m-0" style="font-size:1.15rem; line-height:1.9; letter-spacing:.15em; max-height:none; columns:2;">{% for code in codes %}{{ code }}
+{% endfor %}</pre>
+    </div>
+    <div class="panel__foot d-flex justify-content-between align-items-center gap-2 flex-wrap">
+      <span class="small text-3">Setting up your authenticator again replaces this list with a fresh one.</span>
+      <a class="btn btn-primary" href="{{ next }}">Done</a>
+    </div>
+  </section>
 </div>
 {% endblock %}

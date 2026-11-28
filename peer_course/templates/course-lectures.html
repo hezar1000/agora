@@ -2,25 +2,31 @@
 
 {% block content %}
 {% include "blocks/course-admin-style.html" %}
-<main class="container" id="main-content">
-  <p><a href="{% url 'course:view' cid=course.id %}">{{ course.displayname }}</a></p>
-  <h1>Lectures</h1>
+<div class="page" id="main-content">
+  <header class="page-header">
+    <div>
+      <div class="page-header__eyebrow"><a href="{% url 'course:view' cid=course.id %}">{{ course.displayname }}</a></div>
+      <h1 class="page-header__title">Lectures</h1>
+      <p class="page-header__lede">Every lecture held, with its attendance. Open one for who raised a hand and who was called on.</p>
+    </div>
+  </header>
   {% if sessions %}
-    <table class="table table-striped">
+    <div class="panel"><div class="table-responsive">
+    <table class="table table-hover">
       <thead>
         <tr><th scope="col">Date</th><th scope="col">Lecture</th><th scope="col">Attendance</th></tr>
       </thead>
       <tbody>
         {% for s in sessions %}
           <tr>
-            <td>{{ s.session_date|date:"D j M" }}</td>
+            <td class="tabular text-nowrap">{{ s.session_date|date:"D j M" }}</td>
             <td>
-              <a href="{% url 'course:lecture' cid=course.id sid=s.id %}">{{ s.display_name }}</a>
-              {% if not s.counts_for_participation %}<span class="text-muted">&mdash; not graded</span>{% endif %}
+              <a class="fw-650" href="{% url 'course:lecture' cid=course.id sid=s.id %}">{{ s.display_name }}</a>
+              {% if not s.counts_for_participation %} <span class="chip">not graded</span>{% endif %}
             </td>
             <td>
               {% if s.roll_calls %}
-                Taken{% if s.to_follow_up %} &middot; <strong>{{ s.to_follow_up }} to follow up or check</strong>{% endif %}
+                <span class="chip chip--success">Taken</span>{% if s.to_follow_up %} <span class="chip chip--warning">{{ s.to_follow_up }} to follow up or check</span>{% endif %}
               {% else %}
                 <span class="text-muted">&mdash;</span>
               {% endif %}
@@ -29,8 +35,12 @@
         {% endfor %}
       </tbody>
     </table>
+    </div></div>
   {% else %}
-    <p class="text-muted">No lectures have been held yet.</p>
+    <div class="panel"><div class="empty">
+      <span class="empty__icon"><span class="bi bi-calendar3" aria-hidden="true"></span></span>
+      <p class="m-0 text-muted">No lectures have been held yet.</p>
+    </div></div>
   {% endif %}
-</main>
+</div>
 {% endblock %}

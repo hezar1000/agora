@@ -3,24 +3,25 @@
   exports and the settings" should have the same answer and the same shape on
   every course page.
 
-  Sizes are in px for the reason given in blocks/settings-style.html: Bootstrap
-  3's root font-size is 10px, so rem-based sizes come out a third too small.
+  Colours, radii and shadows are the design tokens from agora-ui.css, so a
+  card here matches a .panel elsewhere in both themes. Cards that are already
+  a .panel or a .stat keep those components' own spacing.
 {% endcomment %}
 <style>
   .course-admin {
     display: grid; gap: 16px;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    margin-bottom: 24px;
   }
-  .course-admin__card {
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 4px;
-    padding: 16px 18px;
+  .course-admin__card:not(.panel):not(.stat) {
+    background: var(--agora-surface);
+    border: 1px solid var(--agora-border);
+    border-radius: var(--agora-radius-lg);
+    box-shadow: var(--agora-shadow);
+    padding: 18px 20px;
   }
-  .course-admin__title { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
-  .course-admin__figure { font-size: 30px; font-weight: 600; line-height: 1.1; margin: 0; }
-  .course-admin__meta { color: #666; margin: 2px 0 8px; }
+  .course-admin__card:not(.panel):not(.stat) .course-admin__title { font-size: 16px; font-weight: 650; margin: 0 0 10px; }
+  .course-admin__figure { font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 0; font-variant-numeric: tabular-nums; }
+  .course-admin__meta { color: var(--agora-text-3); margin: 2px 0 8px; }
   .course-admin__list { list-style: none; padding: 0; margin: 0; }
   .course-admin__list li { padding: 3px 0; }
   /* Lists inside a card are unadorned whether or not they carry the class. */
@@ -28,6 +29,6 @@
   .course-admin__card li { padding: 2px 0; }
 
   /* The line above the cards: when the next lecture is, and how to join it. */
-  .course-admin__lead { margin: 8px 0 24px; }
+  .course-admin__lead:not(.page-header__lede) { margin: 8px 0 24px; }
   .course-admin__when { font-size: 16px; }
 </style>

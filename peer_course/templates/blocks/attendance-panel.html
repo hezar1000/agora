@@ -7,18 +7,20 @@
   peer_course/attendance.py.
 {% endcomment %}
 <style>
-  .attendance-panel { background: #fff; border: 1px solid #ddd; border-radius: 4px; margin: 10px 0; padding: 12px 14px; }
-  .attendance-panel .btn { min-height: 44px; }
-  .attendance-panel h3 { font-size: 16px; margin: 0 0 6px; }
-  .attendance-panel__say { border-radius: 4px; color: #fff; font-size: 22px; margin: 6px 0 10px; padding: 12px 14px; }
-  .attendance-panel__say--green { background: #3c763d; }
-  .attendance-panel__say--blue { background: #245580; }
-  .attendance-panel__say--red { background: #a94442; }
-  .attendance-panel__say--yellow { background: #f0ad4e; color: #1d1d1d; }
-  .attendance-panel__counts { font-size: 15px; margin: 0 0 10px; }
-  .attendance-panel__row { align-items: center; border-top: 1px solid #eee; display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+  .attendance-panel { background: var(--agora-surface); border: 1px solid var(--agora-border); border-radius: var(--agora-radius-lg); box-shadow: var(--agora-shadow-sm); margin: 0 0 1rem; padding: .85rem 1rem; }
+  .attendance-panel .btn { min-height: 42px; }
+  .attendance-panel h3 { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--agora-text-3); margin: 0 0 .5rem; }
+  #attendance-panel-body { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+  #attendance-panel-body > * { margin: 0; }
+  .attendance-panel__say { border-radius: var(--agora-radius); color: #fff; font-size: 1.3rem; font-weight: 600; margin: 0; padding: .75rem 1rem; width: 100%; }
+  .attendance-panel__say--green { background: var(--list-green); }
+  .attendance-panel__say--blue { background: var(--list-blue); }
+  .attendance-panel__say--red { background: var(--list-red); }
+  .attendance-panel__say--yellow { background: var(--list-yellow); }
+  .attendance-panel__counts { font-size: .95rem; width: 100%; }
+  .attendance-panel__row { align-items: center; border-top: 1px solid var(--agora-border); display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; width: 100%; }
   .attendance-panel__who { flex: 1 1 220px; }
-  .attendance-panel__done { color: #555; }
+  .attendance-panel__done { color: var(--agora-text-2); }
 </style>
 <section class="attendance-panel" id="attendance-panel" aria-labelledby="attendance-panel-heading">
   <h3 id="attendance-panel-heading">Attendance</h3>

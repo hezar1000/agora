@@ -207,7 +207,7 @@ joins as an instructor, and from then on can create courses of their own.
 ## Your institution
 
 Nothing about any particular university is built in. After the first
-superuser signs in, open **Institution** in the top bar and set:
+superuser signs in, open **Institution** in the sidebar (the menu button on a phone) and set:
 
 - the institution's name, shown on the sign-in and about pages;
 - a support email, which the about page and the terms students accept point to;

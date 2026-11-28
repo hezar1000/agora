@@ -22,8 +22,8 @@
   .settings-dense fieldset { margin-bottom: 14px; }
   .settings-dense legend.h6 {
     font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;
-    color: #666; border: 0; margin-bottom: 8px; padding-bottom: 4px;
-    border-bottom: 1px solid #eee;
+    color: var(--agora-text-3); border: 0; margin-bottom: 8px; padding-bottom: 4px;
+    border-bottom: 1px solid var(--agora-border);
   }
   .settings-dense .checkbox { margin: 0 0 2px; }
   .settings-dense .checkbox label { font-weight: 400; font-size: 13px; }
@@ -32,9 +32,9 @@
 
   /* --- what the grade actually is, in words ---------------------------- */
   .grade-summary {
-    background: #f6f8fa;
-    border: 1px solid #dfe3e8;
-    border-left: 4px solid #337ab7;
+    background: var(--agora-surface-2);
+    border: 1px solid var(--agora-border);
+    border-left: 4px solid var(--agora-accent);
     border-radius: 4px;
     padding: 16px 18px;
     margin: 0 0 22px;
@@ -43,7 +43,7 @@
   .grade-summary__measures { list-style: none; margin: 0; padding: 0; }
   .grade-summary__measure {
     padding: 10px 0;
-    border-top: 1px solid #e3e7eb;
+    border-top: 1px solid var(--agora-border);
   }
   .grade-summary__measure:first-child { border-top: 0; padding-top: 0; }
   .grade-summary__name {
@@ -52,10 +52,10 @@
     font-size: 15px;
     margin-right: 8px;
   }
-  .grade-summary__share { color: #555; font-size: 13px; }
+  .grade-summary__share { color: var(--agora-text-2); font-size: 13px; }
   .grade-summary__sentence {
     display: block;
-    color: #444;
+    color: var(--agora-text-2);
     font-size: 13px;
     margin-top: 4px;
     line-height: 1.5;
@@ -63,14 +63,14 @@
   .grade-summary__notes {
     margin: 12px 0 0;
     padding-left: 18px;
-    color: #555;
+    color: var(--agora-text-2);
     font-size: 13px;
   }
   .grade-summary__notes li { margin-bottom: 4px; }
 
   /* --- one measure's own settings -------------------------------------- */
   .measure-card {
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--agora-border);
     border-radius: 4px;
     padding: 14px 16px 4px;
     margin-bottom: 18px;
@@ -86,12 +86,12 @@
   .measure-card__share {
     font-weight: 400;
     font-size: 13px;
-    color: #555;
+    color: var(--agora-text-2);
     margin-left: 6px;
     white-space: nowrap;
   }
   .measure-card__sentence {
-    color: #555;
+    color: var(--agora-text-2);
     font-size: 13px;
     margin: 0 0 10px;
     padding: 0 6px;
@@ -105,7 +105,7 @@
     gap: 8px 20px;
     margin: 0 0 14px;
     font-size: 13px;
-    color: #444;
+    color: var(--agora-text-2);
   }
   .lecture-legend__item { display: flex; align-items: center; gap: 6px; }
   .lecture-chip {
@@ -114,10 +114,10 @@
     border-radius: 3px;
     border: 1px solid rgba(0, 0, 0, 0.15);
   }
-  .lecture-chip--lecture { background: #cfe6cf; border-color: #8dbf8d; }
-  .lecture-chip--not-graded { background: #fdebc8; border-color: #e0b45f; }
-  .lecture-chip--no-lecture { background: #ececec; border-color: #c4c4c4; }
-  .lecture-chip--planned { background: #fff; border: 1px dashed #9aa5b1; }
+  .lecture-chip--lecture { background: var(--list-green-soft); border-color: color-mix(in oklab, var(--list-green) 45%, transparent); }
+  .lecture-chip--not-graded { background: var(--agora-warning-soft); border-color: color-mix(in oklab, var(--agora-warning) 50%, transparent); }
+  .lecture-chip--no-lecture { background: var(--agora-surface-sunken); border-color: var(--agora-border-strong); }
+  .lecture-chip--planned { background: var(--agora-surface); border: 1px dashed var(--agora-border-strong); }
 
   .lecture-calendar {
     display: grid;
@@ -128,7 +128,7 @@
     margin-bottom: 16px;
   }
   .lecture-month {
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--agora-border);
     border-radius: 4px;
     padding: 10px 12px 12px;
     min-width: 0;
@@ -145,7 +145,7 @@
   }
   .lecture-month__weekday {
     font-size: 11px;
-    color: #777;
+    color: var(--agora-text-3);
     text-align: center;
     padding-bottom: 2px;
     text-transform: uppercase;
@@ -159,7 +159,7 @@
     font-size: 11px;
     overflow: hidden;
   }
-  .lecture-day__number { display: block; color: #555; font-size: 11px; }
+  .lecture-day__number { display: block; color: var(--agora-text-2); font-size: 11px; }
   .lecture-day__name {
     display: block;
     font-size: 10px;
@@ -172,14 +172,14 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
   }
-  .lecture-day__name--muted { color: #8a939b; font-style: italic; }
+  .lecture-day__name--muted { color: var(--agora-text-3); font-style: italic; }
   .lecture-day--outside { visibility: hidden; }
-  .lecture-day--lecture { background: #cfe6cf; border-color: #8dbf8d; }
-  .lecture-day--not-graded { background: #fdebc8; border-color: #e0b45f; }
-  .lecture-day--no-lecture { background: #ececec; border-color: #c4c4c4; color: #888; }
+  .lecture-day--lecture { background: var(--list-green-soft); border-color: color-mix(in oklab, var(--list-green) 45%, transparent); }
+  .lecture-day--not-graded { background: var(--agora-warning-soft); border-color: color-mix(in oklab, var(--agora-warning) 50%, transparent); }
+  .lecture-day--no-lecture { background: var(--agora-surface-sunken); border-color: var(--agora-border-strong); color: var(--agora-text-3); }
   .lecture-day--no-lecture .lecture-day__name { text-decoration: line-through; }
-  .lecture-day--planned { border: 1px dashed #9aa5b1; }
-  .lecture-day--today { box-shadow: inset 0 0 0 2px #337ab7; }
+  .lecture-day--planned { border: 1px dashed var(--agora-border-strong); }
+  .lecture-day--today { box-shadow: inset 0 0 0 2px var(--agora-accent); }
   /* Removing a day is a cross on the day, not a checkbox on another screen.
      It sits in the corner so it never pushes the date or the name around. */
   .lecture-day { position: relative; }
@@ -201,10 +201,10 @@
   }
   .lecture-day:hover .lecture-day__act,
   .lecture-day__act:focus { opacity: 1; }
-  .lecture-day__act--remove { color: #a94442; border: 1px solid #e0b4b0; }
-  .lecture-day__act--remove:hover { background: #f7e4e2; }
-  .lecture-day__act--restore { color: #31708f; border: 1px solid #bcd4e6; }
-  .lecture-day__act--restore:hover { background: #eaf3fa; }
+  .lecture-day__act--remove { color: var(--agora-danger); border: 1px solid color-mix(in oklab, var(--agora-danger) 35%, transparent); }
+  .lecture-day__act--remove:hover { background: var(--agora-danger-soft); }
+  .lecture-day__act--restore { color: var(--agora-info); border: 1px solid color-mix(in oklab, var(--agora-info) 35%, transparent); }
+  .lecture-day__act--restore:hover { background: var(--agora-info-soft); }
   .lecture-day__act[disabled] { opacity: 0.4; cursor: default; }
   .lecture-day__name { padding-right: 16px; }
 
@@ -216,10 +216,10 @@
 
   /* --- the tally and the grade disagreeing --------------------------- */
   .points-conflict {
-    background: #fcf8e3;
-    border: 1px solid #faebcc;
+    background: var(--agora-warning-soft);
+    border: 1px solid color-mix(in oklab, var(--agora-warning) 35%, transparent);
     border-radius: 4px;
-    color: #8a6d3b;
+    color: var(--agora-warning);
     padding: 10px 12px;
     margin-bottom: 16px;
     font-size: 13px;
@@ -228,10 +228,10 @@
   .points-conflict ul { margin: 0; padding-left: 18px; }
 
   .lecture-warning {
-    background: #fcf8e3;
-    border: 1px solid #faebcc;
+    background: var(--agora-warning-soft);
+    border: 1px solid color-mix(in oklab, var(--agora-warning) 35%, transparent);
     border-radius: 4px;
-    color: #8a6d3b;
+    color: var(--agora-warning);
     padding: 10px 12px;
     font-size: 13px;
   }
@@ -244,22 +244,22 @@
   }
   .pattern-list { list-style: none; margin: 0 0 10px; padding: 0; }
   .pattern-list__item {
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--agora-border);
     border-radius: 4px;
     padding: 8px 12px;
     margin-bottom: 6px;
     font-size: 14px;
   }
-  .pattern-list__name { color: #666; margin-left: 8px; font-size: 13px; }
+  .pattern-list__name { color: var(--agora-text-3); margin-left: 8px; font-size: 13px; }
   .pattern-editor { margin-bottom: 8px; }
   .pattern-editor__summary {
     cursor: pointer;
-    color: #337ab7;
+    color: var(--agora-accent-text);
     font-size: 13px;
     margin-bottom: 10px;
   }
   .pattern-editor__row {
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--agora-border);
     border-radius: 4px;
     padding: 14px 16px;
     margin-bottom: 12px;
@@ -287,7 +287,7 @@
   }
   .pattern-editor__pair { display: flex; align-items: center; gap: 8px; }
   .pattern-editor__pair .form-control { max-width: 190px; }
-  .pattern-editor__joiner { color: #777; font-size: 13px; }
+  .pattern-editor__joiner { color: var(--agora-text-3); font-size: 13px; }
   .pattern-editor__actions { margin-top: 12px; text-align: right; }
 
   /* --- every lecture, in order ----------------------------------------- */
@@ -297,7 +297,7 @@
   .lecture-table td, .lecture-table th { vertical-align: middle; }
   .lecture-row--cancelled > * { opacity: 0.55; }
   .lecture-row--cancelled .lecture-table__date { text-decoration: line-through; }
-  .lecture-row--ungraded { background: #fffaf0; }
+  .lecture-row--ungraded { background: var(--agora-warning-soft); }
 
   /* --- narrow screens --------------------------------------------------- */
   @media (max-width: 767px) {
@@ -315,7 +315,7 @@
     .lecture-table, .lecture-table tbody, .lecture-table tr, .lecture-table td,
     .lecture-table th { display: block; width: auto; }
     .lecture-table tr {
-      border: 1px solid #e5e5e5;
+      border: 1px solid var(--agora-border);
       border-radius: 4px;
       padding: 10px 12px;
       margin-bottom: 10px;
@@ -328,7 +328,7 @@
     .lecture-table__flag::before {
       content: attr(data-label) ": ";
       font-size: 13px;
-      color: #555;
+      color: var(--agora-text-2);
     }
     .lecture-table__flag input { margin-left: 4px; }
     .measure-card__share { display: block; margin: 2px 0 0; white-space: normal; }

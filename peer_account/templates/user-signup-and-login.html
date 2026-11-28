@@ -1,166 +1,163 @@
-<!DOCTYPE html>
+{% extends "account/auth_base.html" %}
 {% load static %}
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <title>Agora</title>
-  <link href="{% static 'images/hand_raise.png' %}" type="image/x-icon" rel="shortcut icon"/>
-  <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
-  <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
+{% block title %}{% if is_login %}Sign in{% else %}Create your account{% endif %} · Agora{% endblock %}
 
-  <style>
-    body { background-color: {{ institution.brand_colour|default:"#1f3a5f" }}; }
-    .login-column { max-width: 450px; margin: 0 auto; padding: 3em 16px 2em; text-align: center; }
-    .login-title { color: #fff; font-size: 4em; font-weight: 700; margin: 0; }
-    .login-institution { color: rgba(255, 255, 255, 0.9); font-size: 1.2em; margin: 0.25em 0 0; }
-    .login-about { display: inline-block; font-size: 1.1em; color: #fff; text-decoration: underline; margin: 0.75em 0 1.25em; }
-    .login-about:hover, .login-about:focus { color: #fff; }
-    .login-card { padding: 1rem; box-shadow: 0 2px 0 rgba(255, 255, 255, 0.15); text-align: left; }
+{% block auth_style %}
+<style>
+  /* Secondary routes: quieter than the form, still a real target. */
+  .local-login-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .55rem .75rem;
+    border-radius: 9px;
+    border: 1px solid var(--agora-border);
+    background: var(--agora-surface);
+    color: var(--agora-text);
+    font-weight: 550;
+    font-size: .9rem;
+  }
+  .local-login-toggle:hover { border-color: var(--agora-border-strong); background: var(--agora-surface-2); color: var(--agora-text); text-decoration: none; }
+  /* Focus must stay visible on these small targets. */
+  .local-login-toggle:focus-visible { outline: 2px solid var(--agora-accent); outline-offset: 2px; }
+  .local-login-toggle .bi { color: var(--agora-text-3); }
+  .local-account-help { color: var(--agora-text-3); font-size: .875rem; margin: 0; }
+  .login-forgot { font-size: .85rem; font-weight: 500; }
+  .login-institution { color: var(--agora-text-2); }
+</style>
+{% endblock %}
 
-    /* Secondary routes sit on the page background, outside the white card,
-       in light text. Inside the card they would be invisible. */
-    .local-account-help {
-      color: rgba(255, 255, 255, 0.9);
-      margin: 1.25em 0 0.25em;
-    }
-    .local-login-toggle {
-      display: inline-block;
-      margin-top: 0.5em;
-      background: none; border: 0; padding: 0.35rem 0;
-      font-size: 0.95em; text-decoration: underline; cursor: pointer;
-      color: rgba(255, 255, 255, 0.85);
-    }
-    .local-login-toggle:hover, .local-login-toggle:focus { color: #fff; }
-    /* Focus must stay visible on these small targets. */
-    .local-login-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-    .local-login-sep { color: rgba(255, 255, 255, 0.7); }
-    .login-forgot { display: block; margin-top: 0.75rem; text-align: center; }
-    .login-note { margin-top: 1rem; text-align: left; }
-  </style>
-</head>
-<body>
-
-<main class="login-column">
-  <h1 class="login-title">Agora</h1>
-  {% if institution.name %}<p class="login-institution">{{ institution.name }}</p>{% endif %}
-  <a class="login-about" href="{% url 'account:about' %}">What is Agora?</a>
+{% block card %}
+  <div class="auth-card__head">
+    {% if is_login %}
+      <h1>Sign in</h1>
+      <p>{% if institution.name %}<span class="login-institution">{{ institution.name }}</span> &middot; {% endif %}Welcome back. Use your username or email.</p>
+    {% else %}
+      <h1>Create your account</h1>
+      <p>One account for every course you take part in.</p>
+    {% endif %}
+  </div>
 
   {% if is_login %}
-    <form id="login-form" method="POST" action="{% url 'account:login' %}">
+    <form id="login-form" method="POST" action="{% url 'account:login' %}" class="d-flex flex-column gap-3">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
-      <div class="card login-card">
-        {% if is_failure %}
-          <div class="alert alert-danger" role="alert">Invalid username, email, or password.</div>
-        {% endif %}
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-person-fill" aria-hidden="true"></span></span>
-          <input class="form-control form-control-lg" aria-label="Username or email" type="text" name="stid" placeholder="Username or email" autocomplete="username" required autofocus>
-        </div>
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-lock-fill" aria-hidden="true"></span></span>
-          <input class="form-control form-control-lg" aria-label="Password" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
-        </div>
-        <button type="submit" class="btn btn-primary btn-lg w-100">Sign in</button>
-        <a class="login-forgot" href="{% url 'account:password_reset' %}">Forgot your password?</a>
+      {% if is_failure %}
+        <div class="alert alert-danger m-0" role="alert"><span class="bi bi-x-octagon-fill" aria-hidden="true"></span><div>Invalid username, email, or password.</div></div>
+      {% endif %}
+      <div>
+        <label class="form-label" for="login-stid">Username or email</label>
+        <input class="form-control form-control-lg" id="login-stid" type="text" name="stid" autocomplete="username" required autofocus>
       </div>
+      <div>
+        <div class="d-flex justify-content-between align-items-baseline">
+          <label class="form-label" for="login-password">Password</label>
+          <a class="login-forgot" href="{% url 'account:password_reset' %}">Forgot your password?</a>
+        </div>
+        <input class="form-control form-control-lg" id="login-password" type="password" name="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg w-100">Sign in</button>
     </form>
-
-    {% if SIGNUP_ENABLED %}
-      <p class="local-account-help">New to Agora?</p>
-      <a class="local-login-toggle" href="{% url 'account:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
-        Create an Agora account
-      </a>
-    {% endif %}
   {% else %}
-    <p class="local-account-help">Create your Agora account.</p>
     {% comment %}
       The rules are the browser's own (required, pattern, minlength), so they
       apply to this form only: the sign-in form also has a field called
       "password", and an eight-character minimum there would lock out any
       older account with a shorter one.
     {% endcomment %}
-    <form id="signup-form" method="POST" action="{% url 'account:signup' %}">
+    <form id="signup-form" method="POST" action="{% url 'account:signup' %}" class="d-flex flex-column gap-3">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
-      <div class="card login-card">
-        {% if user_form.errors %}
-          <div class="alert alert-danger">
-              {% for field, errors in user_form.errors.items %}{% for error in errors %}{{ error }}{% if not forloop.last %}<br/>{% endif %}{% endfor %}{% if not forloop.last %}<br/>{% endif %}{% endfor %}
-          </div>
-        {% endif %}
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-person-vcard" aria-hidden="true"></span></span>
-          <input class="form-control" aria-label="Agora Username" type="text" name="username" placeholder="Agora Username (case-sensitive)"
-                 required pattern="[a-zA-Z0-9_.]{2,16}" title="2-16 characters: letters, numbers, _ and ." autocomplete="username">
+      {% if user_form.errors %}
+        <div class="alert alert-danger m-0"><span class="bi bi-x-octagon-fill" aria-hidden="true"></span>
+          <div>{% for field, errors in user_form.errors.items %}{% for error in errors %}{{ error }}{% if not forloop.last %}<br/>{% endif %}{% endfor %}{% if not forloop.last %}<br/>{% endif %}{% endfor %}</div>
         </div>
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-lock-fill" aria-hidden="true"></span></span>
-          <input class="form-control" aria-label="Password" type="password" name="password" placeholder="Password"
+      {% endif %}
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="signup-first">First name</label>
+          <input class="form-control" id="signup-first" type="text" name="first_name" required autocomplete="given-name">
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="signup-last">Last name</label>
+          <input class="form-control" id="signup-last" type="text" name="last_name" required autocomplete="family-name">
+        </div>
+      </div>
+      <div>
+        <label class="form-label" for="signup-email">Email</label>
+        <input class="form-control" id="signup-email" type="email" name="email" required autocomplete="email" placeholder="{{ institution.example_email|default:'you@example.edu' }}">
+      </div>
+      <div>
+        <label class="form-label" for="signup-username">Agora username</label>
+        <input class="form-control" id="signup-username" type="text" name="username"
+               required pattern="[a-zA-Z0-9_.]{2,16}" title="2-16 characters: letters, numbers, _ and ." autocomplete="username">
+        <div class="form-text">2&ndash;16 letters, numbers, _ or . &middot; case-sensitive</div>
+      </div>
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="signup-password">Password</label>
+          <input class="form-control" id="signup-password" type="password" name="password"
                  required minlength="8" autocomplete="new-password">
         </div>
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-arrow-repeat" aria-hidden="true"></span></span>
-          <input class="form-control" aria-label="Re-enter Your Password" type="password" name="n-password" placeholder="Re-enter Your Password"
+        <div class="col-sm-6">
+          <label class="form-label" for="signup-password2">Re-enter your password</label>
+          <input class="form-control" id="signup-password2" type="password" name="n-password"
                  required autocomplete="new-password">
         </div>
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-envelope-fill" aria-hidden="true"></span></span>
-          <input class="form-control" aria-label="E-mail address" type="email" name="email" placeholder="E-mail address" required autocomplete="email">
-        </div>
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-person-fill" aria-hidden="true"></span></span>
-          <input class="form-control" aria-label="First name" type="text" name="first_name" placeholder="First name" required autocomplete="given-name">
-        </div>
-        <div class="input-group mb-3">
-          <span class="input-group-text"><span class="bi bi-people-fill" aria-hidden="true"></span></span>
-          <input class="form-control" aria-label="Last name" type="text" name="last_name" placeholder="Last name" required autocomplete="family-name">
-        </div>
-        <button type="submit" class="btn btn-primary btn-lg w-100">Sign Up</button>
       </div>
+      <button type="submit" class="btn btn-primary btn-lg w-100">Sign Up</button>
     </form>
   {% endif %}
+{% endblock %}
 
-  {% if is_login and GUEST_SESSIONS_ENABLED %}
-    {% comment %}
-      The demonstration class, reachable without any account: a room of
-      people cannot each make one to watch a demo. Below sign-in and quieter
-      than it; anything made here is deleted when the class expires.
-    {% endcomment %}
-    <div class="try-agora">
-      <p class="local-account-help">Visiting a lecture, or trying Agora out? No account needed.</p>
-      <a class="local-login-toggle" href="{% url 'course:sandbox_join' %}">Join a lecture or demo class with a code</a>
-      <span class="local-login-sep" aria-hidden="true"> · </span>
-      <a class="local-login-toggle" href="{% url 'course:sandbox_start' %}">Start a demo class as the instructor</a>
-    </div>
-  {% endif %}
-
-  {% if not is_login %}
-    <div class="alert alert-light login-note">
+{% block below %}
+  {% if is_login %}
+    {% if SIGNUP_ENABLED %}
+      <div class="auth-divider">New to Agora?</div>
+      <div class="auth-links">
+        <a class="local-login-toggle justify-content-center" href="{% url 'account:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
+          <span class="bi bi-person-plus" aria-hidden="true"></span> Create an Agora account
+        </a>
+      </div>
+    {% endif %}
+    {% if GUEST_SESSIONS_ENABLED %}
+      {% comment %}
+        The demonstration class, reachable without any account: a room of
+        people cannot each make one to watch a demo. Below sign-in and quieter
+        than it; anything made here is deleted when the class expires.
+      {% endcomment %}
+      <div class="try-agora">
+        <div class="auth-divider">or</div>
+        <p class="local-account-help mb-2">Visiting a lecture, or trying Agora out? No account needed.</p>
+        <div class="auth-links">
+          <a class="local-login-toggle" href="{% url 'course:sandbox_join' %}"><span class="bi bi-door-open" aria-hidden="true"></span> Join a lecture or demo class with a code</a>
+          <a class="local-login-toggle" href="{% url 'course:sandbox_start' %}"><span class="bi bi-easel" aria-hidden="true"></span> Start a demo class as the instructor</a>
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="auth-foot login-note">
       Already have an Agora account?
       <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
-    </div>
+    </p>
   {% endif %}
-</main>
+  <p class="auth-foot"><a class="login-about" href="{% url 'account:about' %}">What is Agora?</a></p>
+{% endblock %}
 
-<script src="{% static 'vendor/jquery-3.7.1/jquery.min.js' %}"></script>
+{% block auth_script %}
 <script>
-$(document).ready(function() {
+(function () {
     // The one rule the browser cannot state in markup: the two passwords match.
-    var $signup = $('#signup-form');
-    if ($signup.length) {
-        var again = $signup.find('[name="n-password"]')[0];
-        var check = function () {
-            again.setCustomValidity(
-                again.value === $signup.find('[name="password"]').val() ? '' : "Passwords don't match"
-            );
-        };
-        $signup.on('input', '[name="password"], [name="n-password"]', check);
+    var signup = document.getElementById('signup-form');
+    if (!signup) return;
+    var first = signup.querySelector('[name="password"]');
+    var again = signup.querySelector('[name="n-password"]');
+    function check() {
+        again.setCustomValidity(again.value === first.value ? '' : "Passwords don't match");
     }
-});
+    first.addEventListener('input', check);
+    again.addEventListener('input', check);
+})();
 </script>
-
-</body>
-</html>
+{% endblock %}

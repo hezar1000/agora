@@ -1,0 +1,1025 @@
+/* ==========================================================================
+   Agora UI
+   --------------------------------------------------------------------------
+   The whole visual layer, built on top of Bootstrap 5.3. Bootstrap still
+   supplies the grid and the JavaScript components (modals, dropdowns,
+   tooltips, offcanvas) that the lecture screen drives by id; this file
+   replaces how everything looks.
+
+   Why not a utility framework: the templates are server-rendered and their
+   scripts find elements by id and class. Re-theming through Bootstrap's own
+   CSS variables changes every pixel while leaving those hooks alone, and
+   needs no build step on the server.
+
+   Sections
+     1. Font
+     2. Tokens (light, then dark)
+     3. Bootstrap, re-themed
+     4. Base elements
+     5. App shell: sidebar, top bar, page header
+     6. Components
+     7. Participation lists
+     8. Carried over from the old stylesheet
+   ========================================================================== */
+
+
+/* 1. Font ----------------------------------------------------------------- */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../vendor/inter/InterVariable.woff2") format("woff2");
+}
+
+
+/* 2. Tokens --------------------------------------------------------------- */
+
+:root,
+[data-bs-theme="light"] {
+  /* The institution's colour, set on <html> from its settings. Assumed dark
+     enough to carry white text: the sign-in page has always used it that
+     way. */
+  --agora-brand: #1f3a5f;
+  --agora-accent: var(--agora-brand);
+  --agora-accent-hover: color-mix(in oklab, var(--agora-accent) 86%, black);
+  --agora-accent-text: var(--agora-accent);
+  --agora-accent-soft: color-mix(in oklab, var(--agora-accent) 10%, white);
+  --agora-accent-ring: color-mix(in oklab, var(--agora-accent) 35%, transparent);
+
+  --agora-bg: #f5f6f8;
+  --agora-surface: #ffffff;
+  --agora-surface-2: #f9fafb;
+  --agora-surface-sunken: #eef0f3;
+  --agora-border: #e3e6eb;
+  --agora-border-strong: #cfd4dc;
+  --agora-text: #161b26;
+  --agora-text-2: #4b5466;
+  --agora-text-3: #6b7385;
+
+  --agora-success: #18794e;
+  --agora-success-soft: #e7f5ee;
+  --agora-warning: #9a5b00;
+  --agora-warning-soft: #fff4e0;
+  --agora-danger: #c2312a;
+  --agora-danger-soft: #fdecea;
+  --agora-info: #1f5fbf;
+  --agora-info-soft: #e8f0fc;
+
+  --agora-radius-sm: 6px;
+  --agora-radius: 10px;
+  --agora-radius-lg: 14px;
+  --agora-shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+  --agora-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04);
+  --agora-shadow-lg: 0 12px 32px -8px rgba(16, 24, 40, .18), 0 4px 8px -4px rgba(16, 24, 40, .08);
+
+  --agora-sidebar-w: 248px;
+  --agora-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --agora-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* The four participation lists. Tuned for white text and to stay apart
+     for the common colour-vision differences; the list name is always
+     written too. */
+  --list-green: #1d7a4a;
+  --list-blue: #2457b8;
+  --list-red: #c0362c;
+  --list-yellow: #b7791f;
+  --list-green-soft: #e6f4ec;
+  --list-blue-soft: #e8effb;
+  --list-red-soft: #fbeae8;
+  --list-yellow-soft: #fbf1df;
+}
+
+[data-bs-theme="dark"] {
+  --agora-accent: color-mix(in oklab, var(--agora-brand) 62%, white);
+  --agora-accent-hover: color-mix(in oklab, var(--agora-accent) 88%, white);
+  --agora-accent-text: color-mix(in oklab, var(--agora-brand) 40%, white);
+  --agora-accent-soft: color-mix(in oklab, var(--agora-brand) 28%, #12151c);
+  --agora-accent-ring: color-mix(in oklab, var(--agora-accent) 45%, transparent);
+
+  --agora-bg: #0e1116;
+  --agora-surface: #161a21;
+  --agora-surface-2: #1b2029;
+  --agora-surface-sunken: #11151b;
+  --agora-border: #272d38;
+  --agora-border-strong: #363e4c;
+  --agora-text: #e8ebf1;
+  --agora-text-2: #b3bac7;
+  --agora-text-3: #8a93a3;
+
+  --agora-success: #4cc38a;
+  --agora-success-soft: #13291f;
+  --agora-warning: #f0b45b;
+  --agora-warning-soft: #2c2314;
+  --agora-danger: #f2766d;
+  --agora-danger-soft: #331a19;
+  --agora-info: #78a6f0;
+  --agora-info-soft: #16233a;
+
+  --agora-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --agora-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  --agora-shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, .6);
+
+  --list-green: #2f9e63;
+  --list-blue: #4a7fe0;
+  --list-red: #de5a50;
+  --list-yellow: #d39a37;
+  --list-green-soft: #14281d;
+  --list-blue-soft: #16223a;
+  --list-red-soft: #331b19;
+  --list-yellow-soft: #2e2414;
+}
+
+
+/* 3. Bootstrap, re-themed ------------------------------------------------- */
+
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+  --bs-body-font-family: var(--agora-font);
+  --bs-body-font-size: .9375rem;
+  --bs-body-line-height: 1.55;
+  --bs-body-color: var(--agora-text);
+  --bs-body-bg: var(--agora-bg);
+  --bs-emphasis-color: var(--agora-text);
+  --bs-secondary-color: var(--agora-text-3);
+  --bs-secondary-bg: var(--agora-surface-sunken);
+  --bs-tertiary-bg: var(--agora-surface-2);
+  --bs-heading-color: var(--agora-text);
+  --bs-border-color: var(--agora-border);
+  --bs-border-color-translucent: var(--agora-border);
+  --bs-border-radius: var(--agora-radius);
+  --bs-border-radius-sm: var(--agora-radius-sm);
+  --bs-border-radius-lg: var(--agora-radius-lg);
+  --bs-border-radius-xl: 18px;
+  --bs-box-shadow: var(--agora-shadow);
+  --bs-box-shadow-sm: var(--agora-shadow-sm);
+  --bs-box-shadow-lg: var(--agora-shadow-lg);
+  --bs-link-color: var(--agora-accent-text);
+  --bs-link-hover-color: var(--agora-accent-text);
+  --bs-focus-ring-color: var(--agora-accent-ring);
+  --bs-form-valid-color: var(--agora-success);
+  --bs-form-valid-border-color: var(--agora-success);
+  --bs-form-invalid-color: var(--agora-danger);
+  --bs-form-invalid-border-color: var(--agora-danger);
+  --bs-code-color: var(--agora-danger);
+}
+
+/* Buttons. Bootstrap compiles its colours into each variant, so each one
+   is re-pointed at the tokens here. */
+.btn {
+  --bs-btn-font-weight: 550;
+  --bs-btn-padding-x: .9rem;
+  --bs-btn-padding-y: .45rem;
+  --bs-btn-border-radius: 8px;
+  --bs-btn-focus-box-shadow: 0 0 0 3px var(--agora-accent-ring);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  letter-spacing: -.005em;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease, box-shadow .12s ease, transform .06s ease;
+}
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn-sm { --bs-btn-padding-x: .65rem; --bs-btn-padding-y: .28rem; --bs-btn-font-size: .8125rem; --bs-btn-border-radius: 7px; }
+.btn-lg { --bs-btn-padding-x: 1.25rem; --bs-btn-padding-y: .7rem; --bs-btn-font-size: 1rem; --bs-btn-border-radius: 10px; }
+
+.btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--agora-accent);
+  --bs-btn-border-color: var(--agora-accent);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--agora-accent-hover);
+  --bs-btn-hover-border-color: var(--agora-accent-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--agora-accent-hover);
+  --bs-btn-active-border-color: var(--agora-accent-hover);
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: var(--agora-accent);
+  --bs-btn-disabled-border-color: var(--agora-accent);
+  box-shadow: var(--agora-shadow-sm);
+}
+[data-bs-theme="dark"] .btn-primary { --bs-btn-color: #0b0e13; --bs-btn-hover-color: #0b0e13; --bs-btn-active-color: #0b0e13; --bs-btn-disabled-color: #0b0e13; }
+
+.btn-outline-primary {
+  --bs-btn-color: var(--agora-accent-text);
+  --bs-btn-border-color: color-mix(in oklab, var(--agora-accent) 45%, transparent);
+  --bs-btn-hover-color: var(--agora-accent-text);
+  --bs-btn-hover-bg: var(--agora-accent-soft);
+  --bs-btn-hover-border-color: var(--agora-accent);
+  --bs-btn-active-color: var(--agora-accent-text);
+  --bs-btn-active-bg: var(--agora-accent-soft);
+  --bs-btn-active-border-color: var(--agora-accent);
+  --bs-btn-disabled-color: var(--agora-text-3);
+  --bs-btn-disabled-border-color: var(--agora-border);
+}
+
+.btn-secondary,
+.btn-light,
+.btn-outline-secondary,
+.btn-default {
+  --bs-btn-color: var(--agora-text);
+  --bs-btn-bg: var(--agora-surface);
+  --bs-btn-border-color: var(--agora-border-strong);
+  --bs-btn-hover-color: var(--agora-text);
+  --bs-btn-hover-bg: var(--agora-surface-2);
+  --bs-btn-hover-border-color: var(--agora-border-strong);
+  --bs-btn-active-color: var(--agora-text);
+  --bs-btn-active-bg: var(--agora-surface-sunken);
+  --bs-btn-active-border-color: var(--agora-border-strong);
+  --bs-btn-disabled-color: var(--agora-text-3);
+  --bs-btn-disabled-bg: var(--agora-surface);
+  --bs-btn-disabled-border-color: var(--agora-border);
+  box-shadow: var(--agora-shadow-sm);
+}
+
+.btn-dark {
+  --bs-btn-color: var(--agora-surface);
+  --bs-btn-bg: var(--agora-text);
+  --bs-btn-border-color: var(--agora-text);
+  --bs-btn-hover-color: var(--agora-surface);
+  --bs-btn-hover-bg: color-mix(in oklab, var(--agora-text) 85%, var(--agora-surface));
+  --bs-btn-hover-border-color: color-mix(in oklab, var(--agora-text) 85%, var(--agora-surface));
+  --bs-btn-active-color: var(--agora-surface);
+  --bs-btn-active-bg: color-mix(in oklab, var(--agora-text) 78%, var(--agora-surface));
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-color: var(--agora-surface);
+  --bs-btn-disabled-bg: var(--agora-text-3);
+  --bs-btn-disabled-border-color: var(--agora-text-3);
+}
+
+.btn-success { --bs-btn-bg: var(--list-green); --bs-btn-border-color: var(--list-green); --bs-btn-hover-bg: color-mix(in oklab, var(--list-green) 85%, black); --bs-btn-hover-border-color: color-mix(in oklab, var(--list-green) 85%, black); --bs-btn-active-bg: color-mix(in oklab, var(--list-green) 78%, black); --bs-btn-disabled-bg: var(--list-green); --bs-btn-disabled-border-color: var(--list-green); }
+.btn-danger  { --bs-btn-bg: var(--agora-danger); --bs-btn-border-color: var(--agora-danger); --bs-btn-hover-bg: color-mix(in oklab, var(--agora-danger) 85%, black); --bs-btn-hover-border-color: color-mix(in oklab, var(--agora-danger) 85%, black); --bs-btn-active-bg: color-mix(in oklab, var(--agora-danger) 78%, black); --bs-btn-disabled-bg: var(--agora-danger); --bs-btn-disabled-border-color: var(--agora-danger); }
+.btn-warning { --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff; --bs-btn-disabled-color: #fff; --bs-btn-bg: var(--list-yellow); --bs-btn-border-color: var(--list-yellow); --bs-btn-hover-bg: color-mix(in oklab, var(--list-yellow) 85%, black); --bs-btn-hover-border-color: color-mix(in oklab, var(--list-yellow) 85%, black); --bs-btn-active-bg: color-mix(in oklab, var(--list-yellow) 78%, black); --bs-btn-disabled-bg: var(--list-yellow); --bs-btn-disabled-border-color: var(--list-yellow); }
+.btn-info    { --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-bg: var(--agora-info); --bs-btn-border-color: var(--agora-info); --bs-btn-hover-bg: color-mix(in oklab, var(--agora-info) 85%, black); --bs-btn-hover-border-color: color-mix(in oklab, var(--agora-info) 85%, black); }
+.btn-outline-danger { --bs-btn-color: var(--agora-danger); --bs-btn-border-color: color-mix(in oklab, var(--agora-danger) 45%, transparent); --bs-btn-hover-color: var(--agora-danger); --bs-btn-hover-bg: var(--agora-danger-soft); --bs-btn-hover-border-color: var(--agora-danger); --bs-btn-active-color: var(--agora-danger); --bs-btn-active-bg: var(--agora-danger-soft); }
+.btn-outline-success { --bs-btn-color: var(--agora-success); --bs-btn-border-color: color-mix(in oklab, var(--agora-success) 45%, transparent); --bs-btn-hover-color: var(--agora-success); --bs-btn-hover-bg: var(--agora-success-soft); --bs-btn-hover-border-color: var(--agora-success); }
+.btn-link { --bs-btn-color: var(--agora-accent-text); --bs-btn-hover-color: var(--agora-accent-text); font-weight: 500; }
+.btn-close { --bs-btn-close-focus-shadow: 0 0 0 3px var(--agora-accent-ring); }
+[data-bs-theme="dark"] .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+
+/* Forms */
+.form-control,
+.form-select {
+  border-color: var(--agora-border-strong);
+  border-radius: 8px;
+  background-color: var(--agora-surface);
+  color: var(--agora-text);
+  padding: .5rem .75rem;
+  box-shadow: var(--agora-shadow-sm);
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+.form-control::placeholder { color: var(--agora-text-3); opacity: 1; }
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--agora-accent);
+  box-shadow: 0 0 0 3px var(--agora-accent-ring);
+  background-color: var(--agora-surface);
+  color: var(--agora-text);
+}
+.form-control:disabled, .form-select:disabled { background-color: var(--agora-surface-sunken); color: var(--agora-text-3); }
+.form-control-lg { padding: .7rem .95rem; font-size: 1rem; border-radius: 10px; }
+.form-label, .col-form-label { font-weight: 600; font-size: .875rem; color: var(--agora-text); margin-bottom: .35rem; }
+.form-text { color: var(--agora-text-3); font-size: .8125rem; }
+.form-check-input { border-color: var(--agora-border-strong); background-color: var(--agora-surface); }
+.form-check-input:checked { background-color: var(--agora-accent); border-color: var(--agora-accent); }
+.form-switch .form-check-input:focus { --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23999'/%3e%3c/svg%3e"); }
+.input-group-text { background: var(--agora-surface-2); border-color: var(--agora-border-strong); color: var(--agora-text-2); border-radius: 8px; }
+.form-range::-webkit-slider-thumb { background: var(--agora-accent); }
+.form-range::-moz-range-thumb { background: var(--agora-accent); }
+.invalid-feedback, .errorlist { color: var(--agora-danger); font-size: .8125rem; }
+ul.errorlist { list-style: none; padding: 0; margin: .25rem 0 0; }
+
+/* Cards */
+.card {
+  --bs-card-bg: var(--agora-surface);
+  --bs-card-border-color: var(--agora-border);
+  --bs-card-border-radius: var(--agora-radius-lg);
+  --bs-card-inner-border-radius: calc(var(--agora-radius-lg) - 1px);
+  --bs-card-cap-bg: transparent;
+  --bs-card-spacer-y: 1.15rem;
+  --bs-card-spacer-x: 1.25rem;
+  box-shadow: var(--agora-shadow);
+}
+.card-header { font-weight: 600; border-bottom-color: var(--agora-border); }
+.card-title { font-weight: 650; letter-spacing: -.01em; }
+
+/* Tables */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--agora-text);
+  --bs-table-border-color: var(--agora-border);
+  --bs-table-striped-bg: var(--agora-surface-2);
+  --bs-table-striped-color: var(--agora-text);
+  --bs-table-hover-bg: var(--agora-accent-soft);
+  --bs-table-hover-color: var(--agora-text);
+  margin-bottom: 0;
+}
+.table > thead > tr > th,
+.table > thead > tr > td {
+  font-size: .75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--agora-text-3);
+  background: var(--agora-surface-2);
+  border-bottom-width: 1px;
+  white-space: nowrap;
+}
+.table > :not(caption) > * > * { padding: .6rem .75rem; }
+.table > tbody > tr > td { vertical-align: middle; }
+.table-bordered { --bs-table-border-color: var(--agora-border); }
+
+/* Alerts: a tinted surface, a coloured rule, and the words. */
+.alert {
+  --bs-alert-border-radius: var(--agora-radius);
+  --bs-alert-padding-y: .75rem;
+  --bs-alert-padding-x: 1rem;
+  border-width: 1px;
+  border-left-width: 4px;
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+}
+.alert.alert-dismissible { padding-right: 3rem; }
+.alert-info    { --bs-alert-color: var(--agora-text); --bs-alert-bg: var(--agora-info-soft);    --bs-alert-border-color: var(--agora-info); }
+.alert-success { --bs-alert-color: var(--agora-text); --bs-alert-bg: var(--agora-success-soft); --bs-alert-border-color: var(--agora-success); }
+.alert-warning { --bs-alert-color: var(--agora-text); --bs-alert-bg: var(--agora-warning-soft); --bs-alert-border-color: var(--agora-warning); }
+.alert-danger  { --bs-alert-color: var(--agora-text); --bs-alert-bg: var(--agora-danger-soft);  --bs-alert-border-color: var(--agora-danger); }
+.alert-light, .alert-secondary { --bs-alert-color: var(--agora-text); --bs-alert-bg: var(--agora-surface); --bs-alert-border-color: var(--agora-border-strong); }
+.alert .alert-link { color: inherit; text-decoration: underline; }
+.alert > .bi:first-child { margin-top: .15rem; }
+.alert-info > .bi:first-child { color: var(--agora-info); }
+.alert-success > .bi:first-child { color: var(--agora-success); }
+.alert-warning > .bi:first-child { color: var(--agora-warning); }
+.alert-danger > .bi:first-child { color: var(--agora-danger); }
+
+/* Badges */
+.badge { font-weight: 600; letter-spacing: .01em; border-radius: 999px; padding: .3em .65em; }
+.text-bg-primary, .bg-primary { background-color: var(--agora-accent) !important; color: #fff !important; }
+.text-primary { color: var(--agora-accent-text) !important; }
+.text-muted, .text-body-secondary { color: var(--agora-text-3) !important; }
+.text-success { color: var(--agora-success) !important; }
+.text-danger { color: var(--agora-danger) !important; }
+.text-warning { color: var(--agora-warning) !important; }
+.bg-light, .bg-body-tertiary { background-color: var(--agora-surface-2) !important; }
+
+/* List groups */
+.list-group {
+  --bs-list-group-bg: var(--agora-surface);
+  --bs-list-group-border-color: var(--agora-border);
+  --bs-list-group-border-radius: var(--agora-radius-lg);
+  --bs-list-group-action-hover-bg: var(--agora-surface-2);
+  --bs-list-group-action-active-bg: var(--agora-surface-sunken);
+  --bs-list-group-active-bg: var(--agora-accent);
+  --bs-list-group-active-border-color: var(--agora-accent);
+  --bs-list-group-item-padding-y: .8rem;
+  --bs-list-group-item-padding-x: 1.1rem;
+}
+.list-group-item.disabled {
+  background: var(--agora-surface-2);
+  color: var(--agora-text-3);
+  font-size: .75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  padding-top: .55rem;
+  padding-bottom: .55rem;
+}
+
+/* Navs */
+.nav-pills { --bs-nav-pills-link-active-bg: var(--agora-accent); --bs-nav-pills-border-radius: 8px; }
+.nav-tabs { --bs-nav-tabs-link-active-bg: var(--agora-surface); --bs-nav-tabs-link-active-border-color: var(--agora-border) var(--agora-border) var(--agora-surface); --bs-nav-tabs-border-color: var(--agora-border); }
+.nav-link { color: var(--agora-text-2); }
+.nav-link:hover, .nav-link:focus { color: var(--agora-text); }
+
+/* Overlays */
+.modal {
+  --bs-modal-bg: var(--agora-surface);
+  --bs-modal-border-color: var(--agora-border);
+  --bs-modal-border-radius: 16px;
+  --bs-modal-inner-border-radius: 15px;
+  --bs-modal-box-shadow: var(--agora-shadow-lg);
+  --bs-modal-header-border-color: var(--agora-border);
+  --bs-modal-footer-border-color: var(--agora-border);
+}
+.modal-title { font-weight: 650; letter-spacing: -.01em; }
+.modal-backdrop { --bs-backdrop-bg: #0b0f17; --bs-backdrop-opacity: .45; }
+.dropdown-menu {
+  --bs-dropdown-bg: var(--agora-surface);
+  --bs-dropdown-border-color: var(--agora-border);
+  --bs-dropdown-border-radius: 10px;
+  --bs-dropdown-box-shadow: var(--agora-shadow-lg);
+  --bs-dropdown-link-color: var(--agora-text);
+  --bs-dropdown-link-hover-bg: var(--agora-surface-2);
+  --bs-dropdown-link-hover-color: var(--agora-text);
+  --bs-dropdown-link-active-bg: var(--agora-accent);
+  --bs-dropdown-item-padding-y: .45rem;
+  --bs-dropdown-item-border-radius: 6px;
+  --bs-dropdown-padding-x: .3rem;
+  box-shadow: var(--bs-dropdown-box-shadow);
+}
+.dropdown-item { border-radius: 6px; }
+.tooltip { --bs-tooltip-bg: #111722; --bs-tooltip-border-radius: 6px; --bs-tooltip-font-size: .8125rem; --bs-tooltip-padding-x: .6rem; --bs-tooltip-padding-y: .35rem; }
+.offcanvas { --bs-offcanvas-bg: var(--agora-surface); --bs-offcanvas-border-color: var(--agora-border); }
+.progress { --bs-progress-bar-bg: var(--agora-accent); --bs-progress-bg: var(--agora-surface-sunken); border-radius: 999px; }
+.pagination { --bs-pagination-active-bg: var(--agora-accent); --bs-pagination-active-border-color: var(--agora-accent); --bs-pagination-color: var(--agora-accent-text); }
+.accordion { --bs-accordion-bg: var(--agora-surface); --bs-accordion-active-bg: var(--agora-accent-soft); --bs-accordion-active-color: var(--agora-text); --bs-accordion-btn-focus-box-shadow: 0 0 0 3px var(--agora-accent-ring); }
+
+
+/* 4. Base elements -------------------------------------------------------- */
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+  font-weight: 650;
+  letter-spacing: -.018em;
+  line-height: 1.25;
+  color: var(--agora-text);
+}
+h1, .h1 { font-size: clamp(1.6rem, 1.2rem + 1.2vw, 2rem); letter-spacing: -.025em; }
+h2, .h2 { font-size: 1.5rem; }
+h3, .h3 { font-size: 1.2rem; }
+h4, .h4 { font-size: 1.05rem; }
+h5, .h5 { font-size: .95rem; }
+h6, .h6 { font-size: .85rem; }
+
+a { color: var(--agora-accent-text); text-decoration: none; text-underline-offset: 2px; }
+a:hover { color: var(--agora-accent-text); text-decoration: underline; }
+.btn:hover, .nav-link:hover, .dropdown-item:hover, .list-group-item-action:hover, .app-nav a:hover, .navbar-brand:hover { text-decoration: none; }
+:focus-visible { outline: 2px solid var(--agora-accent); outline-offset: 2px; }
+.btn:focus-visible, .form-control:focus-visible, .form-select:focus-visible { outline: none; }
+hr { border-color: var(--agora-border); opacity: 1; }
+::selection { background: color-mix(in oklab, var(--agora-accent) 25%, transparent); }
+code, kbd, pre, samp { font-family: var(--agora-mono); font-size: .875em; }
+pre { max-height: 350px; background: var(--agora-surface-2); border: 1px solid var(--agora-border); border-radius: var(--agora-radius); padding: .75rem 1rem; }
+label:not(.form-check-label):not(.btn) { font-weight: 600; }
+img { max-width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+
+/* 5. App shell ------------------------------------------------------------ */
+
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+@media (min-width: 992px) {
+  .app { padding-left: var(--agora-sidebar-w); }
+}
+
+/* The sidebar is Bootstrap's responsive offcanvas: part of the page from
+   992px up, a drawer below that. */
+.app-sidebar {
+  --bs-offcanvas-width: min(86vw, 300px);
+  /* Bootstrap makes a responsive offcanvas transparent once it is inline. */
+  background: var(--agora-surface) !important;
+  border-right: 1px solid var(--agora-border);
+}
+@media (min-width: 992px) {
+  .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--agora-sidebar-w);
+    z-index: 1030;
+    display: flex;
+    flex-direction: column;
+  }
+}
+.app-sidebar .offcanvas-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem .85rem;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .2rem .45rem .4rem;
+  color: var(--agora-text);
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: -.02em;
+}
+.app-brand:hover { color: var(--agora-text); text-decoration: none; }
+.app-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--agora-brand);
+  color: #fff;
+  font-size: 1.05rem;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18);
+  flex: none;
+}
+.app-brand__sub { display: block; font-size: .72rem; font-weight: 500; color: var(--agora-text-3); letter-spacing: 0; line-height: 1.2; }
+
+/* The course in use, and the way to another. */
+.app-course {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .6rem .7rem;
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius);
+  background: var(--agora-surface-2);
+  color: var(--agora-text);
+  min-width: 0;
+}
+.app-course:hover { border-color: var(--agora-border-strong); text-decoration: none; color: var(--agora-text); }
+.app-course__avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--agora-accent-soft);
+  color: var(--agora-accent-text);
+  font-weight: 700;
+  font-size: .8rem;
+}
+.app-course__text { min-width: 0; flex: 1; line-height: 1.25; }
+.app-course__label { display: block; font-size: .7rem; color: var(--agora-text-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.app-course__name { display: block; font-weight: 600; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-course .bi-chevron-expand { color: var(--agora-text-3); }
+
+.app-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-nav__heading {
+  font-size: .7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--agora-text-3);
+  padding: .9rem .7rem .35rem;
+}
+.app-nav a,
+.app-nav button {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  width: 100%;
+  padding: .5rem .7rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--agora-text-2);
+  font-weight: 500;
+  font-size: .9rem;
+  text-align: left;
+}
+.app-nav .bi { font-size: 1.05rem; color: var(--agora-text-3); width: 1.1rem; text-align: center; }
+.app-nav a:hover,
+.app-nav button:hover { background: var(--agora-surface-2); color: var(--agora-text); }
+.app-nav a.active {
+  background: var(--agora-accent-soft);
+  color: var(--agora-accent-text);
+  font-weight: 600;
+}
+.app-nav a.active .bi { color: var(--agora-accent-text); }
+
+.app-sidebar__foot { margin-top: auto; display: flex; flex-direction: column; gap: .5rem; }
+
+.app-user {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  padding: .55rem .6rem;
+  border: 1px solid transparent;
+  border-radius: var(--agora-radius);
+  background: none;
+  color: var(--agora-text);
+  text-align: left;
+}
+.app-user:hover, .app-user[aria-expanded="true"] { background: var(--agora-surface-2); border-color: var(--agora-border); }
+.app-avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--agora-surface-sunken);
+  color: var(--agora-text-2);
+  font-weight: 650;
+  font-size: .8rem;
+  border: 1px solid var(--agora-border);
+}
+.app-user__text { min-width: 0; flex: 1; line-height: 1.25; }
+.app-user__name { display: block; font-weight: 600; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-user__role { display: block; font-size: .75rem; color: var(--agora-text-3); }
+
+/* Theme switch: three segments. */
+.theme-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--agora-surface-sunken);
+  border: 1px solid var(--agora-border);
+}
+.theme-switch button {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  padding: .3rem 0;
+  color: var(--agora-text-3);
+  font-size: .9rem;
+  line-height: 1;
+}
+.theme-switch button:hover { color: var(--agora-text); }
+.theme-switch button[aria-pressed="true"] { background: var(--agora-surface); color: var(--agora-text); box-shadow: var(--agora-shadow-sm); }
+
+/* Top bar: phones and tablets only; the sidebar is the navigation above. */
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .75rem;
+  background: color-mix(in oklab, var(--agora-surface) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--agora-border);
+}
+.app-topbar .app-brand { font-size: 1rem; padding: 0; }
+.app-topbar .app-mark { width: 28px; height: 28px; font-size: .95rem; }
+.app-topbar__course { min-width: 0; flex: 1; font-size: .85rem; color: var(--agora-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid var(--agora-border);
+  background: var(--agora-surface);
+  color: var(--agora-text);
+  font-size: 1.2rem;
+}
+.app-icon-btn:hover { background: var(--agora-surface-2); }
+
+.app-main { min-width: 0; display: flex; flex-direction: column; }
+.app-content { flex: 1; padding: 1.5rem 1rem 3rem; }
+@media (min-width: 768px) { .app-content { padding: 2rem 2rem 4rem; } }
+.app-content--flush { padding: 1rem .75rem 2rem; }
+@media (min-width: 768px) { .app-content--flush { padding: 1.25rem 1.5rem 2rem; } }
+
+.app-messages { display: flex; flex-direction: column; gap: .5rem; padding: 1rem 1rem 0; }
+@media (min-width: 768px) { .app-messages { padding: 1.25rem 2rem 0; } }
+.app-messages .alert { margin: 0; box-shadow: var(--agora-shadow-sm); }
+
+/* A page's width: comfortable reading for forms and text, full for data. */
+.page { max-width: 1180px; margin: 0 auto; }
+.page--narrow { max-width: 760px; }
+.page--form { max-width: 880px; }
+.page--wide { max-width: 1480px; }
+.page--full { max-width: none; }
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.page-header__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--agora-text-3);
+  margin-bottom: .35rem;
+}
+.page-header__title { margin: 0; }
+.page-header__lede { margin: .4rem 0 0; color: var(--agora-text-2); max-width: 62ch; }
+.page-header__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+
+/* Sign-in and other pages outside the app. */
+.auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  background: var(--agora-bg);
+}
+@media (min-width: 992px) { .auth { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } }
+.auth-hero {
+  position: relative;
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 3rem;
+  color: #fff;
+  background:
+    radial-gradient(1200px 600px at -10% -10%, color-mix(in oklab, var(--agora-brand) 60%, white) 0%, transparent 55%),
+    radial-gradient(900px 500px at 110% 110%, color-mix(in oklab, var(--agora-brand) 70%, black) 0%, transparent 60%),
+    var(--agora-brand);
+}
+@media (min-width: 992px) { .auth-hero { display: flex; } }
+.auth-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, .12) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+  pointer-events: none;
+}
+.auth-hero > * { position: relative; z-index: 1; }
+.auth-hero .app-mark { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); width: 40px; height: 40px; font-size: 1.3rem; }
+.auth-hero__brand { display: flex; align-items: center; gap: .75rem; font-weight: 700; font-size: 1.25rem; letter-spacing: -.02em; color: #fff; }
+.auth-hero__brand small { display: block; font-weight: 500; font-size: .85rem; opacity: .8; letter-spacing: 0; }
+.auth-hero__title { color: #fff; font-size: clamp(2rem, 1.2rem + 2.2vw, 3rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.08; max-width: 14ch; margin: 0 0 1rem; }
+.auth-hero__lede { font-size: 1.05rem; opacity: .85; max-width: 42ch; margin: 0; }
+.auth-hero__lists { display: flex; gap: .5rem; margin-top: 2rem; flex-wrap: wrap; }
+.auth-hero__lists span {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .35rem .75rem; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .2);
+  font-size: .85rem; font-weight: 500;
+}
+.auth-hero__lists i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.auth-hero__foot { font-size: .85rem; opacity: .7; }
+.auth-hero__foot a { color: #fff; text-decoration: underline; }
+
+.auth-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2rem 1.25rem;
+}
+@media (min-width: 576px) { .auth-panel { padding: 3rem 2rem; } }
+.auth-card { width: 100%; max-width: 400px; margin: 0 auto; }
+.auth-card__head { margin-bottom: 1.75rem; }
+.auth-card__head h1 { font-size: 1.65rem; margin: 1rem 0 .35rem; }
+.auth-card__head p { color: var(--agora-text-2); margin: 0; }
+.auth-card .app-brand { padding: 0; }
+@media (min-width: 992px) { .auth-card .auth-card__mobile-brand { display: none; } }
+.auth-divider { display: flex; align-items: center; gap: .75rem; color: var(--agora-text-3); font-size: .8rem; margin: 1.5rem 0 1rem; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--agora-border); }
+.auth-links { display: flex; flex-direction: column; gap: .5rem; }
+.auth-foot { margin-top: 2rem; font-size: .85rem; color: var(--agora-text-3); text-align: center; }
+
+
+/* 6. Components ----------------------------------------------------------- */
+
+/* Panel: the standard content surface. */
+.panel {
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow);
+}
+.panel + .panel { margin-top: 1.25rem; }
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--agora-border);
+}
+.panel__head h2, .panel__head h3, .panel__title { margin: 0; font-size: 1rem; font-weight: 650; letter-spacing: -.01em; }
+.panel__sub { margin: .15rem 0 0; color: var(--agora-text-3); font-size: .825rem; }
+.panel__body { padding: 1.25rem; }
+.panel__body--flush { padding: 0; }
+.panel__foot { padding: .85rem 1.25rem; border-top: 1px solid var(--agora-border); background: var(--agora-surface-2); border-radius: 0 0 var(--agora-radius-lg) var(--agora-radius-lg); }
+.panel .table > thead > tr > th:first-child { padding-left: 1.25rem; }
+.panel .table > tbody > tr > td:first-child { padding-left: 1.25rem; }
+
+/* Stat: a number, what it counts, and where to go next. */
+.stat-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  padding: 1.15rem 1.25rem;
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow);
+}
+.stat__label { display: flex; align-items: center; gap: .45rem; font-size: .8rem; font-weight: 600; color: var(--agora-text-3); text-transform: uppercase; letter-spacing: .05em; }
+.stat__icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--agora-accent-soft); color: var(--agora-accent-text); font-size: .95rem; text-transform: none; }
+.stat__value { font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; color: var(--agora-text); margin-top: .35rem; font-variant-numeric: tabular-nums; }
+.stat__caption { color: var(--agora-text-2); font-size: .875rem; }
+.stat__links { display: flex; flex-direction: column; gap: .3rem; margin-top: auto; padding-top: .75rem; font-size: .875rem; }
+.stat__links a { display: inline-flex; align-items: center; gap: .35rem; font-weight: 500; }
+.stat__links a::after { content: "\2192"; opacity: 0; transform: translateX(-3px); transition: opacity .12s, transform .12s; }
+.stat__links a:hover::after { opacity: 1; transform: none; }
+
+/* Link rows: a list of destinations with an icon and a description. */
+.link-list { display: flex; flex-direction: column; }
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding: .85rem 1.25rem;
+  color: var(--agora-text);
+  border-top: 1px solid var(--agora-border);
+}
+.link-row:first-child { border-top: 0; }
+.link-row:hover { background: var(--agora-surface-2); text-decoration: none; color: var(--agora-text); }
+.link-row__icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--agora-surface-sunken); color: var(--agora-text-2); font-size: 1rem; }
+.link-row__text { flex: 1; min-width: 0; }
+.link-row__title { display: block; font-weight: 600; font-size: .9rem; }
+.link-row__desc { display: block; color: var(--agora-text-3); font-size: .8125rem; }
+.link-row__chev { color: var(--agora-text-3); }
+
+/* Course tiles on the course list. */
+.course-grid { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.course-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  padding: 1.1rem 1.15rem;
+  min-height: 128px;
+  background: var(--agora-surface);
+  border: 1px solid var(--agora-border);
+  border-radius: var(--agora-radius-lg);
+  box-shadow: var(--agora-shadow);
+  color: var(--agora-text);
+  transition: border-color .12s, box-shadow .12s, transform .12s;
+}
+.course-tile:hover { border-color: color-mix(in oklab, var(--agora-accent) 45%, var(--agora-border)); box-shadow: var(--agora-shadow-lg); transform: translateY(-1px); text-decoration: none; color: var(--agora-text); }
+.course-tile__avatar { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--agora-accent); font-size: .95rem; }
+.course-tile__name { font-weight: 650; font-size: 1rem; letter-spacing: -.01em; line-height: 1.3; }
+.course-tile__meta { margin-top: auto; display: flex; flex-wrap: wrap; gap: .35rem; }
+.course-tile.is-current { border-color: var(--agora-accent); box-shadow: 0 0 0 3px var(--agora-accent-ring), var(--agora-shadow); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .15rem .55rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: var(--agora-surface-sunken);
+  color: var(--agora-text-2);
+  border: 1px solid var(--agora-border);
+  white-space: nowrap;
+}
+.chip--accent { background: var(--agora-accent-soft); color: var(--agora-accent-text); border-color: transparent; }
+.chip--success { background: var(--agora-success-soft); color: var(--agora-success); border-color: transparent; }
+.chip--warning { background: var(--agora-warning-soft); color: var(--agora-warning); border-color: transparent; }
+.chip--danger { background: var(--agora-danger-soft); color: var(--agora-danger); border-color: transparent; }
+.chip--live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 currentColor; animation: agora-pulse 1.8s infinite; }
+@keyframes agora-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 60%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: .5rem;
+  padding: 2.5rem 1.5rem;
+  color: var(--agora-text-2);
+}
+.empty__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--agora-surface-sunken); color: var(--agora-text-3); font-size: 1.4rem; margin-bottom: .25rem; }
+.empty__title { font-weight: 650; color: var(--agora-text); }
+
+/* Key/value rows, e.g. a profile. */
+.kv { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; }
+.kv > dt, .kv > dd { padding: .75rem 1.25rem; margin: 0; border-top: 1px solid var(--agora-border); }
+.kv > dt { color: var(--agora-text-3); font-weight: 500; font-size: .875rem; }
+.kv > dt:first-of-type, .kv > dt:first-of-type + dd { border-top: 0; }
+@media (max-width: 575px) { .kv { grid-template-columns: 1fr; } .kv > dd { border-top: 0; padding-top: 0; } }
+
+/* Form sections: a title and help on the left, fields on the right. */
+.form-section { display: grid; gap: 1rem 2rem; padding: 1.5rem 0; border-top: 1px solid var(--agora-border); }
+.form-section:first-child { border-top: 0; padding-top: 0; }
+@media (min-width: 992px) { .form-section { grid-template-columns: 260px minmax(0, 1fr); } }
+.form-section__title { font-size: 1rem; font-weight: 650; margin: 0 0 .3rem; }
+.form-section__help { color: var(--agora-text-3); font-size: .85rem; margin: 0; }
+.form-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; padding-top: 1.25rem; border-top: 1px solid var(--agora-border); margin-top: .5rem; }
+
+/* Toasts and centred pop-ups used by the lecture screen's scripts. */
+.popup {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1060;
+  width: min(92vw, 420px);
+  padding: 1.5rem;
+  background: var(--agora-surface);
+  color: var(--agora-text);
+  border: 1px solid var(--agora-border);
+  border-radius: 16px;
+  box-shadow: var(--agora-shadow-lg);
+}
+
+/* Segmented control. */
+.segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--agora-surface-sunken); border: 1px solid var(--agora-border); }
+.segmented > * { border: 0; background: none; border-radius: 7px; padding: .35rem .8rem; font-weight: 550; font-size: .85rem; color: var(--agora-text-2); }
+.segmented > .active, .segmented > [aria-pressed="true"] { background: var(--agora-surface); color: var(--agora-text); box-shadow: var(--agora-shadow-sm); }
+
+/* Iframe pages (message board, polls) sit inside a panel: no page chrome. */
+.frame-body { background: transparent; padding: 0; }
+.frame-body .container-fluid { padding: 0; }
+
+/* Code to copy. */
+.code-token {
+  display: inline-block;
+  font-family: var(--agora-mono);
+  font-weight: 700;
+  letter-spacing: .18em;
+  font-size: 1.35rem;
+  padding: .2rem .65rem;
+  border-radius: 8px;
+  background: var(--agora-surface-sunken);
+  border: 1px dashed var(--agora-border-strong);
+  user-select: all;
+}
+
+.text-2 { color: var(--agora-text-2); }
+.text-3 { color: var(--agora-text-3); }
+.fw-650 { font-weight: 650; }
+.tabular { font-variant-numeric: tabular-nums; }
+.gap-section > * + * { margin-top: 1.25rem; }
+
+
+/* 7. Participation lists -------------------------------------------------- */
+
+.list-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.list-dot--green, .list-dot--1 { background: var(--list-green); }
+.list-dot--blue, .list-dot--2 { background: var(--list-blue); }
+.list-dot--red, .list-dot--3 { background: var(--list-red); }
+.list-dot--yellow, .list-dot--4 { background: var(--list-yellow); }
+
+.btn-primary.btn-list-blue, .btn-list-blue { --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff; --bs-btn-disabled-color: #fff; --bs-btn-bg: var(--list-blue); --bs-btn-border-color: var(--list-blue); --bs-btn-hover-bg: color-mix(in oklab, var(--list-blue) 85%, black); --bs-btn-hover-border-color: color-mix(in oklab, var(--list-blue) 85%, black); --bs-btn-active-bg: color-mix(in oklab, var(--list-blue) 78%, black); --bs-btn-disabled-bg: var(--list-blue); --bs-btn-disabled-border-color: var(--list-blue); }
+
+
+/* 8. Carried over from the old stylesheet --------------------------------- */
+
+/* Bootstrap Icons has one hand; "down" is that hand turned over. */
+.bi.agora-hand-down::before { transform: rotate(180deg); }
+
+/* Bootstrap 3's .checkbox and .radio wrappers: a label that is a sentence. */
+.checkbox, .radio { margin: 6px 0; }
+.checkbox label, .radio label { font-weight: 400; }
+.checkbox input[type="checkbox"], .radio input[type="radio"] { margin-right: 6px; accent-color: var(--agora-accent); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--agora-accent); }
+
+.settings-field.has-error .form-control,
+.settings-field.has-error input,
+.settings-field.has-error select { border-color: var(--agora-danger); }
+
+/* Django forms give every widget .form-control. Bootstrap 5 draws a
+   select's arrow only on .form-select, so a plain one looked like a text box. */
+select.form-control:not([multiple]):not([size]) {
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236b7385' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right .75rem center;
+  background-size: 16px 12px;
+}
+
+.agora-tooltip { position: relative; display: inline-block; }
+.agora-tooltip .agora-tooltip-text {
+  opacity: 0; transition: opacity .2s; position: absolute; z-index: 1;
+  width: 160px; top: 100%; left: 50%; margin: 7px 0 0 -80px; padding: .35rem .5rem;
+  background: #111722; color: #fff; text-align: center; border-radius: 6px; font-size: .8125rem;
+}
+.agora-tooltip:hover .agora-tooltip-text { opacity: 1; }
+
+.centerflex { display: flex; align-items: center; }
+.rightflex { display: flex; flex: 1; justify-content: flex-end; }
+.pale-text { color: var(--agora-text-3); }
+.text-green { color: var(--agora-success); }
+.bg-grey { background-color: var(--agora-surface-2); }
+.p-inline p { display: inline; }
+.no-border, .no-border table, .no-border td, .no-border tr, .no-border th, .no-border thead, .no-border tbody { border: 0 !important; }
+.no-margin-bottom { margin-bottom: 0; }
+.no-margin-bottom-child * { margin-bottom: 0; }
+.agora-header-with-btn { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .75rem; }
+@media (max-width: 767px) { .agora-header-with-btn { grid-template-columns: 1fr; } }
+.char-count .badge-info { color: #fff; background-color: var(--agora-info); }
+.char-count .badge-warn { color: #fff; background-color: var(--agora-warning); }

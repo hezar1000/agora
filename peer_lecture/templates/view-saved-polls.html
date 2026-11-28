@@ -5,7 +5,7 @@
 {% if not saved_polls %}
 {% if not is_student %}
 <p> No Saved polls, create or upload one. </p>
-<div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 15px;">
+<div style="margin-top: 15px; border-top: 1px solid var(--agora-border); padding-top: 15px;">
     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <label for="polls-file-input" style="margin-left: 15px;">Upload Polls (JSON):</label>
         <input type="file" id="polls-file-input" accept=".json" class="form-control-file" style="display: inline-block;">
@@ -34,7 +34,7 @@
 
 {% if not is_student %}
 
-<div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 15px;">
+<div style="margin-top: 15px; border-top: 1px solid var(--agora-border); padding-top: 15px;">
     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <button type="button" class="btn btn-info" id="download-polls-btn">
             Download All Polls (JSON)

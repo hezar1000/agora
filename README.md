@@ -17,6 +17,24 @@ peer-review codebase; MTA itself lives in its own repository.
 - [`deploy/`](deploy/): nginx config, systemd units, preflight checks, and the
   release scripts.
 
+## Interface
+
+The pages are server-rendered Django templates on Bootstrap 5.3, which still
+supplies the grid and the scripted components (modals, dropdowns, tooltips,
+the phone menu). How everything looks lives in one stylesheet,
+`peer_home/static/css/agora-ui.css`: design tokens (colour, type, spacing),
+Bootstrap re-themed through its CSS variables, and Agora's own components
+(the app shell, panels, stats, course tiles, the four participation lists).
+
+- **Institution colour.** The accent colour is the brand colour set on the
+  Institution page, so each deployment looks like its own.
+- **Light and dark.** Every page follows the system setting, and a switch in
+  the sidebar overrides it per browser. Use the tokens (`var(--agora-surface)`,
+  `var(--agora-text-2)`, `var(--list-green)` ...) rather than fixed colours,
+  or a new page will not follow the theme.
+- **Type.** Inter, served from `peer_home/static/vendor/inter/` (SIL Open
+  Font License), so nothing is fetched from a font CDN.
+
 ## Local development
 
 Use Python 3.11 or newer, with a Redis server running locally (live lectures
@@ -35,7 +53,7 @@ python manage.py runserver
 `DJANGO_ALLOW_INSECURE_LOCAL_DEFAULTS` gives SQLite, Redis on localhost and a
 throwaway secret key, so nothing else needs configuring. The demo
 command fills two courses with students and lectures (`--remove` takes them
-out again). Sign in as the superuser and open **Institution** in the top bar
+out again). Sign in as the superuser and open **Institution** in the sidebar (the menu button on a phone)
 to name your institution and choose its defaults. Run the tests with `python manage.py test`; CI also runs them
 against PostgreSQL.
 

@@ -1,36 +1,35 @@
 {% extends "form_simp_base.html" %}
+{% block page_title %}{{ user.first_name }} {{ user.last_name }} · Agora{% endblock %}
 {% block content %}
-
-<div class="container-fluid">
-  <div class="col-md-4 offset-md-4">
-
-    <div class="pb-2 mt-4 mb-3 border-bottom">
-      <h2>User {{ user.first_name }} {{ user.last_name }}</h2>
+<div class="page page--narrow">
+  <header class="page-header">
+    <div class="d-flex align-items-center gap-3">
+      {% if user.profile and user.profile.photo %}
+        <img src="{% url 'account:protected_photo' user.id %}" alt="Profile Photo" class="rounded-4 border" style="width:72px;height:72px;object-fit:cover;">
+      {% else %}
+        <span class="app-avatar" style="width:72px;height:72px;font-size:1.5rem;border-radius:20px" aria-hidden="true">{{ user.first_name|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
+      {% endif %}
+      <div>
+        <div class="page-header__eyebrow"><span class="bi bi-person" aria-hidden="true"></span> Profile</div>
+        <h1 class="page-header__title">User {{ user.first_name }} {{ user.last_name }}</h1>
+      </div>
     </div>
+    <div class="page-header__actions">
+      {% if request.user == user and user.has_usable_password %}
+        <a class="btn btn-secondary" href="{% url 'account:password_change' %}"><span class="bi bi-key" aria-hidden="true"></span> Change password</a>
+      {% endif %}
+      <a class="btn btn-primary" href="{% url 'account:edit' user.id %}"><span class="bi bi-pencil" aria-hidden="true"></span> Edit User Information</a>
+    </div>
+  </header>
 
-    <h4>User ID:  {{ user.username }}</h4>
-    <h4>Email:  {{ user.email }}</h4>
-    <h4>First Name:  {{ user.first_name }}</h4>
-    <h4>Last Name:  {{ user.last_name }}</h4>
-
-    {# Show the user's profile photo if it exists #}
-    {% if user.profile and user.profile.photo %}
-    <img src="{% url 'account:protected_photo' user.id %}" alt="Profile Photo" style="max-width:200px; display: block; margin-bottom: 15px;">
-    {% else %}
-      <p>No profile photo uploaded.</p>
-    {% endif %}
-
-    {% if request.user == user and user.has_usable_password %}
-      <a class="btn btn-outline-secondary" href="{% url 'account:password_change' %}">
-        Change password
-      </a>
-    {% endif %}
-    <a class="btn btn-primary" href="{% url 'account:edit' user.id %}">
-      Edit User Information
-    </a>
-
-  </div>
+  <section class="panel">
+    <dl class="kv m-0">
+      <dt>User ID</dt><dd class="font-monospace">{{ user.username }}</dd>
+      <dt>Email</dt><dd>{{ user.email|default:"—" }}</dd>
+      <dt>First Name</dt><dd>{{ user.first_name|default:"—" }}</dd>
+      <dt>Last Name</dt><dd>{{ user.last_name|default:"—" }}</dd>
+      <dt>Photo</dt><dd>{% if user.profile and user.profile.photo %}Uploaded{% else %}<span class="text-3">No profile photo uploaded.</span>{% endif %}</dd>
+    </dl>
+  </section>
 </div>
-
-
 {% endblock %}

@@ -55,7 +55,9 @@ class LayoutTests(SimpleTestCase):
     def test_the_panels_go_three_across_from_a_tablet_up(self):
         # col-md-4 only applies from 992px, so a 768pt tablet stacked them.
         self.assertNotIn('class="divider col-md-4"', self.page)
-        self.assertIn("col-12 col-sm-4 lecture-panel", self.page)
+        # col-md-4 starts at 768px; from 992px the sidebar takes its share
+        # and the three still fit (258px each at 1024).
+        self.assertIn("col-12 col-md-4 lecture-panel", self.page)
 
     def test_the_panels_no_longer_have_a_fixed_height(self):
         # 500px boxes with a 170px window onto the queue inside.
@@ -84,15 +86,17 @@ class LayoutTests(SimpleTestCase):
 
 
 class NavigationBarOffsetTests(SimpleTestCase):
-    def test_the_page_starts_below_the_bar_it_actually_has(self):
+    def test_no_fixed_bar_covers_the_top_of_the_page(self):
+        # A fixed top bar with a guessed 70px offset covered the course title
+        # whenever it wrapped. The navigation is now a sidebar beside the page
+        # and, on small screens, a sticky bar that takes its own space in the
+        # flow, so there is no offset to get wrong.
         base = BASE_PAGE.read_text()
-
-        # The bar is fixed and 70px was hardcoded beneath it. At 768pt it
-        # wraps to two rows, stands 118px tall, and covered the course title.
-        self.assertIn("nav.offsetHeight", base)
-        self.assertIn("orientationchange", base)
-        # The constant stays as the no-JavaScript floor.
-        self.assertIn("padding-top: 70px;", base)
+        self.assertNotIn("fixed-top", base)
+        self.assertIn('class="app-topbar', base)
+        css = (TEMPLATES / "peer_home" / "static" / "css" / "agora-ui.css").read_text()
+        topbar = css[css.index(".app-topbar {"):]
+        self.assertIn("position: sticky;", topbar[: topbar.index("}")])
 
 
 class PinchToZoomTests(SimpleTestCase):

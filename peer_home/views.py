@@ -1008,40 +1008,38 @@ class HomeViews:
                 HomeViews._broadcast(course.id, "count-hands-up", request.user.pk)
 
         if coursemember.role in LEARNER_ROLES:
-            # A student already in another queue who clicks this one wants this
-            # one. Refusing left them to work out that they had to lower a hand
-            # first, in the middle of a lecture, and the refusal did not even
-            # consult the setting that was supposed to permit it: a course with
-            # multiple queues turned on was refused all the same.
-            elsewhere = [
-                other_field
-                for other, other_field in hand_events.HAND_FIELDS.items()
-                if other != lid and getattr(coursemember, other_field, False)
-            ]
-            if elsewhere and not course.allow_multiple_queues:
-                with hand_events.resolving_as(HandRaise.Resolution.MOVED):
-                    for other_field in elsewhere:
-                        setattr(coursemember, other_field, False)
-                    coursemember.save(update_fields=elsewhere)
-                elsewhere = []
-            if elsewhere and not course.allow_multiple_queues:
-                render_dict['hand'] = '<span style="color: red">  You can only raise your hand in one list at the time. </span>'
-            else:
-                instructors = list(CourseMember.objects.filter(course=course, role='instructor'))
-                if instructors:
-                    if any(getattr(instructor, field) for instructor in instructors):
-                        setattr(coursemember, field, True)
-                        # A hand still carrying the time of an earlier round
-                        # joins at the back of this one.
-                        if coursemember.time_spoken < max(i.time_spoken for i in instructors):
-                            coursemember.time_spoken = timezone.now()
-                        coursemember.save()
-                        render_dict['hand'] = f'Your hand is up in the {name} list. '
-                    else:
-                        render_dict['hand'] = f'The {name} list is disabled by the instructor for now.'
+            render_dict['raised'] = False
+            instructors = list(CourseMember.objects.filter(course=course, role='instructor'))
+            if instructors:
+                if any(getattr(instructor, field) for instructor in instructors):
+                    # A student already in another queue who clicks this one
+                    # wants this one: their hand moves rather than being
+                    # refused. It moves only once this list is known to be
+                    # open, so a click on a closed list never costs them the
+                    # place they already hold.
+                    elsewhere = [
+                        other_field
+                        for other, other_field in hand_events.HAND_FIELDS.items()
+                        if other != lid and getattr(coursemember, other_field, False)
+                    ]
+                    if elsewhere and not course.allow_multiple_queues:
+                        with hand_events.resolving_as(HandRaise.Resolution.MOVED):
+                            for other_field in elsewhere:
+                                setattr(coursemember, other_field, False)
+                            coursemember.save(update_fields=elsewhere)
+                    setattr(coursemember, field, True)
+                    # A hand still carrying the time of an earlier round
+                    # joins at the back of this one.
+                    if coursemember.time_spoken < max(i.time_spoken for i in instructors):
+                        coursemember.time_spoken = timezone.now()
+                    coursemember.save()
+                    render_dict['raised'] = True
+                    render_dict['hand'] = f'Your hand is up in the {name} list. '
+                else:
+                    render_dict['hand'] = f'The {name} list is disabled by the instructor for now.'
 
-                    HomeViews._broadcast(course.id, "update-hand-status", request.user.pk)
-                    HomeViews._broadcast(course.id, "count-hands-up", request.user.pk)
+                HomeViews._broadcast(course.id, "update-hand-status", request.user.pk)
+                HomeViews._broadcast(course.id, "count-hands-up", request.user.pk)
 
         return JsonResponse(render_dict)
 

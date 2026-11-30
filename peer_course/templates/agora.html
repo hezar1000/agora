@@ -939,10 +939,8 @@ function getTempSelectedLists() {
 
         let hand_notif = document.getElementById("hand-notif");
         document.getElementById("hand_green").addEventListener("click", function () {
-            if (is_another_hand_up(btn_green_up)) {
-              notify("You cannot raise your hand in more than one list at the same time.");
-              return;
-            }
+            // A hand up in another list moves here (the server lowers it there).
+            const moving = is_another_hand_up(btn_green_up);
             let btn = document.getElementById("hand_green");
             let url = btn_green_up ? '/disable/' : '/enable/';
 
@@ -951,6 +949,16 @@ function getTempSelectedLists() {
               method: 'POST',
               headers: { "X-CSRFToken": "{{ csrf_token }}" },
               success: function (data) {
+                if (moving) {
+                  if (data.raised) {
+                    notify("You cannot raise your hand in more than one list at the same time, so your hand was moved to the " + colorNames.green + " list.");
+                  } else if (data.hand) {
+                    notify(data.hand);
+                  }
+                  // Repaint every button: the old list's hand is down now.
+                  refreshStatus();
+                  return;
+                }
                 if (btn_green_up) {
                   btn.innerHTML = `
                     <span class="bi bi-hand-index-thumb agora-hand-down"></span> 
@@ -975,10 +983,8 @@ function getTempSelectedLists() {
 
           // --- Blue Button Click Handler ---
           document.getElementById("hand_blue").addEventListener("click", function () {
-            if (is_another_hand_up(btn_blue_up)) {
-              notify("You cannot raise your hand in more than one list at the same time.");
-              return;
-            }
+            // A hand up in another list moves here (the server lowers it there).
+            const moving = is_another_hand_up(btn_blue_up);
             let btn = document.getElementById("hand_blue");
             let url = btn_blue_up ? '/disable_blue/' : '/enable_blue/';
             
@@ -987,6 +993,16 @@ function getTempSelectedLists() {
               method: 'POST',
               headers: { "X-CSRFToken": "{{ csrf_token }}" },
               success: function (data) {
+                if (moving) {
+                  if (data.raised) {
+                    notify("You cannot raise your hand in more than one list at the same time, so your hand was moved to the " + colorNames.blue + " list.");
+                  } else if (data.hand) {
+                    notify(data.hand);
+                  }
+                  // Repaint every button: the old list's hand is down now.
+                  refreshStatus();
+                  return;
+                }
                 if (btn_blue_up) {
                   btn.innerHTML = `
                     <span class="bi bi-hand-index-thumb agora-hand-down"></span>
@@ -1010,10 +1026,8 @@ function getTempSelectedLists() {
           });
 
           document.getElementById("hand_red").addEventListener("click", function () {
-            if (is_another_hand_up(btn_red_up)) {
-              notify("You cannot raise your hand in more than one list at the same time.");
-              return;
-            }
+            // A hand up in another list moves here (the server lowers it there).
+            const moving = is_another_hand_up(btn_red_up);
             let btn = document.getElementById("hand_red");
             let url = btn_red_up ? '/disable_red/' : '/enable_red/';
 
@@ -1022,6 +1036,16 @@ function getTempSelectedLists() {
               method: 'POST',
               headers: { "X-CSRFToken": "{{ csrf_token }}" },
               success: function (data) {
+                if (moving) {
+                  if (data.raised) {
+                    notify("You cannot raise your hand in more than one list at the same time, so your hand was moved to the " + colorNames.red + " list.");
+                  } else if (data.hand) {
+                    notify(data.hand);
+                  }
+                  // Repaint every button: the old list's hand is down now.
+                  refreshStatus();
+                  return;
+                }
                 if (btn_red_up) {
                   btn.innerHTML = `
                     <span class="bi bi-hand-index-thumb agora-hand-down"></span>
@@ -1046,10 +1070,8 @@ function getTempSelectedLists() {
 
           // --- Yellow Button Click Handler ---
           document.getElementById("hand_yellow").addEventListener("click", function () {
-            if (is_another_hand_up(btn_yellow_up)) {
-              notify("You cannot raise your hand in more than one list at the same time.");
-              return;
-            }
+            // A hand up in another list moves here (the server lowers it there).
+            const moving = is_another_hand_up(btn_yellow_up);
             let btn = document.getElementById("hand_yellow");
             let url = btn_yellow_up ? '/disable_yellow/' : '/enable_yellow/';
 
@@ -1058,6 +1080,16 @@ function getTempSelectedLists() {
               method: 'POST',
               headers: { "X-CSRFToken": "{{ csrf_token }}" },
               success: function (data) {
+                if (moving) {
+                  if (data.raised) {
+                    notify("You cannot raise your hand in more than one list at the same time, so your hand was moved to the " + colorNames.yellow + " list.");
+                  } else if (data.hand) {
+                    notify(data.hand);
+                  }
+                  // Repaint every button: the old list's hand is down now.
+                  refreshStatus();
+                  return;
+                }
                 if (btn_yellow_up) {
                   btn.innerHTML = `
                     <span class="bi bi-hand-index-thumb agora-hand-down"></span>

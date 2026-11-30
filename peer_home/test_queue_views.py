@@ -101,6 +101,13 @@ class QueueViewTests(TestCase):
         moved = HandRaise.objects.get(member=self.student, participation_list=2)
         self.assertEqual(moved.resolution, HandRaise.Resolution.MOVED)
 
+    def test_a_click_on_a_closed_list_keeps_the_hand_where_it_is(self):
+        self.post_as(self.instructors[0], "/enable_blue/")
+        self.post_as(self.student, "/enable_blue/")
+        response = self.post_as(self.student, "/enable_red/")
+        self.assertFalse(response.json()["raised"])
+        self.assertEqual(self.flags(self.student), {1: False, 2: True, 3: False, 4: False})
+
     def test_a_student_lowers_only_their_own_hand_in_one_list(self):
         self.course.allow_multiple_queues = True
         self.course.save()

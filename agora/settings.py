@@ -289,8 +289,8 @@ elif ALLOW_INSECURE_LOCAL_DEFAULTS:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            # Same knob MTA has, so a local audit instance can be pointed at
-            # a throwaway file instead of sharing one database between runs.
+            # Lets a local or audit instance use a throwaway file instead of
+            # sharing one database between runs.
             "NAME": os.environ.get(
                 "DJANGO_SQLITE_PATH", os.path.join(BASE_DIR, "db.sqlite3")
             ),

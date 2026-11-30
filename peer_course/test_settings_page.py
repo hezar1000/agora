@@ -48,7 +48,7 @@ class SettingsFieldsetTests(SimpleTestCase):
         self.assertEqual(set(codes), {"instructor_code", "tascode", "stucode"})
 
     def test_the_first_groups_match_the_other_product(self):
-        # MTA has the same three, in the same order.
+        # The sister product has the same three, in the same order.
         opening = [slug for slug, _, _, _ in CourseForm.FIELDSETS][:3]
         self.assertEqual(opening, ["course", "visibility", "enrolment"])
 

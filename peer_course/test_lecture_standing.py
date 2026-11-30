@@ -154,9 +154,14 @@ class LecturePageRendersTests(TestCase):
     def build(self, name, preset, raises):
         from datetime import time
 
-        now = timezone.localtime(timezone.now())
+        import pytz
+
+        # "Today" in the course's zone, which is the zone the lecture is
+        # looked up in. The server's zone (UTC by default) is a different
+        # date for the hours after midnight UTC.
+        now = timezone.localtime(timezone.now(), pytz.timezone("US/Pacific"))
         course = Course.objects.create(
-            displayname=name, browsable=True, archived=False, 
+            displayname=name, browsable=True, archived=False,
             course_timezone="US/Pacific",
         )
         presets.apply_preset(course, preset)

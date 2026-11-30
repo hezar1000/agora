@@ -9,9 +9,9 @@ from .models import Course, CourseMember
 # Test scenario 1: add new course
 # Test scenario 2: enter with instructor/ta/student code as well as wrong codes
 
-# Columns Agora inherited from MTA's peer-review schema. Migration
+# Columns Agora inherited from the peer-review schema it grew out of. Migration
 # peer_course.0093 drops them; nothing may bring them back.
-MTA_COURSE_COLUMNS = {
+LEGACY_COURSE_COLUMNS = {
     "show_student_grades",
     "on_list",
     "total_late_units",
@@ -19,7 +19,7 @@ MTA_COURSE_COLUMNS = {
     "enable_independent_pool",
     "agora_mode",
 }
-MTA_MEMBER_COLUMNS = {
+LEGACY_MEMBER_COLUMNS = {
     "is_independent",
     "time_is_independent_changed",
     "qualified",
@@ -31,13 +31,13 @@ MTA_MEMBER_COLUMNS = {
 
 
 class AgoraProductBoundaryTests(TestCase):
-    def test_mta_runtime_helpers_are_absent(self):
+    def test_peer_review_runtime_helpers_are_absent(self):
         self.assertFalse(hasattr(CourseBase, "is_independent"))
         self.assertFalse(hasattr(CourseBase, "get_graders"))
         with self.assertRaises(NoReverseMatch):
             reverse("home:disqualify_all")
 
-    def test_mta_columns_are_gone_from_the_schema(self):
+    def test_peer_review_columns_are_gone_from_the_schema(self):
         with connection.cursor() as cursor:
             course_columns = {
                 column.name
@@ -52,8 +52,8 @@ class AgoraProductBoundaryTests(TestCase):
                 )
             }
 
-        self.assertTrue(MTA_COURSE_COLUMNS.isdisjoint(course_columns))
-        self.assertTrue(MTA_MEMBER_COLUMNS.isdisjoint(member_columns))
+        self.assertTrue(LEGACY_COURSE_COLUMNS.isdisjoint(course_columns))
+        self.assertTrue(LEGACY_MEMBER_COLUMNS.isdisjoint(member_columns))
 
 
 class CourseMembershipMutationTests(TestCase):

@@ -13,8 +13,8 @@ class SharedCourseUiTests(SimpleTestCase):
         self.source = PAGE.read_text()
 
     def test_the_admin_area_uses_the_shared_component(self):
-        # The same file exists on MTA, so the two course pages are one
-        # component rather than two that merely resemble each other.
+        # The same file is shared with the sister product, so the two course
+        # pages are one component rather than two that merely resemble each other.
         self.assertIn("blocks/course-admin-style.html", self.source)
         self.assertIn("course-admin__card", self.source)
         self.assertTrue((TEMPLATES / "blocks" / "course-admin-style.html").exists())

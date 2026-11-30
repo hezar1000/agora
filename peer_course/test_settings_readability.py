@@ -237,7 +237,7 @@ class PagePresentationTests(SimpleTestCase):
             with self.subTest(constant=kind):
                 self.assertIn(f".lecture-day--{kind}", style)
 
-    def test_the_stylesheet_is_not_the_one_MTA_shares(self):
+    def test_the_stylesheet_is_not_the_shared_one(self):
         # blocks/settings-style.html is byte-identical on both products. These
         # screens exist only here, so their styling cannot live in it.
         self.assertIn("lecture-style.html", TEMPLATE.read_text())

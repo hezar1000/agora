@@ -1,6 +1,6 @@
 """Every static file a page asks for exists, and so does everything it pulls in.
 
-Agora carried a few hundred static files from MTA that no page loaded. They
+Agora carried a few hundred static files from its predecessor that no page loaded. They
 were deleted by finding what the templates reference; this keeps that list
 honest in the other direction, so a template never points at a file that is
 not shipped.

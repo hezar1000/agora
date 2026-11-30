@@ -1,7 +1,7 @@
-"""Guards for the failures found during the MTA cutover.
+"""Guards for failures found while cutting over a deployment.
 
-Each of these was a real defect there. Agora carried the same code, would have
-failed the same way, and none of it is reachable by an ordinary test of the
+Each of these was a real defect in a sister deployment. Agora carried the same
+code, would have failed the same way, and none of it is reachable by an ordinary test of the
 application: they live in the browser, the logging setup, or systemd.
 """
 
@@ -118,7 +118,7 @@ class UnitGroupTests(SimpleTestCase):
 
     The secrets under /etc/agora are root:agora 0640, so any other primary
     group loses access to them and the service fails to start. This was a live
-    failure on MTA.
+    failure in a production deployment.
     """
 
     def test_units_run_with_the_group_that_owns_the_secrets(self):

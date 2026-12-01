@@ -473,17 +473,36 @@ function getTempSelectedLists() {
   var socket = new WebSocket(url);
 
   let socketHasOpened = false;
+  // Failed reconnects in a row; reset once a socket opens.
+  let reconnectFailures = 0;
   socket.onopen = function (event) {
+    reconnectFailures = 0;
     // The page load already fetched status; a reconnect may have missed a
-    // broadcast while the socket was down, so reconcile once.
-    if (socketHasOpened && typeof refreshStatus === 'function') refreshStatus();
+    // broadcast while the socket was down, so reconcile once. After a server
+    // restart the whole room reconnects together, so each page waits a
+    // random moment of up to a second first, as update() does.
+    if (socketHasOpened && typeof refreshStatus === 'function') {
+      setTimeout(refreshStatus, Math.random() * 1000);
+    }
     if (socketHasOpened && typeof refreshAttendance === 'function') refreshAttendance(true);
     socketHasOpened = true;
   };
 
+  // How long to wait before reconnecting. The first try lands somewhere in
+  // 1-3 seconds (it was exactly 2), then each failure doubles the wait up to
+  // 15 seconds. Exactly 2 seconds, every time, had every page in a lecture
+  // hall retrying in the same instant for as long as the server was down.
+  // While disconnected the page still checks its status every 10 seconds.
+  function reconnectDelay() {
+    const base = Math.min(15000, 2000 * Math.pow(2, reconnectFailures));
+    return Math.min(15000, base * (0.5 + Math.random()));
+  }
+
   socket.onclose = function (event) {
     if (event.code === 4400 || event.code === 4403) return;
     const closedSocket = event.currentTarget;
+    const delay = reconnectDelay();
+    reconnectFailures += 1;
     setTimeout(() => {
       const nextSocket = new WebSocket(url);
       nextSocket.onopen = closedSocket.onopen;
@@ -491,7 +510,7 @@ function getTempSelectedLists() {
       nextSocket.onmessage = closedSocket.onmessage;
       nextSocket.onerror = closedSocket.onerror;
       socket = nextSocket;
-    }, 2000);
+    }, delay);
   };
 
   socket.onmessage = (e) => {
@@ -623,7 +642,7 @@ function getTempSelectedLists() {
 
         case 'start-poll':
           if (is_student) {
-            openPollInline('/polling/student/?start-poll=true');
+            openPollInline(pollSrcFor(value));
           }
           break;
 
@@ -2075,12 +2094,27 @@ function getTempSelectedLists() {
           btn_end.onclick = () => set_lecture('end');
         }
 
+        // Every hand raised in the room asks this page to redraw the queue,
+        // so a hall raising hands together used to send one request per hand
+        // from this one tab -- hundreds, six at a time, with the instructor's
+        // own "next student" click waiting behind them and the answers free
+        // to land out of order. Now one request is in flight at a time and
+        // any calls made meanwhile collapse into a single follow-up, which
+        // starts the moment the first returns. The first call is never
+        // delayed, and the last answer drawn is always from after the last
+        // call, so the queue ends exactly where it did before.
+        let handsUpInFlight = false;
+        let handsUpQueued = null;
         function count_hands_up(send_message="true") {
+          if (handsUpInFlight) { handsUpQueued = send_message; return; }
+          handsUpInFlight = true;
           $.ajax({
             url: '/count_hands_up/',
             method: 'GET',
             data: { send_message: send_message },
+            error: finishHandsUp,
             success: function (data) {
+             try {
               if (Number.isInteger(data.selection_version) && data.selection_version >= 0) {
                 selectionVersion = data.selection_version;
               }
@@ -2131,9 +2165,23 @@ function getTempSelectedLists() {
               $('#table').html(rows);
               plot_chart(data);
               if (selectionRequestPending) setSelectionPending(true);
+             } finally {
+              // In finally, so a drawing error cannot leave the queue
+              // waiting forever on a request that already returned.
+              finishHandsUp();
+             }
             }
           });
         };
+
+        function finishHandsUp() {
+          handsUpInFlight = false;
+          if (handsUpQueued !== null) {
+            const next = handsUpQueued;
+            handsUpQueued = null;
+            count_hands_up(next);
+          }
+        }
 
         function create_table(input) {
         let rows = "";
@@ -2611,6 +2659,13 @@ function getTempSelectedLists() {
 </div>
 
 <script>
+// The running poll's address names the poll, so a page can tell "the poll
+// I am showing" from "a different poll" without reloading to find out.
+function pollSrcFor(pollId) {
+  const base = '/polling/student/?start-poll=true';
+  return pollId === undefined || pollId === null ? base : base + '&poll=' + encodeURIComponent(pollId);
+}
+
 function openPollInline(src) {
 try {
     localStorage.setItem('pollOpen', '1');
@@ -2621,7 +2676,12 @@ try {
 
   if (!wrap || !iframe) return;
 
-  if (iframe.src !== src) iframe.src = src;
+  // Compare with the attribute, as written. The `src` property is the
+  // resolved absolute URL, which never equals a relative one, so every status
+  // refresh during a poll used to reload it: a student's half-typed answer
+  // vanished whenever the instructor called on someone, and the whole room
+  // reloaded the poll at once. A different poll still loads.
+  if (iframe.getAttribute('src') !== src) iframe.src = src;
   wrap.style.display = 'block';
   wrap.setAttribute('aria-hidden', 'false');
 }

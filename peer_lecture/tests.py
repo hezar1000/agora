@@ -531,6 +531,73 @@ class LiveWebsocketSecurityTests(TransactionTestCase):
         async_to_sync(scenario)()
 
 
+    def test_staff_only_events_reach_staff_pages_and_no_student_page(self):
+        instructor = User.objects.create_user("socket-instructor", password="pw")
+        ta = User.objects.create_user("socket-ta", password="pw")
+        superuser = User.objects.create_superuser("socket-admin", password="pw")
+        CourseMember.objects.create(course=self.course, user=instructor, role="instructor")
+        CourseMember.objects.create(course=self.course, user=ta, role="ta")
+
+        async def scenario():
+            headers = [(b"host", b"testserver"), (b"origin", b"http://testserver")]
+            sockets = {}
+            for name, user in (
+                ("student", self.member),
+                ("instructor", instructor),
+                ("ta", ta),
+                ("superuser", superuser),
+            ):
+                sockets[name] = WebsocketCommunicator(
+                    self.application_for(user),
+                    f"/ws/{self.course.pk}/",
+                    headers=headers,
+                )
+                self.assertTrue((await sockets[name].connect())[0])
+
+            await get_channel_layer().group_send(
+                f"course_{self.course.pk}_staff",
+                {
+                    "type": "send_message",
+                    "key": "update-hand-status",
+                    "send_auth_id": self.second_member.pk,
+                },
+            )
+            self.assertTrue(await sockets["student"].receive_nothing(timeout=0.1))
+            for name in ("instructor", "ta", "superuser"):
+                self.assertEqual(
+                    await sockets[name].receive_json_from(timeout=1),
+                    {"key": "update-hand-status", "value": None},
+                    name,
+                )
+
+            # Course-wide events still reach everyone.
+            await get_channel_layer().group_send(
+                f"course_{self.course.pk}",
+                {
+                    "type": "send_message",
+                    "key": "start-poll",
+                    "value": 7,
+                    "send_auth_id": self.second_member.pk,
+                },
+            )
+            for name, socket in sockets.items():
+                self.assertEqual(
+                    await socket.receive_json_from(timeout=1),
+                    {"key": "start-poll", "value": 7},
+                    name,
+                )
+
+            # A closed staff socket leaves the staff group too.
+            staff = get_channel_layer().groups[f"course_{self.course.pk}_staff"]
+            self.assertEqual(len(staff), 3)
+            await sockets["instructor"].disconnect()
+            self.assertEqual(len(staff), 2)
+            for name in ("student", "ta", "superuser"):
+                await sockets[name].disconnect()
+
+        async_to_sync(scenario)()
+
+
 class StudentPollSubmitTests(SimpleTestCase):
     """A choice is recorded when the student presses Submit, not on each click.
 
@@ -775,6 +842,25 @@ class LivePollProjectorTests(PollFixtures):
         self.assertNotContains(response, 'btn-sm poll-names-toggle"')
 
     # 9 -------------------------------------------------------------------
+    def test_an_answer_tells_only_the_staff_pages(self):
+        from unittest.mock import patch
+
+        poll = self.run_poll()
+        self.select_course(self.student)
+        sent = []
+
+        class Layer:
+            async def group_send(self, group, event):
+                sent.append((group, event["key"]))
+
+        with patch("peer_lecture.views.get_channel_layer", return_value=Layer()):
+            response = self.client.post(
+                reverse("home:polling_student"),
+                {"poll_id": poll.pk, "poll-answer": "A"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(sent, [(f"course_{self.course.pk}_staff", "poll-updated")])
+
     def test_a_running_poll_page_refreshes_on_each_answer(self):
         self.run_poll()
         self.select_course(self.instructor)

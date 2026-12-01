@@ -747,3 +747,115 @@ class StudentStatusPollTests(TestCase):
         # were folded into one query and the session was resolved once, the
         # same request cost sixteen.
         self.assertLessEqual(len(queries), 11, [q["sql"][:90] for q in queries])
+
+
+class _RecordingLayer:
+    """Stands in for the channel layer and remembers every group send."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def group_send(self, group, event):
+        self.sent.append((group, event["key"]))
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class LargeRoomBroadcastTests(TestCase):
+    """A hand raised in a 200-student room must not wake 200 pages.
+
+    Only the staff screens redraw the queue when a hand goes up or down, so
+    those messages go to the staff group alone, once per raise.
+    """
+
+    def setUp(self):
+        self.instructor = User.objects.create_user("room-instructor", password="pw")
+        self.student = User.objects.create_user("room-student", password="pw")
+        self.course = Course.objects.create(
+            displayname="Room", browsable=False, archived=False, auto_start=False,
+            course_timezone="UTC", allow_bonus=False,
+        )
+        CourseMember.objects.create(
+            course=self.course, user=self.instructor, role="instructor", hand_up=True,
+        )
+        self.member = CourseMember.objects.create(
+            course=self.course, user=self.student, role="student",
+        )
+        self.client.force_login(self.student)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+
+    def post_recording(self, url):
+        layer = _RecordingLayer()
+        with patch("peer_home.views.get_channel_layer", return_value=layer):
+            response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        return layer.sent
+
+    def test_a_raised_hand_sends_one_message_to_the_staff_only(self):
+        sent = self.post_recording(reverse("home:enable"))
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.hand_up)
+        self.assertEqual(sent, [(f"course_{self.course.pk}_staff", "update-hand-status")])
+
+    def test_a_lowered_hand_tells_the_staff_only(self):
+        self.member.hand_up = True
+        self.member.save()
+        sent = self.post_recording(reverse("home:disable"))
+        self.assertEqual(sent, [(f"course_{self.course.pk}_staff", "update-hand-status")])
+
+    def test_the_status_names_the_running_poll(self):
+        from peer_lecture.models import Poll
+
+        lecture = Lecture.objects.create(course=self.course)
+        poll = Poll.objects.create(
+            course=self.course, lecture=lecture, title="Q", answer=["A"],
+            answer_options='["A", "B"]', dont_save_answer=False,
+            poll_type="iclicker", start_time=timezone_now(),
+        )
+        data = self.client.get(reverse("home:check_status")).json()
+        self.assertTrue(data["poll_active"])
+        # The same address the start-poll broadcast opens, so a page already
+        # showing this poll does not reload it.
+        self.assertEqual(
+            data["poll_src"], f"/polling/student/?start-poll=true&poll={poll.pk}"
+        )
+
+
+def timezone_now():
+    from django.utils import timezone
+
+    return timezone.now()
+
+
+class LectureScreenLoadGuardsTests(TestCase):
+    """The lecture screen's client code that keeps a full room cheap."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from pathlib import Path
+
+        cls.page = (
+            Path(__file__).resolve().parent.parent
+            / "peer_course" / "templates" / "agora.html"
+        ).read_text()
+
+    def test_the_queue_refresh_keeps_one_request_in_flight(self):
+        self.assertIn(
+            "if (handsUpInFlight) { handsUpQueued = send_message; return; }", self.page
+        )
+        # Released in finally: a drawing error must not stop every later refresh.
+        self.assertIn("} finally {\n              // In finally", self.page)
+        self.assertIn("error: finishHandsUp,", self.page)
+
+    def test_a_running_poll_is_compared_by_its_written_address(self):
+        # iframe.src is absolute and never equals the relative address, which
+        # reloaded the poll (and lost a typed answer) on every status refresh.
+        self.assertIn("if (iframe.getAttribute('src') !== src) iframe.src = src;", self.page)
+        self.assertIn("openPollInline(pollSrcFor(value));", self.page)
+
+    def test_reconnects_are_spread_out(self):
+        self.assertNotIn("}, 2000);", self.page)
+        self.assertIn("}, delay);", self.page)
+        self.assertIn("setTimeout(refreshStatus, Math.random() * 1000);", self.page)

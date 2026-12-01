@@ -7,10 +7,27 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 
-from peer_course.models import CourseMember
+from peer_course.models import CourseMember, STAFF_ROLES
 
 
 eventLogger = logging.getLogger("agora.events")
+
+
+def course_group(course_id):
+    """Every live page in the course."""
+    return f"course_{course_id}"
+
+
+def staff_group(course_id):
+    """Only the pages of people who run the course.
+
+    Some events matter only to the staff screens: a student raising a hand or
+    answering a poll refreshes the instructor's queue and live results, and
+    every student page ignores it. Sent to the whole course, a room of 200
+    raising hands at once delivered tens of thousands of messages that 199 of
+    every 200 recipients threw away.
+    """
+    return f"course_{course_id}_staff"
 
 
 def _same_origin(scope):
@@ -39,6 +56,18 @@ def _may_join_course(user_id, course_id, is_superuser):
     ).exists()
 
 
+@database_sync_to_async
+def _is_course_staff(user_id, course_id, is_superuser):
+    if is_superuser:
+        return True
+    return CourseMember.objects.filter(
+        user_id=user_id,
+        course_id=course_id,
+        active=True,
+        role__in=STAFF_ROLES,
+    ).exists()
+
+
 class WebsocketConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         user = self.scope.get("user")
@@ -58,14 +87,19 @@ class WebsocketConsumer(AsyncWebsocketConsumer):
         self.user_id = user.pk
         self.is_superuser = user.is_superuser
         self.membership_checked_at = monotonic()
-        self.room_group_name = f"course_{self.course_id}"
-        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        self.room_group_name = course_group(self.course_id)
+        self.groups_joined = [self.room_group_name]
+        if await _is_course_staff(user.pk, self.course_id, user.is_superuser):
+            self.groups_joined.append(staff_group(self.course_id))
+        for group in self.groups_joined:
+            await self.channel_layer.group_add(group, self.channel_name)
         await self.accept()
         eventLogger.info("User %s connected to course %s live updates", self.user_id, self.course_id)
 
     async def disconnect(self, close_code):
         if hasattr(self, "room_group_name"):
-            await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
+            for group in self.groups_joined:
+                await self.channel_layer.group_discard(group, self.channel_name)
             eventLogger.info("User %s disconnected from live updates", self.user_id)
 
     async def receive(self, text_data=None, bytes_data=None):
@@ -95,10 +129,8 @@ class WebsocketConsumer(AsyncWebsocketConsumer):
                 self.course_id,
                 self.is_superuser,
             ):
-                await self.channel_layer.group_discard(
-                    self.room_group_name,
-                    self.channel_name,
-                )
+                for group in self.groups_joined:
+                    await self.channel_layer.group_discard(group, self.channel_name)
                 await self.close(code=4403)
                 return
             self.membership_checked_at = monotonic()

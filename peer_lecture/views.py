@@ -24,6 +24,7 @@ from asgiref.sync import async_to_sync
 import pytz
 from django.db import IntegrityError, transaction
 
+from .consumers import course_group, staff_group
 from .models import Lecture, Message, Poll, PollResult, parse_answer_options
 
 VALID_POLL_TYPES = {choice for choice, _label in Poll._meta.get_field("poll_type").choices}
@@ -84,7 +85,12 @@ def _student_may_view_poll(poll, *, allow_active=False):
     return bool(poll.end_time and template.is_visible_to_students and not template.archived)
 
 
-def _broadcast(course_id, sender_user_id, key, value=None):
+def _broadcast(course_id, sender_user_id, key, value=None, *, staff_only=False):
+    """Tell the course's live pages about ``key``.
+
+    ``staff_only`` sends it to the staff pages alone, for events every
+    student page ignores (see ``consumers.staff_group``).
+    """
     event = {
         "type": "send_message",
         "key": key,
@@ -92,7 +98,8 @@ def _broadcast(course_id, sender_user_id, key, value=None):
     }
     if value is not None:
         event["value"] = value
-    async_to_sync(get_channel_layer().group_send)(f"course_{course_id}", event)
+    group = staff_group(course_id) if staff_only else course_group(course_id)
+    async_to_sync(get_channel_layer().group_send)(group, event)
 
 
 def _set_lecture_running(course, auth_id, start):
@@ -775,7 +782,7 @@ class PollViews:
 
                 for color in ('green','blue','red','yellow'):
                     _broadcast(course_id, auth_id, "enable-hand", color)
-                _broadcast(course_id, auth_id, "update-hand-status")
+                _broadcast(course_id, auth_id, "update-hand-status", staff_only=True)
                 return JsonResponse({
                     "status": "success",
                     "message": "Hands moved into lists.",
@@ -1104,7 +1111,8 @@ class PollViews:
                         ).update(answer=stored_answer, time=timezone.now())
 
                 # Broadcast that the poll results have been updated
-                _broadcast(course_id, auth_id, "poll-updated", poll_id)
+                # Only the staff's live results listen for this.
+                _broadcast(course_id, auth_id, "poll-updated", poll_id, staff_only=True)
                 # The page reads only errors; rendering the whole poll page
                 # for every answer was wasted work during a busy poll.
                 return JsonResponse({"status": "ok", "answered": bool(answer)})

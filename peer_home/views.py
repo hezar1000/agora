@@ -32,6 +32,7 @@ from peer_course.sessions import (
 )
 from peer_lecture.models import Lecture, Poll
 from peer_lecture.microphone import select_microphone_student
+from peer_lecture.consumers import course_group, staff_group
 
 from datetime import datetime, timedelta
 
@@ -837,14 +838,6 @@ class HomeViews:
                     "value": payload["student_id"],
                 },
             )
-            async_to_sync(channel_layer.group_send)(
-                f"course_{course.pk}",
-                {
-                    "type": "send_message",
-                    "key": "count-hands-up",
-                    "send_auth_id": request.user.pk,
-                },
-            )
         return JsonResponse(payload)
 
     @staticmethod
@@ -879,9 +872,15 @@ class HomeViews:
     # it, so the URLs and view names the pages use are unchanged.
 
     @staticmethod
-    def _broadcast(course_id, key, sender_pk):
+    def _broadcast(course_id, key, sender_pk, *, staff_only=False):
+        """Tell the course's live pages about ``key``.
+
+        ``staff_only`` sends it to the staff pages alone, for events every
+        student page ignores (see ``consumers.staff_group``).
+        """
+        group = staff_group(course_id) if staff_only else course_group(course_id)
         async_to_sync(get_channel_layer().group_send)(
-            f"course_{course_id}",
+            group,
             {"type": "send_message", "key": key, "send_auth_id": sender_pk},
         )
 
@@ -949,7 +948,9 @@ class HomeViews:
         send_message = request.GET.get('send_message') == "true"
 
         if coursemember.role in LEARNER_ROLES:
-            HomeViews._broadcast(course.id, "update-hand-status", request.user.pk)
+            HomeViews._broadcast(
+                course.id, "update-hand-status", request.user.pk, staff_only=True
+            )
 
         if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
             # Every instructor's flag says whether a list is open, so all of
@@ -1005,7 +1006,6 @@ class HomeViews:
             coursemember.save()
             if send_message:
                 HomeViews._broadcast(course.id, "enable-hand", request.user.pk)
-                HomeViews._broadcast(course.id, "count-hands-up", request.user.pk)
 
         if coursemember.role in LEARNER_ROLES:
             render_dict['raised'] = False
@@ -1038,8 +1038,12 @@ class HomeViews:
                 else:
                     render_dict['hand'] = f'The {name} list is disabled by the instructor for now.'
 
-                HomeViews._broadcast(course.id, "update-hand-status", request.user.pk)
-                HomeViews._broadcast(course.id, "count-hands-up", request.user.pk)
+                # One message, to the staff pages only: they are the ones
+                # that redraw the queue. (A second "count-hands-up" message
+                # was sent here too, which no page has ever listened for.)
+                HomeViews._broadcast(
+                    course.id, "update-hand-status", request.user.pk, staff_only=True
+                )
 
         return JsonResponse(render_dict)
 
@@ -1163,8 +1167,13 @@ class HomeViews:
 
         if active_poll:
             render_dict['poll_active'] = True
-            # This src tells the student client to load the active poll.
-            render_dict['poll_src'] = '/polling/student/?start-poll=true'
+            # This src tells the student client to load the active poll. It
+            # names the poll, as the start-poll broadcast does, so a page
+            # already showing this poll leaves it alone and keeps whatever the
+            # student has typed, while a different poll still loads.
+            render_dict['poll_src'] = (
+                f'/polling/student/?start-poll=true&poll={active_poll.pk}'
+            )
         else:
             render_dict['poll_active'] = False
             render_dict['poll_src'] = None

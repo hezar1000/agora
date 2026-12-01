@@ -425,3 +425,10 @@ input[type="date"] { color-scheme: light dark; }
     grid-template-columns: 1fr 1fr auto auto;
   }
 }
+
+/* --- blocked students: a name and its unblock button per row ---------------- */
+
+.blocked-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--agora-border); }
+.blocked-row:last-child { border-bottom: 0; }
+.blocked-name { min-width: 0; overflow-wrap: anywhere; }
+.blocked-row .btn { flex: none; }

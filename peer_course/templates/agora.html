@@ -85,7 +85,7 @@
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
 </style>
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=11">
 {% endblock %}
 
 {% block extra_js %}
@@ -1443,8 +1443,7 @@ function getTempSelectedLists() {
 
       <div id="blocked-list-popup" class="popup">
         <h3 class="h5">Blocked students</h3>
-        <p class="text-3">Click the student to unblock</p>
-        <div style="height: 200px; overflow-y: auto;">
+        <div class="blocked-list" style="height: 200px; overflow-y: auto;">
         </div>
         <button class="btn btn-secondary w-100 mt-3" onclick="closeBlockedListPopup()">Close</button>
       </div>
@@ -1462,20 +1461,33 @@ function getTempSelectedLists() {
               data: 'get-blocked-list',
               success: function (data) {
                 let block_students = data.blocked_students;
-                const div = popup.getElementsByTagName('div')[0];
+                const div = popup.querySelector('.blocked-list');
                 div.innerHTML = '';
 
+                if (!block_students.length) {
+                  const empty = document.createElement('p');
+                  empty.className = 'text-3 mb-0';
+                  empty.textContent = 'No students are blocked.';
+                  div.appendChild(empty);
+                }
                 for (let i = 0; i < block_students.length; i++) {
                   const student = block_students[i];
-                  const studentDiv = document.createElement('div');
-                  const studentBtn = document.createElement('a');
-                  studentBtn.setAttribute('class', 'btn');
-                  studentBtn.textContent = `${student.first_name || ''} ${student.last_name || ''}`.trim();
-                  studentBtn.addEventListener('click', function() {
-                    unblock(student.id, studentBtn);
+                  const row = document.createElement('div');
+                  row.className = 'blocked-row';
+                  const name = document.createElement('span');
+                  name.className = 'blocked-name';
+                  name.textContent = `${student.first_name || ''} ${student.last_name || ''}`.trim();
+                  const unblockBtn = document.createElement('button');
+                  unblockBtn.type = 'button';
+                  unblockBtn.className = 'btn btn-outline-secondary btn-sm';
+                  unblockBtn.textContent = 'Unblock';
+                  unblockBtn.setAttribute('aria-label', `Unblock ${name.textContent}`);
+                  unblockBtn.addEventListener('click', function() {
+                    unblock(student.id, row, name.textContent);
                   });
-                  studentDiv.appendChild(studentBtn);
-                  div.appendChild(studentDiv);
+                  row.appendChild(name);
+                  row.appendChild(unblockBtn);
+                  div.appendChild(row);
                 }
 
                 popup.style.display = 'block';
@@ -1483,9 +1495,8 @@ function getTempSelectedLists() {
             });
           }
 
-          function unblock(id, e) {
-            let parent = e.parentNode;
-            if (!confirm(`Are you sure you want to unblock ${e.textContent}?`)) return;
+          function unblock(id, row, studentName) {
+            if (!confirm(`Are you sure you want to unblock ${studentName}?`)) return;
 
             $.ajax({
               url: '/message/instructor/',
@@ -1495,7 +1506,11 @@ function getTempSelectedLists() {
               },
               data: { "unblock-user": id },
               success: function (response) {
-                parent.parentNode.removeChild(parent);
+                const list = row.parentNode;
+                row.remove();
+                if (list && !list.querySelector('.blocked-row')) {
+                  list.innerHTML = '<p class="text-3 mb-0">No students are blocked.</p>';
+                }
               },
               error: function (error) {
                 console.error("Error sending message:", error);

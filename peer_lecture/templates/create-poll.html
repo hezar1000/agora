@@ -67,7 +67,7 @@ input.placeholder-text,
 
             <fieldset>
                 <input name="id" type="hidden" value="{{ lecture.lecture_id }}">
-                <input name="saved-poll-id" type="hidden" value="{{ edit_poll.poll_id }}">
+                <input name="saved-poll-id" type="hidden" value="{{ edit_poll.poll_id|default_if_none:'' }}">
                 <legend>Poll Display</legend>
                 <div id="poll-editor"></div>
                 <input type="hidden" id="poll-data" name="poll-data">

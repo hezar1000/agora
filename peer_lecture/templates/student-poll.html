@@ -11,13 +11,16 @@
 
 <div style="margin: 10px;">
 
-  {# 1) DO NOT render live poll unless show_live_poll is true (Agora launch) #}
+  {# 1) The running poll: on the lecture screen (?start-poll=true) and the Polls page #}
   {% if poll and show_live_poll %}
     <h3>Polling</h3>
     {% include "view-poll-student.html" %}
   {% endif %}
 
   {# 2) Results (when a poll just ended). Pass embedded so we can hide the button when inside Agora #}
+  {% if stopped_poll and not results %}
+    <p class="poll-stopped" role="status"><strong>The poll has ended.</strong>{% if stopped_poll.dont_save_answer %} Your instructor recorded participation only.{% endif %}</p>
+  {% endif %}
   {% if results %}
     {% include "view-results.html" with embedded=embedded %}
   {% endif %}

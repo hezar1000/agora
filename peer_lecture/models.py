@@ -317,9 +317,15 @@ class Poll(models.Model):
         return poll
 
     def lastPoll(lecture_id):
-        poll = Poll.objects.filter(
-            lecture_id=lecture_id).order_by('-end_time').first()
-        return poll
+        """The lecture's most recently stopped poll.
+
+        Only stopped ones: sorting on end_time alone put a running poll
+        (end_time NULL) first under Postgres and last under SQLite.
+        """
+        return Poll.objects.filter(
+            lecture_id=lecture_id,
+            end_time__isnull=False,
+        ).order_by('-end_time').first()
     
     def getSavedPolls(course_id, is_student = False):
         polls_orig = Poll.objects.filter(

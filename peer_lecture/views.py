@@ -259,6 +259,34 @@ def _start_poll_for_course(
 
 
 
+def _word_count_limits(min_value, max_value):
+    """A text poll's word limits: at least 1, at most 1000, max >= min."""
+    try:
+        min_words = max(1, int(min_value))
+    except (TypeError, ValueError):
+        min_words = 1
+    try:
+        max_words = min(1000, max(1, int(max_value)))
+    except (TypeError, ValueError):
+        max_words = 50
+    return min_words, max(max_words, min_words)
+
+
+def _stopped_poll_context(poll, course, *, user=None):
+    """What a page shows once ``poll`` has stopped.
+
+    ``results`` is None for a poll that saved only participation; the
+    participant count is shown either way, so stopping such a poll no longer
+    lands on an empty page.
+    """
+    return {
+        "results": Poll.getResults(poll.pk, user=user, course_timezone=course.course_timezone),
+        "poll_type": poll.poll_type,
+        "stopped_poll": poll,
+        "participant_count": PollResult.objects.filter(poll=poll).count(),
+    }
+
+
 def get_poll_input(request):
     saved_poll_id = request.POST.get('saved-poll-id')
     poll_title = (request.POST.get('poll-title') or "Untitled Poll").strip()[:200]
@@ -273,17 +301,10 @@ def get_poll_input(request):
     min_word_count = 1
     max_word_count = 50
     if poll_type == 'text':
-        try:
-            min_word_count = max(1, int(request.POST.get('text-min-words', 1)))
-        except (ValueError, TypeError):
-            min_word_count = 1
-        try:
-            max_word_count = min(1000, max(1, int(request.POST.get('text-max-words', 50))))
-        except (ValueError, TypeError):
-            max_word_count = 50
-        # Ensure max >= min
-        if max_word_count < min_word_count:
-            max_word_count = min_word_count
+        min_word_count, max_word_count = _word_count_limits(
+            request.POST.get('text-min-words', 1),
+            request.POST.get('text-max-words', 50),
+        )
     
     if poll_type == 'list':
         answer = request.POST.get('target-list')
@@ -436,6 +457,8 @@ class PollViews:
                 "poll_type": poll.poll_type,
                 "is_visible_to_students": poll.is_visible_to_students,
                 "enforce_one_answer": poll.enforce_one_answer,
+                "min_word_count": poll.min_word_count,
+                "max_word_count": poll.max_word_count,
             })
         return JsonResponse({"polls": polls_list}, safe=False)
     
@@ -489,6 +512,12 @@ class PollViews:
                     poll_text = poll_data.get('poll_data')
                     answer_opts_str = poll_data.get('answer_options')
                     is_visible = poll_data.get('is_visible_to_students') is True
+                    # Files exported before the word limits were included
+                    # fall back to the defaults.
+                    min_word_count, max_word_count = _word_count_limits(
+                        poll_data.get('min_word_count', 1),
+                        poll_data.get('max_word_count', 50),
+                    )
 
                     answer_options_list = parse_answer_options(answer_opts_str)
                     answer_options_list = [
@@ -511,7 +540,9 @@ class PollViews:
                         dont_save_answer=no_answers,
                         poll_type=poll_type,
                         enforce_one_answer=poll_enforcement,
-                        is_visible_to_students=is_visible
+                        is_visible_to_students=is_visible,
+                        min_word_count=min_word_count,
+                        max_word_count=max_word_count,
                     )
                     
                     new_poll.save()
@@ -905,51 +936,45 @@ class PollViews:
                     archived=False,
                 )
 
-                newPoll = Poll.create(poll.answer, poll.dont_save_answer, poll.title + " (copy)", course_id, poll_type=poll.poll_type, enforce_one_answer=poll.enforce_one_answer, min_word_count=poll.min_word_count, max_word_count=poll.max_word_count)
-                newPoll = Poll.saveAnswerOptions(newPoll.pk, parse_answer_options(poll.answer_options))
-                newPoll = Poll.savePollText(newPoll.pk, poll.poll_data)
-
+                # The copy exists only in the editor until it is saved: no
+                # poll_id, so Save creates it and Cancel leaves nothing behind.
                 data['edit_poll'] = {
-                    "poll_id": newPoll.pk,
-                    "poll_data": newPoll.safe_poll_data,
-                    "title": newPoll.title,
-                    "answer_options": parse_answer_options(newPoll.answer_options),
-                    "answer": newPoll.answer,
-                    "poll_type": newPoll.poll_type,
-                    "dont_save_answer": newPoll.dont_save_answer,
-                    "enforce_one_answer": newPoll.enforce_one_answer,
-                    "min_word_count": newPoll.min_word_count if newPoll.poll_type == 'text' else 1,
-                    "max_word_count": newPoll.max_word_count if newPoll.poll_type == 'text' else 50,
+                    "poll_id": None,
+                    "poll_data": poll.safe_poll_data,
+                    "title": poll.title + " (copy)",
+                    "answer_options": parse_answer_options(poll.answer_options),
+                    "answer": poll.answer,
+                    "poll_type": poll.poll_type,
+                    "dont_save_answer": poll.dont_save_answer,
+                    "enforce_one_answer": poll.enforce_one_answer,
+                    "min_word_count": poll.min_word_count if poll.poll_type == 'text' else 1,
+                    "max_word_count": poll.max_word_count if poll.poll_type == 'text' else 50,
                 }
-                
+
                 data['create_poll'] = True
-                
+
                 return render(request, 'instructor-poll.html', data)
 
             elif 'stop-poll' in request.POST:
-                lecture = Lecture.objects.filter(
-                    course_id=course_id,
-                    end_time__isnull=True,
-                ).first()
-
                 if data.get("poll"):
-                    poll = data["poll"]
+                    # Close it before telling the students: their pages fetch
+                    # the lecture's last stopped poll as soon as they hear.
+                    poll = Poll.endPoll(data["poll"].pk, timezone.now())
                     _broadcast(course_id, auth_id, "stop-poll", poll.pk)
-                    poll = Poll.endPoll(poll.pk, timezone.now())
-
-                    results = Poll.getResults(poll.pk, user=None, course_timezone=course.course_timezone)
-                    data["results"] = results
-                    data["poll_type"] = poll.poll_type
-                    data["poll"] = None
+                else:
+                    # Already stopped (a second click, another instructor, or
+                    # the lecture ending): show that poll's results anyway.
+                    poll = Poll.lastPoll(lecture.pk) if lecture else None
+                data["poll"] = None
+                if poll:
+                    data.update(_stopped_poll_context(poll, course))
 
                 return render(request, 'instructor-poll.html', data)
         
         elif 'stop-poll' in request.GET:
             last_poll = Poll.lastPoll(lecture.pk) if lecture else None
             if last_poll:
-                results = Poll.getResults(last_poll.pk, user=None, course_timezone=course.course_timezone)
-                data["results"] = results
-                data["poll_type"] = last_poll.poll_type
+                data.update(_stopped_poll_context(last_poll, course))
 
             return render(request, 'instructor-poll.html', data)
 
@@ -993,8 +1018,10 @@ class PollViews:
             "MEDIA_URL": settings.MEDIA_URL,
             "is_student": True,
             "embedded": embedded,
-            # Only show the live poll UI when explicitly launched by Agora with ?start-poll=true
-            "show_live_poll": ("start-poll" in request.GET),
+            # The lecture screen opens the poll with ?start-poll=true. The
+            # Polls page loads this page plain (embedded is False) and shows
+            # the running poll too; it used to show nothing at all there.
+            "show_live_poll": ("start-poll" in request.GET) or not embedded,
         }
 
         lecture = Lecture.objects.filter(course_id=course_id, end_time__isnull=True).first()
@@ -1104,10 +1131,8 @@ class PollViews:
             if 'stop-poll' in request.GET and lecture:
                 last_poll = Poll.lastPoll(lecture.pk)
                 if last_poll:
-                    # Get course timezone
-                    # Student view - only show their own text response (pass request.user)
-                    data["results"] = Poll.getResults(last_poll.pk, user=request.user, course_timezone=course.course_timezone)
-                    data["poll_type"] = last_poll.poll_type
+                    # Student view: only their own text response.
+                    data.update(_stopped_poll_context(last_poll, course, user=request.user))
 
         return render(request, 'student-poll.html', data)
         

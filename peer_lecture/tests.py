@@ -562,3 +562,165 @@ class StudentPollSubmitTests(SimpleTestCase):
 
     def test_no_handler_posts_on_a_label_click(self):
         self.assertNotIn("event.target.tagName !== 'LABEL'", self.choice_script)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class PollWorkflowFixTests(TestCase):
+    """The first round of fixes from the polling review."""
+
+    def setUp(self):
+        self.instructor = User.objects.create_user("inst", password="pw")
+        self.ta = User.objects.create_user("ta", password="pw")
+        self.student = User.objects.create_user(
+            "stud", password="pw", first_name="Stu", last_name="Dent"
+        )
+        self.course = make_course("Polls")
+        for user, role in (
+            (self.instructor, "instructor"),
+            (self.ta, "ta"),
+            (self.student, "student"),
+        ):
+            CourseMember.objects.create(course=self.course, user=user, role=role)
+        self.lecture = Lecture.objects.create(course=self.course)
+        self.template = Poll.objects.create(
+            course=self.course,
+            title="Template",
+            answer=["A"],
+            answer_options=json.dumps(["A", "B"]),
+            dont_save_answer=False,
+            poll_type="iclicker",
+        )
+
+    def select_course(self, user):
+        self.client.force_login(user)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+
+    def run_poll(self, **fields):
+        values = dict(
+            course=self.course,
+            lecture=self.lecture,
+            duplicate_of=self.template,
+            title="Running",
+            answer=["A"],
+            answer_options=json.dumps(["A", "B"]),
+            dont_save_answer=False,
+            poll_type="iclicker",
+            start_time=timezone.now(),
+        )
+        values.update(fields)
+        return Poll.objects.create(**values)
+
+    # 1 -------------------------------------------------------------------
+    def test_the_polls_page_shows_a_running_poll_to_students(self):
+        poll = self.run_poll(title="Is this showing?")
+        self.select_course(self.student)
+        response = self.client.get(reverse("home:polling_student"))
+        self.assertContains(response, "Is this showing?")
+
+    def test_results_view_still_does_not_show_the_live_poll(self):
+        self.run_poll(title="Is this showing?")
+        self.select_course(self.student)
+        response = self.client.get(reverse("home:polling_student") + "?stop-poll=true")
+        self.assertNotContains(response, "Is this showing?")
+
+    # 2 -------------------------------------------------------------------
+    def test_last_poll_is_the_last_stopped_one_never_a_running_one(self):
+        earlier = self.run_poll(title="Earlier", end_time=timezone.now())
+        self.run_poll(title="Running")
+        self.assertEqual(Poll.lastPoll(self.lecture.pk), earlier)
+
+    def test_stop_poll_closes_the_poll_before_telling_students(self):
+        poll = self.run_poll()
+        self.select_course(self.instructor)
+        seen = []
+        from peer_lecture import views
+
+        original = views._broadcast
+
+        def spy(course_id, sender, key, value=None):
+            if key == "stop-poll":
+                seen.append(Poll.objects.get(pk=value).end_time)
+            return original(course_id, sender, key, value)
+
+        views._broadcast = spy
+        try:
+            self.client.post(reverse("home:polling_instructor"), {"stop-poll": ""})
+        finally:
+            views._broadcast = original
+        self.assertEqual(len(seen), 1)
+        self.assertIsNotNone(seen[0])
+
+    # 3 -------------------------------------------------------------------
+    def test_stopping_a_participation_only_poll_says_how_many_responded(self):
+        poll = self.run_poll(dont_save_answer=True)
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=[])
+        self.select_course(self.instructor)
+        response = self.client.post(reverse("home:polling_instructor"), {"stop-poll": ""})
+        self.assertContains(response, "Poll stopped.")
+        self.assertContains(response, "1 student responded")
+        self.assertContains(response, "saved participation only")
+
+    def test_a_second_stop_click_still_shows_the_results(self):
+        self.run_poll(end_time=timezone.now())
+        self.select_course(self.instructor)
+        response = self.client.post(reverse("home:polling_instructor"), {"stop-poll": ""})
+        self.assertContains(response, "Poll stopped.")
+        self.assertContains(response, "Poll Results")
+
+    # 4 -------------------------------------------------------------------
+    def test_word_limits_survive_a_download_and_upload(self):
+        self.template.poll_type = "text"
+        self.template.answer_options = json.dumps([])
+        self.template.min_word_count = 5
+        self.template.max_word_count = 120
+        self.template.save()
+        self.select_course(self.instructor)
+        exported = self.client.get(reverse("home:download_all_polls_json")).json()
+        self.assertEqual(exported["polls"][0]["min_word_count"], 5)
+        self.assertEqual(exported["polls"][0]["max_word_count"], 120)
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        upload = SimpleUploadedFile(
+            "polls.json", json.dumps(exported).encode(), content_type="application/json"
+        )
+        response = self.client.post(reverse("home:upload_all_polls_json"), {"polls_file": upload})
+        self.assertEqual(response.status_code, 200, response.content)
+        imported = Poll.objects.exclude(pk=self.template.pk).get(duplicate_of__isnull=True)
+        self.assertEqual((imported.min_word_count, imported.max_word_count), (5, 120))
+
+    def test_an_old_export_without_word_limits_imports_with_the_defaults(self):
+        self.select_course(self.instructor)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        payload = {"polls": [{"title": "Old", "poll_type": "text", "answer_options": "[]"}]}
+        upload = SimpleUploadedFile("polls.json", json.dumps(payload).encode())
+        self.client.post(reverse("home:upload_all_polls_json"), {"polls_file": upload})
+        imported = Poll.objects.get(title="Old")
+        self.assertEqual((imported.min_word_count, imported.max_word_count), (1, 50))
+
+    # 5 -------------------------------------------------------------------
+    def test_duplicate_saves_nothing_until_the_copy_is_saved(self):
+        self.select_course(self.instructor)
+        before = Poll.objects.count()
+        response = self.client.post(
+            reverse("home:polling_instructor"),
+            {"clone-poll": "", "saved-poll-id": self.template.pk},
+        )
+        self.assertEqual(Poll.objects.count(), before)
+        self.assertContains(response, "Template (copy)")
+        self.assertContains(response, 'name="saved-poll-id" type="hidden" value=""')
+
+    # 6 -------------------------------------------------------------------
+    def test_a_ta_sees_who_wrote_each_text_response(self):
+        poll = self.run_poll(
+            poll_type="text", answer_options=json.dumps([]), end_time=timezone.now()
+        )
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["hello"])
+        self.select_course(self.ta)
+        response = self.client.get(reverse("home:polling_instructor") + "?stop-poll=true")
+        self.assertContains(response, "<th>Student</th>", html=False)
+        self.assertContains(response, "Stu Dent")
+        self.assertNotContains(response, "Your Response")
+        # The export behind Download Results is instructor-only.
+        self.assertNotContains(response, 'id="download-results"')

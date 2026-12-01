@@ -31,6 +31,8 @@
       {% if results.poll_type != "text" %}
       <a id="download-graph" href="" class="btn btn-warning">Download Graph</a>
       {% endif %}
+    {% endif %}
+    {% if course_member.is_staff or request.user.is_superuser %}
       {% if results.poll_type == "list" %}
       <form method="post" id="move-hands-form">
             {% csrf_token %}
@@ -49,7 +51,7 @@
 
   {% if results.poll_type == 'text' %}
   <div id="text-poll-results" style="margin-top: 20px;">
-    {% if course_member.is_instructor or request.user.is_superuser %}
+    {% if course_member.is_staff or request.user.is_superuser %}
       <h4>Text Responses ({{ results.responses|length }} total)</h4>
     {% else %}
       <h4>Your Response</h4>
@@ -59,7 +61,7 @@
         <table class="table table-striped">
           <thead>
             <tr>
-              {% if course_member.is_instructor or request.user.is_superuser %}
+              {% if course_member.is_staff or request.user.is_superuser %}
                 <th>Student</th>
               {% endif %}
               <th>Response</th>
@@ -69,7 +71,7 @@
           <tbody>
             {% for response in results.responses %}
             <tr>
-              {% if course_member.is_instructor or request.user.is_superuser %}
+              {% if course_member.is_staff or request.user.is_superuser %}
                 <td>{{ response.user_name }}</td>
               {% endif %}
               <td style="word-wrap: break-word; word-break: break-word; max-width: 400px;">{{ response.answer }}</td>
@@ -83,7 +85,7 @@
           </tbody>
         </table>
       {% else %}
-        <p>{% if course_member.is_instructor or request.user.is_superuser %}No responses yet.{% else %}You haven't submitted a response yet.{% endif %}</p>
+        <p>{% if course_member.is_staff or request.user.is_superuser %}No responses yet.{% else %}You haven't submitted a response yet.{% endif %}</p>
       {% endif %}
     </div>
   </div>
@@ -94,7 +96,7 @@
   {% if poll and poll.poll_type == 'text' and not results %}
   {# Show text poll results section during running poll (before stop) #}
   <div id="text-poll-results" style="margin-top: 20px;">
-    {% if course_member.is_instructor or request.user.is_superuser %}
+    {% if course_member.is_staff or request.user.is_superuser %}
       <h4>Text Responses (0 total)</h4>
     {% else %}
       <h4>Your Response</h4>
@@ -103,7 +105,7 @@
       <table class="table table-striped">
         <thead>
           <tr>
-            {% if course_member.is_instructor or request.user.is_superuser %}
+            {% if course_member.is_staff or request.user.is_superuser %}
               <th>Student</th>
             {% endif %}
             <th>Response</th>
@@ -112,8 +114,8 @@
         </thead>
         <tbody>
           <tr>
-            <td colspan="{% if course_member.is_instructor or request.user.is_superuser %}3{% else %}2{% endif %}">
-              {% if course_member.is_instructor or request.user.is_superuser %}No responses yet.{% else %}You haven't submitted a response yet.{% endif %}
+            <td colspan="{% if course_member.is_staff or request.user.is_superuser %}3{% else %}2{% endif %}">
+              {% if course_member.is_staff or request.user.is_superuser %}No responses yet.{% else %}You haven't submitted a response yet.{% endif %}
             </td>
           </tr>
         </tbody>
@@ -296,7 +298,7 @@ success: data => {
     const textResultsDiv = document.getElementById('text-poll-results');
     if (!textResultsDiv) return;
     
-    const isInstructor = {{ course_member.is_instructor|yesno:"true,false" }} || {{ request.user.is_superuser|yesno:"true,false" }};
+    const isInstructor = {{ course_member.is_staff|yesno:"true,false" }} || {{ request.user.is_superuser|yesno:"true,false" }};
     const tbody = textResultsDiv.querySelector('tbody');
     const heading = textResultsDiv.querySelector('h4');
     
@@ -355,7 +357,7 @@ success: data => {
 
 
 {% if results.poll_type != 'text' %}
-{% if course_member.is_instructor %}
+{% if course_member.is_staff or request.user.is_superuser %}
 <div id="instructor-canvas-container">
     <canvas id="horizontal-bar-chart"></canvas>
 </div>

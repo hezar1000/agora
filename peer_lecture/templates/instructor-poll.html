@@ -23,6 +23,12 @@
 
 {% block content %}
 
+    {% if stopped_poll %}
+        <div class="poll-stopped" role="status">
+            <strong>Poll stopped.</strong>
+            {{ participant_count }} student{{ participant_count|pluralize }} responded{% if stopped_poll.dont_save_answer %}; this poll saved participation only, so there are no answers to show{% endif %}.
+        </div>
+    {% endif %}
     {% if results %}
         {% include "view-results.html" %}
     {% endif %}

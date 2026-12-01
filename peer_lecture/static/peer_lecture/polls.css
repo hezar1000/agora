@@ -201,3 +201,7 @@ input:checked + .slider:before { transform: translateX(18px); }
 [data-bs-theme="dark"] .ql-snow .ql-fill { fill: var(--agora-text-2); }
 [data-bs-theme="dark"] .ql-snow .ql-picker { color: var(--agora-text-2); }
 [data-bs-theme="dark"] .ql-snow .ql-picker-options { background: var(--agora-surface); }
+
+/* Shown once a poll stops: how many responded, and why there is no chart
+   when the poll saved participation only. */
+.poll-stopped { margin: 0 0 .75rem; padding: .6rem .9rem; background: var(--agora-surface-2); border: 1px solid var(--agora-border); border-radius: var(--agora-radius); color: var(--agora-text); }

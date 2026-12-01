@@ -984,6 +984,10 @@ class PollViews:
             
             # Instructor view - show all responses (pass None)
             results_dict = Poll.getResults(poll_id, user=None, course_timezone=course.course_timezone)
+            if results_dict and poll.end_time is None:
+                # The live chart is often on the projector: the correct
+                # answer is shown only once the poll has stopped.
+                results_dict = {**results_dict, "answer": []}
             
             # New logic to count unique participants
             participant_count = PollResult.objects.filter(poll=poll).count()

@@ -564,9 +564,8 @@ class StudentPollSubmitTests(SimpleTestCase):
         self.assertNotIn("event.target.tagName !== 'LABEL'", self.choice_script)
 
 
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
-class PollWorkflowFixTests(TestCase):
-    """The first round of fixes from the polling review."""
+class PollFixtures(TestCase):
+    """A course with an instructor, a TA, a student and one saved poll."""
 
     def setUp(self):
         self.instructor = User.objects.create_user("inst", password="pw")
@@ -611,6 +610,11 @@ class PollWorkflowFixTests(TestCase):
         )
         values.update(fields)
         return Poll.objects.create(**values)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class PollWorkflowFixTests(PollFixtures):
+    """The first round of fixes from the polling review."""
 
     # 1 -------------------------------------------------------------------
     def test_the_polls_page_shows_a_running_poll_to_students(self):
@@ -719,8 +723,69 @@ class PollWorkflowFixTests(TestCase):
         PollResult.objects.create(poll=poll, auth_user=self.student, answer=["hello"])
         self.select_course(self.ta)
         response = self.client.get(reverse("home:polling_instructor") + "?stop-poll=true")
-        self.assertContains(response, "<th>Student</th>", html=False)
+        self.assertContains(response, 'class="poll-name-col">Student</th>')
         self.assertContains(response, "Stu Dent")
         self.assertNotContains(response, "Your Response")
         # The export behind Download Results is instructor-only.
         self.assertNotContains(response, 'id="download-results"')
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class LivePollProjectorTests(PollFixtures):
+    """The second round: a live poll is safe to project, and updates at once."""
+
+    def live_results(self, poll):
+        return self.client.get(
+            reverse("home:polling_instructor"), {"update-results": poll.pk}
+        ).json()
+
+    # 7 -------------------------------------------------------------------
+    def test_live_results_hold_back_the_correct_answer(self):
+        poll = self.run_poll()
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["A"])
+        self.select_course(self.instructor)
+        data = self.live_results(poll)
+        self.assertEqual(data["counts"]["results"], {"A": 1, "B": 0})
+        self.assertEqual(data["counts"]["answer"], [])
+
+    def test_the_correct_answer_appears_once_the_poll_stops(self):
+        poll = self.run_poll(end_time=timezone.now())
+        self.select_course(self.instructor)
+        self.assertEqual(self.live_results(poll)["counts"]["answer"], ["A"])
+
+    # 8 -------------------------------------------------------------------
+    def test_text_response_names_start_hidden_with_a_toggle(self):
+        poll = self.run_poll(
+            poll_type="text", answer_options=json.dumps([]), end_time=timezone.now()
+        )
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["hi"])
+        self.select_course(self.instructor)
+        response = self.client.get(reverse("home:polling_instructor") + "?stop-poll=true")
+        self.assertContains(response, 'id="text-poll-results" class="names-hidden"')
+        self.assertContains(response, 'class="poll-name-col">Stu Dent<')
+        self.assertContains(response, "poll-names-toggle")
+
+    def test_students_get_no_names_toggle(self):
+        poll = self.run_poll(
+            poll_type="text", answer_options=json.dumps([]), end_time=timezone.now()
+        )
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["hi"])
+        self.select_course(self.student)
+        response = self.client.get(reverse("home:polling_student") + "?stop-poll=true")
+        self.assertNotContains(response, 'btn-sm poll-names-toggle"')
+
+    # 9 -------------------------------------------------------------------
+    def test_a_running_poll_page_refreshes_on_each_answer(self):
+        self.run_poll()
+        self.select_course(self.instructor)
+        page = self.client.get(reverse("home:polling_instructor")).content.decode()
+        self.assertIn("window.refreshPollResults = function", page)
+        self.assertIn("return $.ajax({", page)  # so a refresh knows when it is done
+
+        from pathlib import Path
+        polls_page = (
+            Path(__file__).resolve().parent.parent
+            / "peer_course" / "templates" / "polls.html"
+        ).read_text()
+        self.assertIn("case 'poll-updated':", polls_page)
+        self.assertIn("poll_board.refreshPollResults()", polls_page)

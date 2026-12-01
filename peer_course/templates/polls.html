@@ -45,6 +45,12 @@
             case 'stop-poll':
                 if (poll_board) poll_board.location.href += '?stop-poll=true';
                 break;
+            case 'poll-updated':
+                // A student answered: refresh the live results now.
+                if (poll_board && typeof poll_board.refreshPollResults === 'function') {
+                    poll_board.refreshPollResults();
+                }
+                break;
             default:
                 break;
         }

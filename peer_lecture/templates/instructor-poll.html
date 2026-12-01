@@ -57,10 +57,25 @@
     {% include "view-results.html" %}
 
     <script>
-        // Fetch once straight away: setInterval waits a full period before
-        // its first run, which left the results empty for two seconds.
-        update_poll_runner();
-        update_poll = setInterval(update_poll_runner, 2000);
+        // Results refresh the moment a student answers: the Polls page hears
+        // each answer over its WebSocket and calls refreshPollResults().
+        // Requests are coalesced -- one in flight, at most one queued -- so a
+        // burst of answers costs two requests, not one per student. The
+        // timer is only a backup for a missed message.
+        (function () {
+            let inFlight = false;
+            let queued = false;
+            window.refreshPollResults = function () {
+                if (inFlight) { queued = true; return; }
+                inFlight = true;
+                update_poll_runner().always(function () {
+                    inFlight = false;
+                    if (queued) { queued = false; window.refreshPollResults(); }
+                });
+            };
+        })();
+        refreshPollResults();
+        update_poll = setInterval(refreshPollResults, 5000);
     </script>
     {% endif %}
 

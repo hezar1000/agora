@@ -50,9 +50,12 @@
   {% if results %}
 
   {% if results.poll_type == 'text' %}
-  <div id="text-poll-results" style="margin-top: 20px;">
+  <div id="text-poll-results" class="names-hidden" style="margin-top: 20px;">
     {% if course_member.is_staff or request.user.is_superuser %}
-      <h4>Text Responses ({{ results.responses|length }} total)</h4>
+      <div class="poll-text-head">
+        <h4>Text Responses ({{ results.responses|length }} total)</h4>
+        <button type="button" class="btn btn-success btn-sm poll-names-toggle" aria-pressed="false">Show names</button>
+      </div>
     {% else %}
       <h4>Your Response</h4>
     {% endif %}
@@ -62,7 +65,7 @@
           <thead>
             <tr>
               {% if course_member.is_staff or request.user.is_superuser %}
-                <th>Student</th>
+                <th class="poll-name-col">Student</th>
               {% endif %}
               <th>Response</th>
               <th>Time</th>
@@ -72,7 +75,7 @@
             {% for response in results.responses %}
             <tr>
               {% if course_member.is_staff or request.user.is_superuser %}
-                <td>{{ response.user_name }}</td>
+                <td class="poll-name-col">{{ response.user_name }}</td>
               {% endif %}
               <td style="word-wrap: break-word; word-break: break-word; max-width: 400px;">{{ response.answer }}</td>
               <td>
@@ -95,9 +98,12 @@
   
   {% if poll and poll.poll_type == 'text' and not results %}
   {# Show text poll results section during running poll (before stop) #}
-  <div id="text-poll-results" style="margin-top: 20px;">
+  <div id="text-poll-results" class="names-hidden" style="margin-top: 20px;">
     {% if course_member.is_staff or request.user.is_superuser %}
-      <h4>Text Responses (0 total)</h4>
+      <div class="poll-text-head">
+        <h4>Text Responses (0 total)</h4>
+        <button type="button" class="btn btn-success btn-sm poll-names-toggle" aria-pressed="false">Show names</button>
+      </div>
     {% else %}
       <h4>Your Response</h4>
     {% endif %}
@@ -106,7 +112,7 @@
         <thead>
           <tr>
             {% if course_member.is_staff or request.user.is_superuser %}
-              <th>Student</th>
+              <th class="poll-name-col">Student</th>
             {% endif %}
             <th>Response</th>
             <th>Time</th>
@@ -137,6 +143,29 @@
   {% endif %}
 </div>
 
+
+<script>
+  // Text responses hide who wrote them until the instructor asks: the
+  // screen is often on the projector. The choice is remembered per browser.
+  (function () {
+    const box = document.getElementById('text-poll-results');
+    const btn = box && box.querySelector('.poll-names-toggle');
+    if (!btn) return;
+    let show = false;
+    try { show = localStorage.getItem('agora-poll-show-names') === '1'; } catch (e) {}
+    function apply() {
+      box.classList.toggle('names-hidden', !show);
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      btn.textContent = show ? 'Hide names' : 'Show names';
+    }
+    btn.addEventListener('click', function () {
+      show = !show;
+      try { localStorage.setItem('agora-poll-show-names', show ? '1' : '0'); } catch (e) {}
+      apply();
+    });
+    apply();
+  })();
+</script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -269,7 +298,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // If you keep the live updater, it will now also color correctly
   let update_poll_runner = () => {
-    $.ajax({
+    return $.ajax({
       type: 'GET',
       data: { 'update-results': "{{ poll.pk }}" },
 success: data => {
@@ -319,6 +348,7 @@ success: data => {
         
         if (isInstructor) {
           const studentCell = document.createElement('td');
+          studentCell.className = 'poll-name-col';
           studentCell.textContent = response.user_name || 'Unknown';
           row.appendChild(studentCell);
         }

@@ -205,3 +205,8 @@ input:checked + .slider:before { transform: translateX(18px); }
 /* Shown once a poll stops: how many responded, and why there is no chart
    when the poll saved participation only. */
 .poll-stopped { margin: 0 0 .75rem; padding: .6rem .9rem; background: var(--agora-surface-2); border: 1px solid var(--agora-border); border-radius: var(--agora-radius); color: var(--agora-text); }
+
+/* Text-poll responses: names hidden until the instructor shows them. */
+.poll-text-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.poll-text-head h4 { margin: 0; }
+.names-hidden .poll-name-col { display: none; }

@@ -197,13 +197,15 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(data => {
                 if (data.status === 'success') {
                     if (window.parent && typeof window.parent.count_hands_up === 'function') {
+                        // Already on the lecture screen: refresh its queue.
                         window.parent.count_hands_up("false");
+                        closeResults();
                     } else {
-                        console.error("FAILURE: Could not find the count_hands_up function on the parent page.");
+                        // From the Polls page: go to the lecture screen, where
+                        // the moved students can be called on.
+                        moveHandsBtn.textContent = 'Opening the lecture screen...';
+                        window.top.location.href = "{% url 'peer_home:agora_dash' %}";
                     }
-                    
-                    closeResults();
-
                 } else {
                     agoraAlert('An error occurred. Please try again.', { title: 'Something went wrong' });
                     moveHandsBtn.disabled = false;

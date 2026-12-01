@@ -14,7 +14,8 @@
  * screen rather than inside a small panel.
  *
  * Forms: <form data-confirm="Remove this user?" data-confirm-label="Remove"
- * data-confirm-danger> asks first and submits only on confirmation.
+ * data-confirm-danger> asks first and submits only on confirmation. The same
+ * attributes on one submit button ask only when that button is pressed.
  *
  * agoraAlert(message, options) -> Promise<void>
  *
@@ -119,16 +120,23 @@
 
   document.addEventListener("submit", function (event) {
     var form = event.target;
-    if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-confirm")) return;
-    if (form.dataset.confirmed === "yes") return;
+    if (!(form instanceof HTMLFormElement)) return;
+    var submitter = event.submitter || null;
+    var source = submitter && submitter.hasAttribute("data-confirm") ? submitter
+      : form.hasAttribute("data-confirm") ? form : null;
+    if (!source) return;
+    if (form.dataset.confirmed === "yes") { delete form.dataset.confirmed; return; }
     event.preventDefault();
-    window.agoraConfirm(form.dataset.confirm, {
-      confirmLabel: form.dataset.confirmLabel,
-      danger: form.hasAttribute("data-confirm-danger"),
+    window.agoraConfirm(source.dataset.confirm, {
+      confirmLabel: source.dataset.confirmLabel,
+      danger: source.hasAttribute("data-confirm-danger"),
     }).then(function (confirmed) {
       if (!confirmed) return;
       form.dataset.confirmed = "yes";
-      form.submit();
+      // requestSubmit keeps the pressed button's name in the post, which
+      // views such as the saved-polls list use to tell the actions apart.
+      if (submitter && form.requestSubmit) form.requestSubmit(submitter);
+      else form.submit();
     });
   }, true);
 })();

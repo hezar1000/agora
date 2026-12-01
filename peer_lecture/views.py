@@ -287,6 +287,30 @@ def _stopped_poll_context(poll, course, *, user=None):
     }
 
 
+def _results_payload(poll, course, *, user=None):
+    """Results plus participant count, as the live view and the JSON API
+    return them. While the poll runs the correct answer is left out: the
+    live chart is often on the projector."""
+    results = Poll.getResults(poll.pk, user=user, course_timezone=course.course_timezone)
+    if results and poll.end_time is None:
+        results = {**results, "answer": []}
+    return {
+        "counts": results,
+        "participant_count": PollResult.objects.filter(poll=poll).count(),
+    }
+
+
+def _results_viewer(request, course_member, poll):
+    """None for staff (everyone's answers); the student themself otherwise."""
+    if request.user.is_superuser or (
+        course_member is not None and course_member.role in {"instructor", "ta"}
+    ):
+        return None
+    if not _student_may_view_poll(poll):
+        raise PermissionDenied("These poll results are not visible to students.")
+    return request.user
+
+
 def get_poll_input(request):
     saved_poll_id = request.POST.get('saved-poll-id')
     poll_title = (request.POST.get('poll-title') or "Untitled Poll").strip()[:200]
@@ -573,56 +597,20 @@ class PollViews:
     @login_required
     @require_GET
     def get_poll_results_json(request, poll_id):
-        # For API calls, determine if user is instructor/student
-        # If student, only show their own text responses
         course, course_member = _selected_course(request)
         poll = _poll_for_course(course.pk, poll_id)
-        course_id = course.pk
-        # If user is instructor/TA, show all responses (pass None)
-        # If user is student, only show their own (pass request.user)
-        if request.user.is_superuser or (
-            course_member is not None and course_member.role in {"instructor", "ta"}
-        ):
-            user = None  # Show all responses
-        else:
-            if not _student_may_view_poll(poll):
-                raise PermissionDenied("These poll results are not visible to students.")
-            user = request.user  # Show only student's own text response
-        results_dict = Poll.getResults(poll_id, user=user, course_timezone=course.course_timezone)
-        return JsonResponse(results_dict, safe=False)
+        user = _results_viewer(request, course_member, poll)
+        return JsonResponse(_results_payload(poll, course, user=user)["counts"], safe=False)
 
     @staticmethod
     @login_required
     @require_GET
     def get_poll_results_with_count_json(request, poll_id):
-        """
-        THIS IS THE NEW FUNCTION.
-        It returns the combined data structure with the participant count.
-        """
-        # For API calls, determine if user is instructor/student
-        # If student, only show their own text responses
+        """Results plus the participant count, as the live view returns them."""
         course, course_member = _selected_course(request)
         poll = _poll_for_course(course.pk, poll_id)
-        course_id = course.pk
-        # If user is instructor/TA, show all responses (pass None)
-        # If user is student, only show their own (pass request.user)
-        if request.user.is_superuser or (
-            course_member is not None and course_member.role in {"instructor", "ta"}
-        ):
-            user = None
-        else:
-            if not _student_may_view_poll(poll):
-                raise PermissionDenied("These poll results are not visible to students.")
-            user = request.user
-        results_dict = Poll.getResults(poll_id, user=user, course_timezone=course.course_timezone)
-        participant_count = PollResult.objects.filter(poll=poll).count()
-        
-        response_data = {
-            "counts": results_dict,
-            "participant_count": participant_count
-        }
-        
-        return JsonResponse(response_data, safe=False)
+        user = _results_viewer(request, course_member, poll)
+        return JsonResponse(_results_payload(poll, course, user=user), safe=False)
     @staticmethod
     @login_required
     def instructor(request):
@@ -774,6 +762,14 @@ class PollViews:
                         )
                         moved_count += 1
 
+                    # Open the four lists, as the enable-hand broadcasts below
+                    # tell every page they are: an instructor's hand field
+                    # means "this list is open". Hands moved into closed
+                    # lists could not be called on.
+                    CourseMember.objects.filter(
+                        course=locked_course, role="instructor",
+                    ).update(**{field: True for field in hand_fields.values()})
+
                     poll.hands_moved_at = timezone.now()
                     poll.save(update_fields=["hands_moved_at"])
 
@@ -816,6 +812,11 @@ class PollViews:
                     poll = Poll.saveAnswerOptions(poll.pk, answer_options)
                     poll = Poll.savePollText(poll.pk, poll_data)
 
+                # Back to the saved polls, where the poll just saved is,
+                # rather than to the empty Polling screen.
+                data['saved_polls'] = Poll.getSavedPolls(course_id)
+                data['view_saved_polls'] = True
+                data['saved_notice'] = poll.title
                 return render(request, 'instructor-poll.html', data)
 
             elif 'view-saved-polls' in request.POST:
@@ -979,26 +980,9 @@ class PollViews:
             return render(request, 'instructor-poll.html', data)
 
         elif 'update-results' in request.GET:
-            poll_id = request.GET.get('update-results')
-            poll = _poll_for_course(course_id, poll_id)
-            
-            # Instructor view - show all responses (pass None)
-            results_dict = Poll.getResults(poll_id, user=None, course_timezone=course.course_timezone)
-            if results_dict and poll.end_time is None:
-                # The live chart is often on the projector: the correct
-                # answer is shown only once the poll has stopped.
-                results_dict = {**results_dict, "answer": []}
-            
-            # New logic to count unique participants
-            participant_count = PollResult.objects.filter(poll=poll).count()
-            
-            # Combine them into a single response
-            response_data = {
-                "counts": results_dict,
-                "participant_count": participant_count
-            }
-            
-            return JsonResponse(response_data, safe=False)
+            poll = _poll_for_course(course_id, request.GET.get('update-results'))
+            # Staff only (this view requires it): everyone's answers.
+            return JsonResponse(_results_payload(poll, course), safe=False)
 
         else:
             return render(request, 'instructor-poll.html', data)
@@ -1121,7 +1105,9 @@ class PollViews:
 
                 # Broadcast that the poll results have been updated
                 _broadcast(course_id, auth_id, "poll-updated", poll_id)
-                return render(request, 'student-poll.html', data)
+                # The page reads only errors; rendering the whole poll page
+                # for every answer was wasted work during a busy poll.
+                return JsonResponse({"status": "ok", "answered": bool(answer)})
             
             
             

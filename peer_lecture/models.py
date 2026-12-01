@@ -252,7 +252,7 @@ class Poll(models.Model):
     poll_type = models.CharField(
         max_length=10, # Increased length for new values
         choices=[
-            ('iclicker', 'iClicker'),
+            ('iclicker', 'Multiple choice'),
             ('standard', 'Standard Likert'),
             ('numerical', 'Numerical'),
             ('list', 'Participation List'), # 'list' type is preserved
@@ -328,24 +328,22 @@ class Poll(models.Model):
         ).order_by('-end_time').first()
     
     def getSavedPolls(course_id, is_student = False):
+        # When each saved poll last ran, in the same query rather than one
+        # more per poll.
         polls_orig = Poll.objects.filter(
             duplicate_of__isnull=True,
             course_id=course_id,
             archived=False,
+        ).annotate(
+            most_recent_start_time=models.Max('poll__start_time'),
         ).order_by('title')
         if is_student:
             polls_orig = polls_orig.filter(is_visible_to_students=True)
         annotated_polls = []
         for poll in polls_orig:
-            most_recent_instance = Poll.objects.filter(
-                duplicate_of=poll.pk, 
-                start_time__isnull=False
-            ).order_by('-start_time').first()
-            poll.most_recent_start_time = most_recent_instance.start_time if most_recent_instance else None
             poll.answer_options = parse_answer_options(poll.answer_options)
-            
             annotated_polls.append(poll)
-        
+
         return annotated_polls
 
     def getResults(poll_id, user=None, course_timezone=None):
@@ -363,7 +361,9 @@ class Poll(models.Model):
         if dont_save_ans:
             return None
         else:
-            all_submissions = PollResult.objects.filter(poll_id=poll_id)
+            # Each text response shows its author's name: fetch the users
+            # with the results instead of one query per response.
+            all_submissions = PollResult.objects.filter(poll_id=poll_id).select_related('auth_user')
             correct_answers = poll.answer if isinstance(poll.answer, list) else []
 
             # Handle text polls differently - return individual responses

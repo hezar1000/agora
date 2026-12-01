@@ -789,3 +789,134 @@ class LivePollProjectorTests(PollFixtures):
         ).read_text()
         self.assertIn("case 'poll-updated':", polls_page)
         self.assertIn("poll_board.refreshPollResults()", polls_page)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class PollPolishTests(PollFixtures):
+    """The third round: confirmations, labels, saving, fewer queries."""
+
+    # 10 ------------------------------------------------------------------
+    def test_deleting_a_saved_poll_asks_first(self):
+        self.select_course(self.instructor)
+        response = self.client.post(reverse("home:polling_instructor"), {"view-saved-polls": ""})
+        self.assertContains(response, 'name="delete-poll"\n                            data-confirm=')
+        from pathlib import Path
+        script = (
+            Path(__file__).resolve().parent.parent
+            / "peer_home" / "static" / "js" / "agora-confirm.js"
+        ).read_text()
+        # The pressed button's name must survive the confirmation.
+        self.assertIn("form.requestSubmit(submitter)", script)
+
+    # 11 ------------------------------------------------------------------
+    def test_a_new_poll_has_no_shared_default_title(self):
+        self.select_course(self.instructor)
+        response = self.client.post(reverse("home:polling_instructor"), {"view-create-poll": ""})
+        self.assertNotContains(response, "quickpoll - default title")
+        self.assertContains(response, 'name="poll-title" value="" data-default-title')
+        self.assertContains(response, 'for="poll-mode-iclicker">Multiple choice</label>')
+
+    # 12 ------------------------------------------------------------------
+    def test_saving_a_poll_lands_on_the_saved_list(self):
+        self.select_course(self.instructor)
+        response = self.client.post(reverse("home:polling_instructor"), {
+            "save-poll": "", "poll-title": "Fresh", "pollMode": "iclicker",
+            "answer-option": ["A", "B"], "options-anonymity": "false",
+        })
+        self.assertContains(response, "<strong>Saved.</strong> “Fresh” is in your saved polls.")
+        self.assertContains(response, 'id="view-saved-polls"')
+
+    # 13 ------------------------------------------------------------------
+    def test_visibility_button_says_who_it_is_for(self):
+        self.select_course(self.instructor)
+        response = self.client.post(reverse("home:polling_instructor"), {"view-saved-polls": ""})
+        self.assertContains(response, "Hide from students")
+        self.assertNotContains(response, "Multiple choice")  # the editor is not on this page
+
+    def test_moving_hands_opens_the_four_lists(self):
+        poll = self.run_poll(
+            poll_type="list",
+            answer_options=json.dumps(["Green", "Blue", "Red", "Yellow"]),
+            end_time=timezone.now(),
+        )
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["Red"])
+        CourseSession.objects.create(
+            course=self.course,
+            session_date=timezone.localdate(),
+            start_time_pst=(timezone.localtime() - timedelta(minutes=5)).time(),
+            end_time_pst=(timezone.localtime() + timedelta(hours=1)).time(),
+        )
+        self.course.manual_override = True
+        self.course.save(update_fields=["manual_override"])
+        self.select_course(self.instructor)
+        response = self.client.post(reverse("home:polling_instructor"), {"move-hands": poll.pk})
+        self.assertEqual(response.json().get("status"), "success", response.content)
+        teacher = CourseMember.objects.get(course=self.course, user=self.instructor)
+        self.assertTrue(all([teacher.hand_up, teacher.hand_up_list_2,
+                             teacher.hand_up_list_3, teacher.hand_up_list_4]))
+
+    # 14 ------------------------------------------------------------------
+    def test_the_poll_editor_does_not_reload_shared_libraries(self):
+        self.select_course(self.instructor)
+        page = self.client.post(
+            reverse("home:polling_instructor"), {"view-create-poll": ""}
+        ).content.decode()
+        self.assertEqual(page.count("jquery.min.js"), 1)
+        self.assertEqual(page.count("bootstrap.bundle.min.js"), 1)
+        self.assertEqual(page.count("quilljs.com_1.3.6_quill.js"), 1)
+        self.assertEqual(page.count("<body>"), 0)
+
+    # 15 ------------------------------------------------------------------
+    def test_saved_polls_know_when_each_last_ran_in_one_query(self):
+        later = timezone.now()
+        self.run_poll(start_time=later - timedelta(days=2), end_time=later - timedelta(days=2))
+        self.run_poll(start_time=later, end_time=later)
+        for i in range(3):
+            Poll.objects.create(course=self.course, title=f"Extra {i}",
+                                answer_options="[]", dont_save_answer=False)
+        with self.assertNumQueries(1):
+            polls = Poll.getSavedPolls(self.course.pk)
+        template = next(p for p in polls if p.pk == self.template.pk)
+        self.assertEqual(template.most_recent_start_time, later)
+
+    def test_text_results_fetch_authors_with_the_answers(self):
+        poll = self.run_poll(poll_type="text", answer_options="[]", end_time=timezone.now())
+        for i in range(4):
+            user = User.objects.create_user(f"s{i}", password="pw")
+            PollResult.objects.create(poll=poll, auth_user=user, answer=[f"a{i}"])
+        with self.assertNumQueries(2):
+            Poll.getResults(poll.pk)
+
+    # 16 ------------------------------------------------------------------
+    def test_an_answer_gets_a_short_json_reply(self):
+        poll = self.run_poll()
+        self.select_course(self.student)
+        response = self.client.post(
+            reverse("home:polling_student"), {"poll_id": poll.pk, "poll-answer": "A"}
+        )
+        self.assertEqual(response.json(), {"status": "ok", "answered": True})
+
+    # 17 ------------------------------------------------------------------
+    def test_every_live_results_route_holds_back_the_answer(self):
+        poll = self.run_poll()
+        self.select_course(self.instructor)
+        for url in (
+            reverse("home:get_poll_results_json", args=[poll.pk]),
+            reverse("home:get_poll_results_with_count_json", args=[poll.pk]),
+        ):
+            with self.subTest(url=url):
+                data = self.client.get(url).json()
+                counts = data.get("counts", data)
+                self.assertEqual(counts["answer"], [])
+
+    def test_moving_hands_from_the_polls_page_goes_to_the_lecture_screen(self):
+        poll = self.run_poll(
+            poll_type="list",
+            answer_options=json.dumps(["Green", "Blue", "Red", "Yellow"]),
+            end_time=timezone.now(),
+        )
+        self.select_course(self.instructor)
+        page = self.client.get(reverse("home:polling_instructor") + "?stop-poll=true")
+        self.assertContains(
+            page, f'window.top.location.href = "{reverse("peer_home:agora_dash")}";'
+        )

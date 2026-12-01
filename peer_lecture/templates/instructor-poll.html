@@ -23,6 +23,9 @@
 
 {% block content %}
 
+    {% if saved_notice %}
+        <div class="poll-stopped" role="status"><strong>Saved.</strong> “{{ saved_notice }}” is in your saved polls.</div>
+    {% endif %}
     {% if stopped_poll %}
         <div class="poll-stopped" role="status">
             <strong>Poll stopped.</strong>

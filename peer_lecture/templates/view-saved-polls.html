@@ -74,12 +74,15 @@
                     <button type="submit" class="btn btn-success" name="start-poll">Start</button>
                     {% endif %}
 
-                    <button type="submit" class="btn btn-success" name="toggle-visibility">
-                        {% if poll.is_visible_to_students %}Hide{% else %}Show{% endif %}
+                    <button type="submit" class="btn btn-success" name="toggle-visibility"
+                            title="Whether students see this poll's past results">
+                        {% if poll.is_visible_to_students %}Hide from students{% else %}Show to students{% endif %}
                     </button>
                     <button type="submit" class="btn btn-primary" name="edit-poll">Edit</button>
                     <button type="submit" class="btn btn-warning" name="clone-poll">Duplicate</button>
-                    <button type="submit" class="btn btn-danger" name="delete-poll">Delete</button>
+                    <button type="submit" class="btn btn-danger" name="delete-poll"
+                            data-confirm="Delete “{{ poll.title }}”? It will no longer appear in your saved polls."
+                            data-confirm-label="Delete" data-confirm-danger>Delete</button>
                     {% endif %}
                 </div>
                 <div id="poll-container-toggle">

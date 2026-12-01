@@ -54,16 +54,16 @@
             {% include 'message-bubble.html' with message=message %}
             {% endfor %}
         {% else %}
-          <p>No messages yet.</p>
+          <p class="chat-empty"><span class="bi bi-chat-dots d-block fs-3 mb-1" aria-hidden="true"></span>No messages yet.</p>
         {% endif %}
       </div>
 
     {% elif not lecture and course_member.role == 'instructor' %}
-      <p>Please start the lecture first.</p>
+      <div class="chat-container"><p class="chat-empty"><span class="bi bi-clock d-block fs-3 mb-1" aria-hidden="true"></span>Please start the lecture first.</p></div>
     {% elif not lecture and course_member.role == 'ta' %}
-      <p>Instructor has not started the lecture.</p>
+      <div class="chat-container"><p class="chat-empty"><span class="bi bi-clock d-block fs-3 mb-1" aria-hidden="true"></span>Instructor has not started the lecture.</p></div>
     {% elif lecture and not lecture.enable_messages %}
-      <p>Feature disabled.</p>
+      <div class="chat-container"><p class="chat-empty"><span class="bi bi-chat-square-dots d-block fs-3 mb-1" aria-hidden="true"></span>Feature disabled.</p></div>
     {% endif %}
 
 <script>

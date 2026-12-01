@@ -10,6 +10,10 @@ html, body { touch-action: manipulation; }
 
 .chat-container { display: flex; flex-direction: column; height: 100vh; }
 .message-container { flex: 1; overflow-y: auto; padding: .75rem; display: flex; flex-direction: column; gap: .6rem; }
+/* What a message board says when there is nothing to show: no messages,
+   the board turned off, the lecture not started. The same on the student's
+   board and the instructor's. */
+.chat-empty { margin: auto; text-align: center; color: var(--agora-text-3); font-size: .875rem; padding: 2rem 1rem; }
 .message {
   margin: 0;
   padding: .7rem .85rem;

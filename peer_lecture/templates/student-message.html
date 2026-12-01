@@ -20,7 +20,6 @@
     .send-btn { flex: none; width: 42px; height: 38px; padding: 0; }
     .chat-hint { display: block; padding: .4rem .75rem .6rem; font-size: .8rem; color: var(--agora-text-3); }
     .chat-hint--blocked { color: var(--agora-danger); font-weight: 600; }
-    .chat-empty { margin: auto; text-align: center; color: var(--agora-text-3); font-size: .875rem; padding: 2rem 1rem; }
 </style>
 
 {% if lecture and lecture.enable_messages %}
@@ -69,9 +68,9 @@
 {% endif %}
 
 {% elif not lecture %}
-<p class="chat-empty"><span class="bi bi-clock d-block fs-3 mb-1" aria-hidden="true"></span>Lecture not started.</p>
+<div class="chat-container"><p class="chat-empty"><span class="bi bi-clock d-block fs-3 mb-1" aria-hidden="true"></span>Lecture not started.</p></div>
 {% elif lecture and not lecture.enable_messages %}
-<p class="chat-empty"><span class="bi bi-chat-square-dots d-block fs-3 mb-1" aria-hidden="true"></span>Feature disabled.</p>
+<div class="chat-container"><p class="chat-empty"><span class="bi bi-chat-square-dots d-block fs-3 mb-1" aria-hidden="true"></span>Feature disabled.</p></div>
 {% endif %}
 
 <script>

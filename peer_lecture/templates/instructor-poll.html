@@ -51,6 +51,9 @@
     {% include "view-results.html" %}
 
     <script>
+        // Fetch once straight away: setInterval waits a full period before
+        // its first run, which left the results empty for two seconds.
+        update_poll_runner();
         update_poll = setInterval(update_poll_runner, 2000);
     </script>
     {% endif %}

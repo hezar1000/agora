@@ -1,4 +1,4 @@
-<div id="poll-timeout" style="visibility: hidden;">
+<div id="poll-timeout">
     <h3>Poll Running</h3>
 
     <h4 style="text-align: right; font-size: 24px;">Submissions: <span id="submission-counter">0</span></h4>
@@ -18,35 +18,31 @@
 
 {{ poll.safe_poll_data | json_script:"poll-data_json" }}
 <script>
-    const pollContainer = document.getElementById('poll-timeout');
-
-    let quill = new Quill('#view-poll-data', {
-        theme: 'snow',
-        readOnly: true,
-    });
-
-    quill.getModule('toolbar').container.style.display = 'none';
-
-    const pollDataElement = document.getElementById('poll-data_json');
-    const pollData = JSON.parse(pollDataElement.textContent);
-    quill.root.innerHTML = pollData
-
+    // Shown at once. It used to stay hidden for a fixed two seconds, which
+    // only delayed the title, the submission count and the Stop button.
     const editorContainer = document.querySelector('#view-poll-data');
+    if (editorContainer) {
+        let quill = new Quill('#view-poll-data', {
+            theme: 'snow',
+            readOnly: true,
+        });
 
-    function setEditorHeight() {
-        quill.root.style.height = 'auto'; // Reset height to auto to calculate the actual height
-        const contentHeight = quill.root.offsetHeight;
-        editorContainer.style.height = contentHeight + 'px';
+        quill.getModule('toolbar').container.style.display = 'none';
+
+        const pollDataElement = document.getElementById('poll-data_json');
+        const pollData = JSON.parse(pollDataElement.textContent);
+        quill.root.innerHTML = pollData
+
+        function setEditorHeight() {
+            quill.root.style.height = 'auto'; // Reset height to auto to calculate the actual height
+            const contentHeight = quill.root.offsetHeight;
+            editorContainer.style.height = contentHeight + 'px';
+        }
+
+        setEditorHeight();
+
+        quill.root.querySelectorAll('img').forEach(img => {
+            img.addEventListener('load', setEditorHeight);
+        });
     }
-
-    setEditorHeight();
-
-    quill.root.querySelectorAll('img').forEach(img => {
-        img.addEventListener('load', setEditorHeight);
-    });
-
-    // Make the container visible after a 2000ms
-    setTimeout(() => {
-        pollContainer.style.visibility = 'visible';
-    }, 2000);
 </script>

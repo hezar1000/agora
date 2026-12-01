@@ -52,6 +52,7 @@ class UserEditForm(ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.can_edit_identity = kwargs.pop("can_edit_identity", False)
+        self.can_edit_email = kwargs.pop("can_edit_email", False)
         super().__init__(*args, **kwargs)
         for field in self.fields:
             self.fields[field].widget.attrs.update({"class": "form-control"})
@@ -61,9 +62,25 @@ class UserEditForm(ModelForm):
             self.fields["username"].help_text = ""
         else:
             self.fields["username"].label = "Student ID"
-            if not self.can_edit_identity:
-                self.fields["username"].disabled = True
-                self.fields["username"].help_text = "Please ask a site administrator to revise this identity."
+
+        # The username is what a first single sign-in matches a student number
+        # against (mta2.views._resolve_saml_user), so whoever can set it can
+        # hand the account to whoever holds that number. That held for staff
+        # accounts too, which this form used to leave editable by anyone
+        # allowed to open it. Only a site administrator renames an account.
+        if not self.can_edit_identity:
+            self.fields["username"].disabled = True
+            self.fields["username"].help_text = "Please ask a site administrator to revise this identity."
+
+        # The address is where a password reset goes, so changing it is
+        # changing who owns the account. An instructor may open this form for
+        # anyone in their course; that must not extend to the address.
+        if not (self.can_edit_identity or self.can_edit_email):
+            self.fields["email"].disabled = True
+            self.fields["email"].help_text = (
+                "Only the account's owner or a site administrator can change "
+                "this address."
+            )
 
         # The registrar's name, and not this person's to change: the SAML
         # assertion consumer rewrites first_name and last_name from UBC on

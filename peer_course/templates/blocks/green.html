@@ -7,7 +7,8 @@
         <span class="bi bi-eraser-fill"></span>
         Clear
     </button>
-    <button class="btn btn-success btn-ms" id="enable">
+    <button class="btn btn-success btn-ms" id="enable" data-enabled="false" aria-pressed="false">
+        <span class="bi bi-play-fill" aria-hidden="true"></span>
         Enable
         {{ course.get_color_config_dict.green.name|default:"Green" }}
     </button>

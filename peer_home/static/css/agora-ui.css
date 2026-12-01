@@ -474,19 +474,19 @@ img { max-width: 100%; }
   min-height: 100vh;
   min-height: 100dvh;
 }
-@media (min-width: 992px) {
+@media (min-width: 1200px) {
   .app { padding-left: var(--agora-sidebar-w); }
 }
 
 /* The sidebar is Bootstrap's responsive offcanvas: part of the page from
-   992px up, a drawer below that. */
+   1200px up, a drawer below that. */
 .app-sidebar {
   --bs-offcanvas-width: min(86vw, 300px);
   /* Bootstrap makes a responsive offcanvas transparent once it is inline. */
   background: var(--agora-surface) !important;
   border-right: 1px solid var(--agora-border);
 }
-@media (min-width: 992px) {
+@media (min-width: 1200px) {
   .app-sidebar {
     position: fixed;
     inset: 0 auto 0 0;

@@ -85,7 +85,7 @@
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
 </style>
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}">
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=10">
 {% endblock %}
 
 {% block extra_js %}
@@ -297,15 +297,24 @@ function toggleColorListVisibility(color, hidden) {
     `;
   }
 
-  let instructorBtnId = (color === "green") ? "enable" : "enable_" + color;
-  const instructorBtn = document.getElementById(instructorBtnId);
-  if (instructorBtn) {
-    const isEnabled = instructorBtn.innerHTML.includes("Disable");
-    instructorBtn.innerHTML = `
-      ${isEnabled ? "Disable" : "Enable"} ${colorNames[color]}
-    `;
-  }
+  const instructorBtn = document.getElementById((color === "green") ? "enable" : "enable_" + color);
+  if (instructorBtn) setListToggle(color, instructorBtn.dataset.enabled === "true");
 }
+
+  // The per-list on/off button: play and "Enable" while the list is off, a
+  // cross and "Disable" while it is on, in the list's colour either way.
+  // The state lives in data-enabled, not in the label's wording.
+  function setListToggle(color, enabled) {
+    const btn = document.getElementById((color === "green") ? "enable" : "enable_" + color);
+    if (!btn) return;
+    const name = colorNames[color];
+    btn.dataset.enabled = enabled ? "true" : "false";
+    btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    btn.title = enabled
+      ? `Students can raise a hand in ${name}. Click to stop.`
+      : `Click to let students raise a hand in ${name}.`;
+    btn.innerHTML = `<span class="bi ${enabled ? "bi-x-lg" : "bi-play-fill"}" aria-hidden="true"></span> ${enabled ? "Disable" : "Enable"} ${name}`;
+  }
 </script>
 
 <script>
@@ -2063,49 +2072,41 @@ function getTempSelectedLists() {
               if (data['green_enabled']) {
                 document.getElementById("next_student").disabled = false;
                 document.getElementById("clear_all").disabled = false;
-                document.getElementById("enable").innerHTML = `
-                  Disable ${colorNames.green}`;
+                setListToggle("green", true);
               } else {
                 document.getElementById("next_student").disabled = true;
                 document.getElementById("clear_all").disabled = true;
-                document.getElementById("enable").innerHTML = `
-                  Enable ${colorNames.green}`;
+                setListToggle("green", false);
               }
 
               if (data['blue_enabled']) {
                 document.getElementById("next_student_blue").disabled = false;
                 document.getElementById("clear_all_blue").disabled = false;
-                document.getElementById("enable_blue").innerHTML = `
-                  Disable ${colorNames.blue}`;
+                setListToggle("blue", true);
               } else {
                 document.getElementById("next_student_blue").disabled = true;
                 document.getElementById("clear_all_blue").disabled = true;
-                document.getElementById("enable_blue").innerHTML = `
-                  Enable ${colorNames.blue}`;
+                setListToggle("blue", false);
               }
 
               if (data['red_enabled']) {
                 document.getElementById("next_student_red").disabled = false;
                 document.getElementById("clear_all_red").disabled = false;
-                document.getElementById("enable_red").innerHTML = `
-                  Disable ${colorNames.red}`;
+                setListToggle("red", true);
               } else {
                 document.getElementById("next_student_red").disabled = true;
                 document.getElementById("clear_all_red").disabled = true;
-                document.getElementById("enable_red").innerHTML = `
-                  Enable ${colorNames.red}`;
+                setListToggle("red", false);
               }
 
               if (data['yellow_enabled']) {
                 document.getElementById("next_student_yellow").disabled = false;
                 document.getElementById("clear_all_yellow").disabled = false;
-                document.getElementById("enable_yellow").innerHTML = `
-                  Disable ${colorNames.yellow}`;
+                setListToggle("yellow", true);
               } else {
                 document.getElementById("next_student_yellow").disabled = true;
                 document.getElementById("clear_all_yellow").disabled = true;
-                document.getElementById("enable_yellow").innerHTML = `
-                  Enable ${colorNames.yellow}`;
+                setListToggle("yellow", false);
               }
 
             if(document.getElementById("status")) document.getElementById("status").textContent = data['count'];
@@ -2405,7 +2406,7 @@ function getTempSelectedLists() {
         const nextStudentBtn = document.getElementById(nextStudentBtnId);
         const clearAllBtn    = document.getElementById(clearAllBtnId);
         const enableBtn      = document.getElementById(enableBtnId);
-        const isEnabling = enableBtn.innerHTML.includes("Enable");
+        const isEnabling = enableBtn.dataset.enabled !== "true";
         const url = isEnabling ? `/enable${color === 'green' ? '' : '_' + color}/` 
                                : `/disable${color === 'green' ? '' : '_' + color}/`;
         if (nextStudentBtn) nextStudentBtn.disabled = !isEnabling;
@@ -2418,9 +2419,7 @@ function getTempSelectedLists() {
           method: 'POST',
           headers: { "X-CSRFToken": "{{ csrf_token }}" },
           success: function () {
-            enableBtn.innerHTML = `
-              ${isEnabling ? 'Disable' : 'Enable'} ${colorName}
-            `;
+            setListToggle(color, isEnabling);
             count_hands_up();
           }
         });
@@ -2457,10 +2456,10 @@ function getTempSelectedLists() {
             document.getElementById("clear_all_blue").disabled = true;
             document.getElementById("clear_all_red").disabled = true;
             document.getElementById("clear_all_yellow").disabled = true;
-            document.getElementById("enable").innerHTML = `Enable ${colorNames.green}`;
-            document.getElementById("enable_blue").innerHTML = `Enable ${colorNames.blue}`;
-            document.getElementById("enable_red").innerHTML = `Enable ${colorNames.red}`;
-            document.getElementById("enable_yellow").innerHTML = `Enable ${colorNames.yellow}`;
+            setListToggle("green", false);
+            setListToggle("blue", false);
+            setListToggle("red", false);
+            setListToggle("yellow", false);
             document.getElementById("student").innerHTML = 'Hand up feature is disabled in all lists.';
       
             $.ajax({
@@ -2486,10 +2485,10 @@ function getTempSelectedLists() {
             document.getElementById("clear_all_red").disabled = false;
             document.getElementById("clear_all_yellow").disabled = false;
       
-            document.getElementById("enable").innerHTML = `Disable ${colorNames.green}`;
-            document.getElementById("enable_blue").innerHTML = `Disable ${colorNames.blue}`;
-            document.getElementById("enable_red").innerHTML = `Disable ${colorNames.red}`;
-            document.getElementById("enable_yellow").innerHTML = `Disable ${colorNames.yellow}`;
+            setListToggle("green", true);
+            setListToggle("blue", true);
+            setListToggle("red", true);
+            setListToggle("yellow", true);
       
             document.getElementById("student").innerHTML = 'Hand up feature is enabled in all lists.';
       

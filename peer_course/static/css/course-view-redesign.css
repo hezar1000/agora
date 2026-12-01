@@ -47,15 +47,31 @@
   gap: 1rem;
   align-items: start;
 }
-@media (min-width: 1200px) {
+/* As the console narrows: the four lists fold into two rows of two first,
+   and only then does the called-on student go underneath. Both are
+   measured on the console itself (named "console"), so dropping the panel
+   cannot widen the lists back into one row.
+     >= 876px  one row of four, panel beside
+     >= 696px  two rows of two, panel beside (440px of lists + 16 + 240)
+     <  696px  two rows of two, panel underneath */
+.agora-console { container: console / inline-size; }
+@container console (min-width: 696px) {
+  #hand-controls { grid-template-columns: minmax(0, 1fr) 240px; }
+}
+@container console (min-width: 1000px) {
   #hand-controls { grid-template-columns: minmax(0, 1fr) 280px; }
 }
 #hand-controls #control-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: .75rem;
+  container-type: inline-size;
 }
-#control-buttons > div { flex: 1 1 250px; min-width: 0; }
+/* The "everything" row below the lists always takes its own row. */
+#control-buttons > div { flex: 1 1 0; min-width: 0; }
+@container console (max-width: 875px) {
+  #control-buttons > div:not(#color-block-black) { flex-basis: calc(50% - .375rem); }
+}
 
 #color-block-green,
 #color-block-blue,
@@ -112,21 +128,69 @@
 #color-block-green .rename-icon, #color-block-blue .rename-icon, #color-block-red .rename-icon, #color-block-yellow .rename-icon { grid-area: rename; }
 #hide_green, #hide_blue, #hide_red, #hide_yellow { grid-area: hide; }
 
+/* Each card: enable with rename and hide beside it, then next and clear.
+   A card under about 215px is too narrow for that -- a quarter of a row of
+   lists under 900px, or half of one under 440px -- so it stacks its
+   controls one per row, with rename and hide sharing a slim last row. */
+#control-buttons > div:not(#color-block-black) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "enable enable rename hide"
+    "next   next   clear  clear";
+}
+@container console (min-width: 876px) {
+  @container (max-width: 899px) {
+    #control-buttons > div:not(#color-block-black) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "enable enable"
+        "next   next"
+        "clear  clear"
+        "rename hide";
+    }
+    #control-buttons > div:not(#color-block-black) > .clickable-icon-bg {
+      width: auto;
+      height: 32px;
+      margin-left: 0 !important; /* the hide icon carries an inline margin */
+    }
+  }
+}
+@container (max-width: 439px) {
+  #control-buttons > div:not(#color-block-black) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "enable enable"
+      "next   next"
+      "clear  clear"
+      "rename hide";
+  }
+  #control-buttons > div:not(#color-block-black) > .clickable-icon-bg {
+    width: auto;
+    height: 32px;
+    margin-left: 0 !important; /* the hide icon carries an inline margin */
+  }
+}
+
 /* The "everything" row spans the grid. */
 #control-buttons > #color-block-black {
   flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
+  /* Enable all, clear all, disable all and the lists-shown menu: one row
+     of four, or two rows of two -- never three and one. */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .5rem;
-  align-items: center;
+  align-items: stretch;
   padding: .6rem;
   background: var(--agora-surface-2);
   border: 1px solid var(--agora-border);
   border-radius: var(--agora-radius-lg);
 }
-#color-block-black > .btn { flex: 1 1 140px; min-height: 40px; font-size: .875rem; }
-#color-block-black .dropdown-group { display: flex; flex: 0 0 auto; }
-#color-block-black .dropdown-toggle { min-height: 40px; padding: .4rem .7rem; }
+@container (min-width: 480px) {
+  #control-buttons > #color-block-black { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+}
+#color-block-black > .btn { min-height: 40px; font-size: .875rem; }
+#color-block-black .dropdown-group { display: flex; }
+#color-block-black .dropdown-toggle { flex: 1; min-height: 40px; padding: .4rem .7rem; }
 
 .clickable-icon-bg {
   display: inline-grid;

@@ -42,7 +42,7 @@
 
   <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
-  <link href="{% static 'css/agora-ui.css' %}" rel="stylesheet">
+  <link href="{% static 'css/agora-ui.css' %}?v=2" rel="stylesheet">
   {% block extra_style %}{% endblock %}
 </head>
 
@@ -51,17 +51,17 @@
 {% block nav_bar %}
 <div class="app">
   {% comment %}
-    One navigation, two presentations: a sidebar from 992px up and a drawer
+    One navigation, two presentations: a sidebar from 1200px up and a drawer
     behind the menu button below that (Bootstrap's responsive offcanvas).
   {% endcomment %}
-  <aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="app-sidebar" aria-label="Main">
+  <aside class="app-sidebar offcanvas-xl offcanvas-start" tabindex="-1" id="app-sidebar" aria-label="Main">
     <div class="offcanvas-body">
       <div class="d-flex align-items-center justify-content-between">
         <a class="app-brand" href="{% if user.is_authenticated %}/course/list/{% else %}{% url 'account:login' %}{% endif %}">
           <span class="app-mark" aria-hidden="true"><span class="bi bi-hand-index-thumb-fill"></span></span>
           <span>Agora{% if institution.name %}<span class="app-brand__sub">{{ institution.name }}</span>{% endif %}</span>
         </a>
-        <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#app-sidebar" aria-label="Close menu"></button>
+        <button type="button" class="btn-close d-xl-none" data-bs-dismiss="offcanvas" data-bs-target="#app-sidebar" aria-label="Close menu"></button>
       </div>
 
       {% if user.is_authenticated %}
@@ -171,7 +171,7 @@
   </aside>
 
   <div class="app-main">
-    <header class="app-topbar d-lg-none">
+    <header class="app-topbar d-xl-none">
       <button type="button" class="app-icon-btn" data-bs-toggle="offcanvas" data-bs-target="#app-sidebar" aria-controls="app-sidebar" aria-label="Open menu">
         <span class="bi bi-list" aria-hidden="true"></span>
       </button>

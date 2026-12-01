@@ -859,3 +859,67 @@ class LectureScreenLoadGuardsTests(TestCase):
         self.assertNotIn("}, 2000);", self.page)
         self.assertIn("}, delay);", self.page)
         self.assertIn("setTimeout(refreshStatus, Math.random() * 1000);", self.page)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class SelectionCostTests(TestCase):
+    """Calling on a student costs the same however many hands are up.
+
+    Crediting the room used to run about eight queries per raised hand while
+    holding the course lock: 1,615 queries for one pick with 200 hands up.
+    """
+
+    def pick_queries(self, hands_up, *, bonus_after_speaking):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.utils import timezone
+
+        instructor = User.objects.create_user(f"cost-inst-{hands_up}-{bonus_after_speaking}")
+        course = Course.objects.create(
+            displayname="Cost", browsable=False, archived=False, auto_start=False,
+            course_timezone="UTC", allow_bonus=bonus_after_speaking,
+        )
+        CourseMember.objects.create(course=course, user=instructor, role="instructor", hand_up=True)
+        now = timezone.now()
+        session = CourseSession.objects.create(
+            course=course, session_date=now.date(),
+            start_time_pst=(now - timedelta(minutes=10)).time(),
+            end_time_pst=(now + timedelta(minutes=50)).time(),
+        )
+        members = []
+        for i in range(hands_up):
+            user = User.objects.create_user(f"cost-{hands_up}-{bonus_after_speaking}-{i}")
+            members.append(CourseMember.objects.create(
+                course=course, user=user, role="student", hand_up=True,
+            ))
+        # Some of the room has already spoken, so the speakers' bonus has
+        # someone to pay.
+        for member in members[: hands_up // 2]:
+            CourseParticipation.objects.create(
+                participant=member, session=session, participation_list=1,
+                spoke_upon_participation=True, count_in_calculations=True,
+                participation_points_gained=1,
+            )
+        version = CourseParticipation.objects.filter(
+            session=session, spoke_upon_participation=True,
+        ).order_by("-pk").values_list("pk", flat=True).first() or 0
+
+        self.client.force_login(instructor)
+        browser_session = self.client.session
+        browser_session["course_id"] = course.pk
+        browser_session.save()
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.post(
+                reverse("home:random_student"), {"selection_version": version}
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotEqual(response.json()["student_id"], "None", response.content)
+        return len(queries)
+
+    def test_the_cost_of_a_pick_does_not_grow_with_the_room(self):
+        for bonus in (False, True):
+            with self.subTest(bonus_after_speaking=bonus):
+                few = self.pick_queries(10, bonus_after_speaking=bonus)
+                many = self.pick_queries(60, bonus_after_speaking=bonus)
+                self.assertEqual(few, many)
+                self.assertLess(many, 60)

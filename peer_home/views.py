@@ -563,6 +563,162 @@ class HomeViews:
             return np.ones(len(pool)) / len(pool)
         return scaled / scaled.sum()
 
+    # ---- Crediting a call, in bulk -------------------------------------------
+    #
+    # Calling on a student pays every other raised hand, and (with
+    # bonus_after_speaking) everyone who has already spoken. That used to run
+    # about eight queries per student, one student at a time, while holding
+    # the course lock: 1,600 queries for a pick with 200 hands up. These two
+    # helpers make the same decisions with the same arithmetic, from a few
+    # queries for the whole room.
+    #
+    # Batching cannot change the result because every student is independent:
+    # a student's credit is computed from their own rows alone and written to
+    # their own row alone, so the order in which students are visited never
+    # mattered. Each total is read exactly as current_total() reads it, at
+    # the same point in the transaction, and the arithmetic below is the
+    # per-student loop's arithmetic, kept on the same model instances so that
+    # even its failures (a NULL points column, two rows where get_or_create
+    # expects one) fail the same way, rolling the whole selection back.
+
+    @staticmethod
+    def _cap_totals(participant_ids, session):
+        """``current_total()`` for many participants, in one query.
+
+        Returns ``{participant_id: total}``; anyone absent has no rows and so
+        a total of 0, as current_total() returns for them.
+        """
+        if not participant_ids:
+            return {}
+        speak_bonus = participation_rules.for_course(session.course).speak_bonus
+        rows = (
+            CourseParticipation.objects.filter(
+                participant_id__in=participant_ids,
+                session=session,
+                count_in_calculations=True,
+            )
+            .order_by()
+            .values("participant_id")
+            .annotate(
+                bonus=Sum("bonus_points"),
+                total_pp=Sum("participation_points_gained"),
+                num_spoken=Count("pk", filter=Q(spoke_upon_participation=True)),
+            )
+        )
+        totals = {}
+        for row in rows:
+            bonus = row["bonus"] or 0
+            total_pp = row["total_pp"] or 0
+            speaking_pts = row["num_spoken"] * speak_bonus
+            hand_points = max(0, total_pp - speaking_pts)
+            totals[row["participant_id"]] = hand_points + bonus
+        return totals
+
+    @staticmethod
+    def _pay_speakers_bonus(session, picked, maximum):
+        """One bonus point to everyone else who has spoken this session.
+
+        It lands on each speaker's most recent spoken row, while their total
+        is under the cap.
+        """
+        spoken = CourseParticipation.objects.filter(
+            session=session,
+            spoke_upon_participation=True,
+            count_in_calculations=True,
+        ).exclude(participant=picked)
+        # Each speaker's most recent spoken row: the first per participant in
+        # the order the per-speaker query used.
+        last_ids = {}
+        for pk, participant_id in spoken.order_by(
+            "participant_id", "-time_participated", "-pk"
+        ).values_list("pk", "participant_id"):
+            last_ids.setdefault(participant_id, pk)
+        if not last_ids:
+            return
+        # Lock exactly the rows the per-speaker query locked.
+        lasts = list(
+            CourseParticipation.objects.select_for_update()
+            .filter(pk__in=last_ids.values())
+            .order_by("pk")
+        )
+        totals = HomeViews._cap_totals(list(last_ids), session)
+        changed = []
+        for last in lasts:
+            running = totals.get(last.participant_id, 0)
+            if maximum is None or running < maximum:
+                last.bonus_points += 1 if maximum is None else min(1, maximum - running)
+                changed.append(last)
+        if changed:
+            CourseParticipation.objects.bulk_update(changed, ["bonus_points"])
+
+    @staticmethod
+    def _credit_raised_hands(others, session, lid, scoring, hand_points, maximum):
+        """Record, and when the list scores pay, each hand still up in ``lid``.
+
+        Each student gets one non-speaking row for this list and session
+        (found, or created at 0 points), and that row gains ``hand_points``
+        up to the cap.
+        """
+        if not others:
+            return
+        found = {}
+        for row in CourseParticipation.objects.filter(
+            participant__in=others,
+            session=session,
+            participation_list=lid,
+            spoke_upon_participation=False,
+            count_in_calculations=scoring,
+        ).order_by("pk"):
+            if row.participant_id in found:
+                # get_or_create() raised this on a duplicate; so must this.
+                raise CourseParticipation.MultipleObjectsReturned(
+                    "get() returned more than one CourseParticipation"
+                )
+            found[row.participant_id] = row
+
+        # A row created here holds 0 points and 0 bonus, so it adds nothing
+        # to the total; reading totals before creating it reads the same
+        # numbers the old loop read after.
+        totals = (
+            HomeViews._cap_totals([other.pk for other in others], session)
+            if scoring else {}
+        )
+
+        to_create = []
+        to_update = []
+        for other in others:
+            participation = found.get(other.pk)
+            created = participation is None
+            if created:
+                participation = CourseParticipation(
+                    participant=other,
+                    session=session,
+                    participation_list=lid,
+                    spoke_upon_participation=False,
+                    count_in_calculations=scoring,
+                    time_participated=timezone.now(),
+                    participation_points_gained=0,
+                    real_participation=False,
+                    bonus_points=0,
+                )
+            if scoring:
+                running = totals.get(other.pk, 0)
+                if maximum is None or running < maximum:
+                    participation.participation_points_gained += (
+                        hand_points if maximum is None else min(hand_points, maximum - running)
+                    )
+                    if not created:
+                        to_update.append(participation)
+            if created:
+                to_create.append(participation)
+
+        if to_create:
+            CourseParticipation.objects.bulk_create(to_create)
+        if to_update:
+            CourseParticipation.objects.bulk_update(
+                to_update, ["participation_points_gained"]
+            )
+
     @staticmethod
     def _select_student(request, lid, preferred_member_id=None):
         try:
@@ -758,24 +914,7 @@ class HomeViews:
                 )
 
                 if rules.bonus_after_speaking and scoring:
-                    previous_ids = CourseParticipation.objects.filter(
-                        session=open_session,
-                        spoke_upon_participation=True,
-                        count_in_calculations=True,
-                    ).exclude(participant=picked).values_list(
-                        "participant_id", flat=True
-                    ).distinct()
-                    for participant_id in previous_ids:
-                        last = CourseParticipation.objects.select_for_update().filter(
-                            participant_id=participant_id,
-                            session=open_session,
-                            spoke_upon_participation=True,
-                            count_in_calculations=True,
-                        ).order_by("-time_participated", "-pk").first()
-                        running = HomeViews.current_total(last.participant, open_session)
-                        if maximum is None or running < maximum:
-                            last.bonus_points += 1 if maximum is None else min(1, maximum - running)
-                            last.save(update_fields=["bonus_points"])
+                    HomeViews._pay_speakers_bonus(open_session, picked, maximum)
 
                 others = CourseMember.objects.select_for_update().filter(
                     course=course,
@@ -797,27 +936,9 @@ class HomeViews:
                         count_in_calculations=True,
                     ).values_list("participant_id", flat=True)
                     others = others.exclude(pk__in=selected_ids)
-                for other in others:
-                    participation, _created = CourseParticipation.objects.get_or_create(
-                        participant=other,
-                        session=open_session,
-                        participation_list=lid,
-                        spoke_upon_participation=False,
-                        count_in_calculations=scoring,
-                        defaults={
-                            "time_participated": timezone.now(),
-                            "participation_points_gained": 0,
-                            "real_participation": False,
-                            "bonus_points": 0,
-                        },
-                    )
-                    if scoring:
-                        running = HomeViews.current_total(other, open_session)
-                        if maximum is None or running < maximum:
-                            participation.participation_points_gained += (
-                                hand_points if maximum is None else min(hand_points, maximum - running)
-                            )
-                            participation.save(update_fields=["participation_points_gained"])
+                HomeViews._credit_raised_hands(
+                    list(others), open_session, lid, scoring, hand_points, maximum
+                )
 
                 payload = HomeViews._selection_payload(
                     course,

@@ -23,20 +23,20 @@
     body: JSON.stringify({ "session_id": sessionId })
   })
   .then(response => response.json())
-  .then(data => {
+  .then(async data => {
     if (data.status === "success") {
-      alert("Session deleted successfully.");
+      await agoraAlert("Session deleted successfully.", { title: "Done" });
       const container = document.getElementById(`session-container-${sessionId}`);
       if (container) {
         container.remove();
       }
       window.location.reload();
     } else {
-      alert("Error: " + data.message);
+      agoraAlert(data.message, { title: "Something went wrong" });
     }
   })
   .catch(error => {
-    alert("An error occurred: " + error);
+    agoraAlert("An error occurred: " + error, { title: "Something went wrong" });
   });
 }
 
@@ -524,7 +524,7 @@
           .catch(function (error) {
             button.disabled = false;
             button.innerHTML = original;
-            window.alert(error.message);
+            agoraAlert(error.message, { title: "Something went wrong" });
           });
       });
     });

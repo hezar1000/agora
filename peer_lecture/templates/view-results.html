@@ -174,14 +174,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     closeResults();
 
                 } else {
-                    alert('An error occurred. Please try again.');
+                    agoraAlert('An error occurred. Please try again.', { title: 'Something went wrong' });
                     moveHandsBtn.disabled = false;
                     moveHandsBtn.textContent = 'Move Student Hands to Lists';
                 }
             })
             .catch(error => {
                 console.error('Error moving student hands:', error);
-                alert('A server error occurred. Check the console for details.');
+                agoraAlert('A server error occurred. Check the console for details.', { title: 'Something went wrong' });
                 moveHandsBtn.disabled = false;
                 moveHandsBtn.textContent = 'Move Student Hands to Lists';
             });

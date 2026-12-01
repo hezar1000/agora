@@ -303,8 +303,8 @@ document.addEventListener('DOMContentLoaded', function () {
         function finishEdit() {
             const newText = $input.val().trim();
             if (!newText) {
-                alert("Option name cannot be empty.");
-                $input.focus();
+                agoraAlert("Option name cannot be empty.", { title: "Check the poll" })
+                    .then(() => $input.focus());
                 return;
             }
             $label.text(newText).show();
@@ -370,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const title = document.querySelector('input[name="poll-title"]').value.trim();
             if (!title) {
-                alert('Please enter a title.');
+                agoraAlert('Please enter a title.', { title: 'Check the poll' });
                 return false;
             }
 
@@ -430,7 +430,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 if (canIRun()) {
                                     getWindow();
                                 } else {
-                                    alert("Display Media API not supported in this browser.");
+                                    agoraAlert("Screen capture is not supported in this browser.", { title: "Not supported" });
                                 }
                             }
                         }
@@ -503,7 +503,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 quill.clipboard.dangerouslyPasteHTML(quill.getLength(), imgTag);
             } catch (error) {
                 console.error('Error capturing screen:', error);
-                alert('Failed to capture screen. Please try again.');
+                agoraAlert('Failed to capture screen. Please try again.', { title: 'Something went wrong' });
             }
         }
 

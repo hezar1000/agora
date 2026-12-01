@@ -176,20 +176,20 @@
                 const wordCount = countWords(text);
                 
                 if (wordCount < minWords) {
-                    alert(`Your response must be at least ${minWords} word${minWords > 1 ? 's' : ''}. Please add more content.`);
-                    textarea.focus();
+                    agoraAlert(`Your response must be at least ${minWords} word${minWords > 1 ? 's' : ''}. Please add more content.`, { title: 'Check your response' })
+                        .then(() => textarea.focus());
                     return;
                 }
                 
                 if (wordCount > maxWords) {
-                    alert(`Your response exceeds ${maxWords} words. Please shorten it.`);
-                    textarea.focus();
+                    agoraAlert(`Your response exceeds ${maxWords} words. Please shorten it.`, { title: 'Check your response' })
+                        .then(() => textarea.focus());
                     return;
                 }
                 
                 if (!text) {
-                    alert('Please enter a response before submitting.');
-                    textarea.focus();
+                    agoraAlert('Please enter a response before submitting.', { title: 'Check your response' })
+                        .then(() => textarea.focus());
                     return;
                 }
                 
@@ -220,7 +220,7 @@
                 })
                 .catch(error => {
                     console.error('Error submitting poll answer:', error);
-                    alert(error.message || 'Error submitting your response. Please try again.');
+                    agoraAlert(error.message || 'Error submitting your response. Please try again.', { title: 'Something went wrong' });
                     submitButton.disabled = false;
                     submitButton.textContent = 'Submit';
                 });

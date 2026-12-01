@@ -15,6 +15,15 @@
  *
  * Forms: <form data-confirm="Remove this user?" data-confirm-label="Remove"
  * data-confirm-danger> asks first and submits only on confirmation.
+ *
+ * agoraAlert(message, options) -> Promise<void>
+ *
+ * The same dialog with only an OK button, in place of alert(). It does not
+ * freeze the page as alert() did, so anything that must wait until the
+ * message has been read (a reload, putting the cursor back in a box) goes
+ * in .then() or after await.
+ *
+ *   options.title         heading (default "Notice")
  */
 (function () {
   "use strict";
@@ -40,7 +49,7 @@
             '<p class="mb-0" id="agora-confirm-message"></p>' +
           '</div>' +
           '<div class="modal-footer">' +
-            '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>' +
+            '<button type="button" class="btn btn-secondary" id="agora-confirm-cancel" data-bs-dismiss="modal">Cancel</button>' +
             '<button type="button" class="btn" id="agora-confirm-ok"></button>' +
           '</div>' +
         '</div>' +
@@ -54,7 +63,9 @@
     return new Promise(function (resolve) {
       var el = document.getElementById("agora-confirm") || build();
       var ok = el.querySelector("#agora-confirm-ok");
-      el.querySelector("#agora-confirm-title").textContent = options.title || "Please confirm";
+      el.querySelector("#agora-confirm-title").textContent =
+        options.title || (options.alert ? "Notice" : "Please confirm");
+      el.querySelector("#agora-confirm-cancel").hidden = !!options.alert;
       el.querySelector("#agora-confirm-message").textContent = message;
       ok.textContent = options.confirmLabel || "OK";
       ok.className = "btn " + (options.danger ? "btn-danger" : "btn-primary");
@@ -75,17 +86,35 @@
     });
   }
 
-  window.agoraConfirm = function (message, options) {
-    // Inside a frame: let the page around it ask, centred on the screen.
+  function fromTop(name) {
+    // Inside a frame: let the page around it show the dialog, centred on
+    // the screen.
     try {
-      if (window.top !== window && typeof window.top.agoraConfirm === "function") {
-        return window.top.agoraConfirm(message, options);
+      if (window.top !== window && typeof window.top[name] === "function") {
+        return window.top[name];
       }
-    } catch (e) { /* a different origin: ask here instead */ }
+    } catch (e) { /* a different origin: show it here instead */ }
+    return null;
+  }
+
+  window.agoraConfirm = function (message, options) {
+    var top = fromTop("agoraConfirm");
+    if (top) return top(message, options);
     if (!window.bootstrap || !document.body) {
       return Promise.resolve(window.confirm(message));
     }
     return ask(message, options);
+  };
+
+  window.agoraAlert = function (message, options) {
+    var top = fromTop("agoraAlert");
+    if (top) return top(message, options);
+    if (!window.bootstrap || !document.body) {
+      window.alert(message);
+      return Promise.resolve();
+    }
+    var opts = Object.assign({}, options, { alert: true });
+    return ask(message, opts).then(function () {});
   };
 
   document.addEventListener("submit", function (event) {

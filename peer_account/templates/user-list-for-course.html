@@ -32,7 +32,7 @@
                 {% if is_instructor %}
                   <td>
                     {% if user.id != request_user.id %}
-                      <form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" onsubmit="return confirm('Remove this user from the course?');">
+                      <form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" data-confirm="Remove this user from the course?" data-confirm-label="Remove" data-confirm-danger>
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Remove instructor">
                           <span class="bi bi-trash" aria-hidden="true"></span>
@@ -84,7 +84,7 @@
                 <td><a href="/course/{{course.id}}/{{user.id}}/" target="">{{ user.first_name }} {{ user.last_name }}</a></td> 
                 <td>{{ user.email }}</td>
                 {% if is_instructor %}
-                  <td><form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" onsubmit="return confirm('Remove this user from the course?');">
+                  <td><form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" data-confirm="Remove this user from the course?" data-confirm-label="Remove" data-confirm-danger>
                     {% csrf_token %}
                     <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Remove teaching assistant">
                       <span class="bi bi-trash" aria-hidden="true"></span>
@@ -136,7 +136,7 @@
                 <td>{{ user.email }}</td>
                 {% if is_instructor %}
                   <td>
-                    <form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" onsubmit="return confirm('Remove this user from the course?');">
+                    <form method="post" action="/course/{{ course.id }}/remove_user/{{ user.id }}/" style="display:inline" data-confirm="Remove this user from the course?" data-confirm-label="Remove" data-confirm-danger>
                       {% csrf_token %}
                       <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Remove student">
                         <span class="bi bi-trash" aria-hidden="true"></span>

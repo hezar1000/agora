@@ -41,7 +41,9 @@ class NonBlockingMessagesTests(SimpleTestCase):
         self.assertIn(".agora-notice::before", self.source)
         self.assertIn('.agora-notice[data-kind="error"]::before', self.source)
 
-    def test_confirm_is_left_alone(self):
-        # It asks a question and needs an answer; a passive region cannot
-        # collect one, so replacing it would lose the confirmation entirely.
-        self.assertIn("confirm(", self.source)
+    def test_confirmations_still_ask(self):
+        # A confirmation asks a question and needs an answer; a passive region
+        # cannot collect one. They go to the app's own dialog, which waits for
+        # the answer without blocking the page, and never to notify().
+        self.assertIn("await agoraConfirm(", self.source)
+        self.assertNotRegex(self.source, r"(?<![\w.])confirm\(")

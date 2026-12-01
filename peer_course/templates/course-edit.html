@@ -9,8 +9,8 @@
 {% endblock %}
 
 <script>
-  function deleteSession(sessionId) {
-  if (!confirm("Are you sure you want to delete this session?")) {
+  async function deleteSession(sessionId) {
+  if (!(await agoraConfirm("Are you sure you want to delete this session?", { confirmLabel: "Delete", danger: true }))) {
     return;
   }
   const courseId = "{{ course.id }}";

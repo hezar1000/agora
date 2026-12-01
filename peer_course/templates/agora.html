@@ -1495,8 +1495,8 @@ function getTempSelectedLists() {
             });
           }
 
-          function unblock(id, row, studentName) {
-            if (!confirm(`Are you sure you want to unblock ${studentName}?`)) return;
+          async function unblock(id, row, studentName) {
+            if (!(await agoraConfirm(`Are you sure you want to unblock ${studentName}?`, { confirmLabel: 'Unblock' }))) return;
 
             $.ajax({
               url: '/message/instructor/',
@@ -2378,9 +2378,8 @@ function getTempSelectedLists() {
         });
 
         var clearAllLists = document.getElementById("clear_all_lists");
-        clearAllLists.addEventListener("click", function (e) {
-          if (!confirm('You are about to clear all lists. Are you sure?')) {
-            e.preventDefault();
+        clearAllLists.addEventListener("click", async function () {
+          if (!(await agoraConfirm('You are about to clear all lists. Are you sure?', { confirmLabel: 'Clear all', danger: true }))) {
             return;
           }
           document.getElementById("student").innerHTML = 'All hands were cleared.';

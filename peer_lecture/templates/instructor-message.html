@@ -100,12 +100,12 @@
 
   }
 
-  function broadcast(btn) {
+  async function broadcast(btn) {
     // get the data-user attribute
     let message_id = $(btn).attr("data-message");
     message_id = parseInt(message_id);
 
-    if (confirm('Are you sure you want to broadcast this message?')) {
+    if (await agoraConfirm('Are you sure you want to broadcast this message?', { confirmLabel: 'Broadcast' })) {
       $.ajax({
         type: "POST",
         beforeSend: function (xhr, settings) {
@@ -122,12 +122,12 @@
     }
   }
 
-  function block(btn) {
+  async function block(btn) {
     // get the data-user attribute
     let user_id = $(btn).attr("data-user");
     user_id = parseInt(user_id);
 
-    if (confirm('Are you sure you want to block this student?')) {
+    if (await agoraConfirm('Are you sure you want to block this student?', { confirmLabel: 'Block', danger: true })) {
       $.ajax({
         type: "POST",
         beforeSend: function (xhr, settings) {
@@ -145,12 +145,12 @@
 
   }
 
-  function hide(btn) {
+  async function hide(btn) {
     // get the data-user attribute
     let message_id = $(btn).attr("data-message");
     message_id = parseInt(message_id);
 
-    if (confirm('Are you sure you want to hide this message?')) {
+    if (await agoraConfirm('Are you sure you want to hide this message?', { confirmLabel: 'Hide' })) {
 
       $.ajax({
         type: "POST",

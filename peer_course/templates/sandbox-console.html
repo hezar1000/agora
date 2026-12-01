@@ -55,7 +55,7 @@
       </button>
     </form>
     <form method="post" action="{% url 'course:sandbox_end' cid=course.id %}"
-          onsubmit="return confirm('Delete this demonstration class and everything in it?');">
+          data-confirm="Delete this demonstration class and everything in it?" data-confirm-label="Delete" data-confirm-danger>
       {% csrf_token %}
       <button type="submit" class="btn btn-outline-secondary">End now</button>
     </form>

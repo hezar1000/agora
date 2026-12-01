@@ -1,0 +1,105 @@
+/*
+ * agoraConfirm(message, options) -> Promise<boolean>
+ *
+ * The app's own confirmation dialog, in place of the browser's confirm()
+ * box pinned to the top of the window: a Bootstrap modal centred on the
+ * screen, styled like every other panel.
+ *
+ *   options.title         heading (default "Please confirm")
+ *   options.confirmLabel  the confirming button's text (default "OK")
+ *   options.danger        true for a destructive action: a red button
+ *
+ * Pages shown inside the lecture screen's frames (the message boards) hand
+ * the question to the page around them, so the dialog is centred on the
+ * screen rather than inside a small panel.
+ *
+ * Forms: <form data-confirm="Remove this user?" data-confirm-label="Remove"
+ * data-confirm-danger> asks first and submits only on confirmation.
+ */
+(function () {
+  "use strict";
+
+  function build() {
+    var el = document.createElement("div");
+    el.className = "modal fade";
+    el.id = "agora-confirm";
+    el.tabIndex = -1;
+    el.setAttribute("aria-labelledby", "agora-confirm-title");
+    el.setAttribute("aria-describedby", "agora-confirm-message");
+    el.setAttribute("aria-hidden", "true");
+    // Above the lecture screen's .popup panels (z-index 1060), since it is
+    // often asked from one of them, such as the blocked-students list.
+    el.style.zIndex = "1090";
+    el.innerHTML =
+      '<div class="modal-dialog modal-dialog-centered">' +
+        '<div class="modal-content">' +
+          '<div class="modal-header">' +
+            '<h2 class="modal-title h5" id="agora-confirm-title"></h2>' +
+          '</div>' +
+          '<div class="modal-body">' +
+            '<p class="mb-0" id="agora-confirm-message"></p>' +
+          '</div>' +
+          '<div class="modal-footer">' +
+            '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>' +
+            '<button type="button" class="btn" id="agora-confirm-ok"></button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function ask(message, options) {
+    options = options || {};
+    return new Promise(function (resolve) {
+      var el = document.getElementById("agora-confirm") || build();
+      var ok = el.querySelector("#agora-confirm-ok");
+      el.querySelector("#agora-confirm-title").textContent = options.title || "Please confirm";
+      el.querySelector("#agora-confirm-message").textContent = message;
+      ok.textContent = options.confirmLabel || "OK";
+      ok.className = "btn " + (options.danger ? "btn-danger" : "btn-primary");
+
+      var modal = bootstrap.Modal.getOrCreateInstance(el);
+      var confirmed = false;
+      ok.onclick = function () { confirmed = true; modal.hide(); };
+      el.addEventListener("shown.bs.modal", function () { ok.focus(); }, { once: true });
+      el.addEventListener("show.bs.modal", function () {
+        // Bootstrap adds the backdrop during show; lift it with the dialog.
+        setTimeout(function () {
+          var backdrops = document.querySelectorAll(".modal-backdrop");
+          if (backdrops.length) backdrops[backdrops.length - 1].style.zIndex = "1085";
+        }, 0);
+      }, { once: true });
+      el.addEventListener("hidden.bs.modal", function () { resolve(confirmed); }, { once: true });
+      modal.show();
+    });
+  }
+
+  window.agoraConfirm = function (message, options) {
+    // Inside a frame: let the page around it ask, centred on the screen.
+    try {
+      if (window.top !== window && typeof window.top.agoraConfirm === "function") {
+        return window.top.agoraConfirm(message, options);
+      }
+    } catch (e) { /* a different origin: ask here instead */ }
+    if (!window.bootstrap || !document.body) {
+      return Promise.resolve(window.confirm(message));
+    }
+    return ask(message, options);
+  };
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-confirm")) return;
+    if (form.dataset.confirmed === "yes") return;
+    event.preventDefault();
+    window.agoraConfirm(form.dataset.confirm, {
+      confirmLabel: form.dataset.confirmLabel,
+      danger: form.hasAttribute("data-confirm-danger"),
+    }).then(function (confirmed) {
+      if (!confirmed) return;
+      form.dataset.confirmed = "yes";
+      form.submit();
+    });
+  }, true);
+})();

@@ -954,7 +954,7 @@ class PollPolishTests(PollFixtures):
         self.assertContains(response, "Hide from students")
         self.assertNotContains(response, "Multiple choice")  # the editor is not on this page
 
-    def test_moving_hands_opens_the_four_lists(self):
+    def test_moving_hands_opens_the_lists_students_chose(self):
         poll = self.run_poll(
             poll_type="list",
             answer_options=json.dumps(["Green", "Blue", "Red", "Yellow"]),
@@ -973,8 +973,11 @@ class PollPolishTests(PollFixtures):
         response = self.client.post(reverse("home:polling_instructor"), {"move-hands": poll.pk})
         self.assertEqual(response.json().get("status"), "success", response.content)
         teacher = CourseMember.objects.get(course=self.course, user=self.instructor)
-        self.assertTrue(all([teacher.hand_up, teacher.hand_up_list_2,
-                             teacher.hand_up_list_3, teacher.hand_up_list_4]))
+        # Red received a hand, so Red opens; the others stay as they were.
+        self.assertTrue(teacher.hand_up_list_3)
+        self.assertFalse(any([teacher.hand_up, teacher.hand_up_list_2, teacher.hand_up_list_4]))
+        student = CourseMember.objects.get(course=self.course, user=self.student)
+        self.assertTrue(student.hand_up_list_3)
 
     # 14 ------------------------------------------------------------------
     def test_the_poll_editor_does_not_reload_shared_libraries(self):
@@ -1041,3 +1044,138 @@ class PollPolishTests(PollFixtures):
         self.assertContains(
             page, f'window.top.location.href = "{reverse("peer_home:agora_dash")}";'
         )
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class ParticipationPollListTests(PollFixtures):
+    """A participation poll offers the lists the course uses, and keeps them.
+
+    A course may use two lists one week and four the next. A new poll offers
+    what is shown now; a saved poll keeps its own lists, and is refused (with
+    the reason) where it would need a list the course has hidden.
+    """
+
+    def hide(self, *colours):
+        config = json.loads(self.course.color_config or "{}")
+        for colour in ("green", "blue", "red", "yellow"):
+            config[f"hidden_{colour}"] = colour in colours
+        self.course.color_config = json.dumps(config)
+        self.course.save(update_fields=["color_config"])
+
+    def saved_list_poll(self, colours, title="Pick a list"):
+        return Poll.objects.create(
+            course=self.course, title=title, answer=[],
+            answer_options=json.dumps([c.title() for c in colours]),
+            dont_save_answer=False, poll_type="list", list_colors=list(colours),
+        )
+
+    def instructor_post(self, data):
+        self.select_course(self.instructor)
+        return self.client.post(reverse("home:polling_instructor"), data)
+
+    def test_a_new_poll_offers_only_the_lists_shown(self):
+        self.hide("red", "yellow")
+        page = self.instructor_post({"view-create-poll": ""}).content.decode()
+        self.assertIn('name="list-color" value="green"', page)
+        self.assertIn('name="list-color" value="blue"', page)
+        self.assertNotIn('name="list-color" value="red"', page)
+        self.assertNotIn('name="list-color" value="yellow"', page)
+
+    def test_a_two_list_poll_saves_its_two_lists(self):
+        self.instructor_post({
+            "save-poll": "", "poll-title": "Two lists", "pollMode": "list",
+            "list-option": ["Answer", "Ask"], "list-color": ["green", "blue"],
+        })
+        poll = Poll.objects.get(title="Two lists")
+        self.assertEqual(poll.list_colors, ["green", "blue"])
+        self.assertEqual(json.loads(poll.answer_options), ["Answer", "Ask"])
+
+    def test_a_poll_using_a_hidden_list_does_not_start(self):
+        poll = self.saved_list_poll(["green", "blue", "red"])
+        self.hide("red")
+        response = self.instructor_post({
+            "start-poll": "", "saved-poll-id": poll.pk, "id": self.lecture.pk,
+        })
+        self.assertContains(response, "uses the Red list, which this course isn&#x27;t showing now, so it can&#x27;t be started")
+        self.assertFalse(Poll.objects.filter(duplicate_of=poll).exists())
+
+    def test_a_poll_whose_lists_are_shown_starts_with_them(self):
+        poll = self.saved_list_poll(["green", "blue"])
+        self.hide("red", "yellow")
+        self.instructor_post({"start-poll": "", "saved-poll-id": poll.pk, "id": self.lecture.pk})
+        running = Poll.objects.get(duplicate_of=poll)
+        self.assertEqual(running.list_colors, ["green", "blue"])
+
+    def test_an_old_four_list_poll_counts_as_using_all_four(self):
+        old = Poll.objects.create(
+            course=self.course, title="Old", answer=[],
+            answer_options=json.dumps(["Green", "Blue", "Red", "Yellow"]),
+            dont_save_answer=False, poll_type="list",
+        )
+        self.assertEqual(old.list_colours_used(), ["green", "blue", "red", "yellow"])
+        self.hide("yellow")
+        self.assertEqual(old.hidden_lists_used(self.course), ["yellow"])
+
+    def test_duplicating_a_poll_that_uses_a_hidden_list_is_refused(self):
+        poll = self.saved_list_poll(["green", "blue", "red", "yellow"])
+        self.hide("red", "yellow")
+        response = self.instructor_post({"clone-poll": "", "saved-poll-id": poll.pk})
+        self.assertContains(response, "uses the Red and Yellow lists")
+        self.assertContains(response, "can&#x27;t be duplicated. Create a new participation poll instead")
+        self.assertNotContains(response, "(copy)")
+
+    def test_duplicating_keeps_the_polls_own_lists(self):
+        poll = self.saved_list_poll(["green", "blue"])
+        page = self.instructor_post({"clone-poll": "", "saved-poll-id": poll.pk}).content.decode()
+        self.assertIn('name="list-color" value="green"', page)
+        self.assertIn('name="list-color" value="blue"', page)
+        self.assertNotIn('name="list-color" value="red"', page)
+
+    def test_a_list_a_running_poll_offers_cannot_be_hidden(self):
+        self.run_poll(poll_type="list", answer_options=json.dumps(["Green", "Blue"]),
+                      list_colors=["green", "blue"])
+        self.select_course(self.instructor)
+        url = reverse("course:hide_list", kwargs={"cid": self.course.pk})
+        refused = self.client.post(url, {"color": "blue", "hidden": "true"})
+        self.assertEqual(refused.status_code, 409)
+        self.assertIn("can't be hidden while the running poll", refused.json()["error"])
+        self.course.refresh_from_db()
+        self.assertNotIn("blue", [c for c in ("green", "blue", "red", "yellow")
+                                  if c not in self.course.shown_list_colours()])
+        # A list the poll does not offer can still be hidden.
+        self.assertEqual(self.client.post(url, {"color": "red", "hidden": "true"}).status_code, 200)
+
+    def test_moving_hands_never_brings_back_a_hidden_list(self):
+        poll = self.run_poll(poll_type="list", answer_options=json.dumps(["Green", "Blue"]),
+                             list_colors=["green", "blue"], end_time=timezone.now())
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["Green"])
+        CourseSession.objects.create(
+            course=self.course, session_date=timezone.localdate(),
+            start_time_pst=(timezone.localtime() - timedelta(minutes=5)).time(),
+            end_time_pst=(timezone.localtime() + timedelta(hours=1)).time(),
+        )
+        self.course.manual_override = True
+        self.course.save(update_fields=["manual_override"])
+        self.hide("red", "yellow")
+        response = self.instructor_post({"move-hands": poll.pk})
+        self.assertEqual(response.json().get("status"), "success", response.content)
+        self.course.refresh_from_db()
+        self.assertEqual(self.course.shown_list_colours(), ["green", "blue"])
+
+    def test_moving_hands_into_a_list_hidden_since_is_refused(self):
+        poll = self.run_poll(poll_type="list", answer_options=json.dumps(["Green", "Blue"]),
+                             list_colors=["green", "blue"], end_time=timezone.now())
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["Blue"])
+        CourseSession.objects.create(
+            course=self.course, session_date=timezone.localdate(),
+            start_time_pst=(timezone.localtime() - timedelta(minutes=5)).time(),
+            end_time_pst=(timezone.localtime() + timedelta(hours=1)).time(),
+        )
+        self.course.manual_override = True
+        self.course.save(update_fields=["manual_override"])
+        self.hide("blue")
+        response = self.instructor_post({"move-hands": poll.pk})
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("Blue is hidden now", response.json()["message"])
+        student = CourseMember.objects.get(course=self.course, user=self.student)
+        self.assertFalse(student.hand_up_list_2)

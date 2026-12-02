@@ -1320,6 +1320,34 @@ class CourseViews:
         hidden_bool = (hidden_str.lower() == "true")
 
         course = get_object_or_404(Course, pk=cid)
+
+        if hidden_bool:
+            # A running participation poll offers students its lists; hiding
+            # one would leave them answering for a list that is gone.
+            from peer_lecture.models import Poll
+
+            running = Poll.objects.filter(
+                course=course,
+                poll_type="list",
+                start_time__isnull=False,
+                end_time__isnull=True,
+                lecture__end_time__isnull=True,
+            ).first()
+            if running is not None and color in running.list_colours_used():
+                name = course.queue_labels()[
+                    {colour: position for position, colour in Course.QUEUE_COLOURS.items()}[color]
+                ]
+                return JsonResponse(
+                    {
+                        "error": (
+                            f"{name} can't be hidden while the running poll "
+                            f"“{running.title}” offers it to students. Stop the "
+                            "poll first, then hide the list."
+                        )
+                    },
+                    status=409,
+                )
+
         try:
             color_config = json.loads(course.color_config) if course.color_config else {}
         except json.JSONDecodeError:

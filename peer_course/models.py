@@ -260,6 +260,18 @@ class Course(models.Model):
     #: written down.
     QUEUE_COLOURS = {1: "green", 2: "blue", 3: "red", 4: "yellow"}
 
+    def shown_list_colours(self):
+        """The lists this course shows, in order (``["green", "blue"]``).
+
+        A list is hidden from the console's lists menu; the rest are shown.
+        """
+        configured = self.get_color_config_dict()
+        return [
+            colour
+            for colour in self.QUEUE_COLOURS.values()
+            if configured.get(f"hidden_{colour}") is not True
+        ]
+
     def queue_labels(self):
         """``{position: name}`` for every list.
 

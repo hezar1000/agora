@@ -26,6 +26,10 @@
     {% if saved_notice %}
         <div class="poll-stopped" role="status"><strong>Saved.</strong> “{{ saved_notice }}” is in your saved polls.</div>
     {% endif %}
+    {% if blocked_notice %}
+        {# Why a participation poll could not start or be duplicated. #}
+        <div class="alert alert-warning" role="alert">{{ blocked_notice }}</div>
+    {% endif %}
     {% if stopped_poll %}
         <div class="poll-stopped" role="status">
             <strong>Poll stopped.</strong>

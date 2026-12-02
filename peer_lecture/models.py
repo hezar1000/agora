@@ -274,6 +274,10 @@ class Poll(models.Model):
         default='iclicker',
         help_text="The type of poll, which determines the default answer options.",
     )
+    #: For a participation-list poll, the lists it offers, in option order:
+    #: ["green", "blue"] for a course using two. Empty on polls saved before a
+    #: poll could use fewer than four lists; those offer all four.
+    list_colors = models.JSONField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -429,6 +433,21 @@ class Poll(models.Model):
                         if single_answer in results:
                             results[single_answer] += 1
             return {"results": results, "answer": correct_answers, "poll_id": poll.pk, "poll_type": poll.poll_type }
+
+    ALL_LISTS = ("green", "blue", "red", "yellow")
+
+    def list_colours_used(self):
+        """The lists a participation-list poll offers, in option order."""
+        if self.poll_type != "list":
+            return []
+        if self.list_colors:
+            return list(self.list_colors)
+        return list(self.ALL_LISTS)
+
+    def hidden_lists_used(self, course):
+        """The lists this poll offers that ``course`` is not showing now."""
+        shown = set(course.shown_list_colours())
+        return [colour for colour in self.list_colours_used() if colour not in shown]
 
     @property
     def safe_poll_data(self):

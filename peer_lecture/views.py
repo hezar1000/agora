@@ -102,6 +102,59 @@ def _broadcast(course_id, sender_user_id, key, value=None, *, staff_only=False):
     async_to_sync(get_channel_layer().group_send)(group, event)
 
 
+def _list_names(course, colours):
+    """The course's names for ``colours``, joined for a sentence."""
+    labels = course.queue_labels()
+    positions = {colour: position for position, colour in Course.QUEUE_COLOURS.items()}
+    names = [labels[positions[colour]] for colour in colours]
+    if len(names) <= 1:
+        return "".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _lists_hidden_message(course, poll, hidden, action):
+    """Why a participation poll that uses hidden lists cannot be reused."""
+    names = _list_names(course, hidden)
+    noun = "list" if len(hidden) == 1 else "lists"
+    if action == "start":
+        pronoun = "it" if len(hidden) == 1 else "them"
+        return (
+            f"“{poll.title}” uses the {names} {noun}, which this course isn't "
+            f"showing now, so it can't be started. Show {pronoun} again from the "
+            "lists menu, or create a new participation poll: a new poll offers "
+            "the lists the course shows now."
+        )
+    return (
+        f"“{poll.title}” uses the {names} {noun}, which this course isn't "
+        "showing now, so it can't be duplicated. Create a new participation "
+        "poll instead: a new poll offers the lists the course shows now."
+    )
+
+
+def _list_choices(course, poll=None, labels=None):
+    """The lists the poll editor offers, as {colour, position, label}.
+
+    A new poll offers the lists the course shows now, under their current
+    names. A saved poll (edited or duplicated) keeps its own lists and names.
+    """
+    positions = {colour: position for position, colour in Course.QUEUE_COLOURS.items()}
+    if poll is not None and poll.poll_type == "list":
+        colours = poll.list_colours_used()
+        names = list(labels or [])
+    else:
+        colours = course.shown_list_colours()
+        names = []
+    course_labels = course.queue_labels()
+    return [
+        {
+            "colour": colour,
+            "position": positions[colour],
+            "label": names[index] if index < len(names) else course_labels[positions[colour]],
+        }
+        for index, colour in enumerate(colours)
+    ]
+
+
 def _set_lecture_running(course, auth_id, start):
     """Start (``start=True``) or end the course's lecture.
 
@@ -194,6 +247,15 @@ def _set_lecture_running(course, auth_id, start):
     return JsonResponse({"begin": began, "lecture_id": lecture.pk})
 
 
+class ListsHidden(Exception):
+    """A participation poll uses lists the course is not showing now."""
+
+    def __init__(self, poll, hidden):
+        super().__init__("This poll uses lists the course is not showing.")
+        self.poll = poll
+        self.hidden = hidden
+
+
 def _start_poll_for_course(
     course,
     lecture_id,
@@ -207,8 +269,13 @@ def _start_poll_for_course(
     enforce_one_answer,
     min_word_count,
     max_word_count,
+    list_colours=None,
 ):
-    """Create exactly one running instance, serializing double-clicks per course."""
+    """Create exactly one running instance, serializing double-clicks per course.
+
+    A participation poll starts only if every list it offers is shown;
+    otherwise ListsHidden is raised and nothing is created.
+    """
     with transaction.atomic():
         course = Course.objects.select_for_update().get(pk=course.pk)
         lecture = get_object_or_404(
@@ -232,7 +299,14 @@ def _start_poll_for_course(
                 duplicate_of__isnull=True,
                 archived=False,
             )
+            hidden = source_poll.hidden_lists_used(course)
+            if hidden:
+                raise ListsHidden(source_poll, hidden)
         else:
+            unsaved = Poll(title=title, poll_type=poll_type, list_colors=list_colours or None)
+            hidden = unsaved.hidden_lists_used(course)
+            if hidden:
+                raise ListsHidden(unsaved, hidden)
             source_poll = Poll.objects.create(
                 course=course,
                 title=title,
@@ -243,6 +317,7 @@ def _start_poll_for_course(
                 enforce_one_answer=enforce_one_answer,
                 min_word_count=min_word_count,
                 max_word_count=max_word_count,
+                list_colors=list_colours or None,
             )
             Poll.savePollText(source_poll.pk, poll_data)
             source_poll.refresh_from_db()
@@ -259,6 +334,8 @@ def _start_poll_for_course(
             enforce_one_answer=source_poll.enforce_one_answer,
             min_word_count=source_poll.min_word_count,
             max_word_count=source_poll.max_word_count,
+            # The lists this run offers, fixed for the run.
+            list_colors=source_poll.list_colours_used() or None,
             poll_data=source_poll.safe_poll_data or None,
             start_time=timezone.now(),
         )
@@ -337,9 +414,14 @@ def get_poll_input(request):
             request.POST.get('text-max-words', 50),
         )
     
+    list_colours = []
     if poll_type == 'list':
         answer = request.POST.get('target-list')
         answer_options = request.POST.getlist('list-option')
+        list_colours = [str(colour).strip() for colour in request.POST.getlist('list-color')]
+        if not list_colours and len(answer_options) == 4:
+            # A form from before polls named their lists offered all four.
+            list_colours = list(Poll.ALL_LISTS)
     elif poll_type == 'text':
         # Text polls don't have predefined answer options or correct answers
         answer = []
@@ -352,12 +434,21 @@ def get_poll_input(request):
     answer_options = [option for option in answer_options if option]
     if len(answer_options) > MAX_POLL_OPTIONS:
         raise ValueError(f"A poll may have at most {MAX_POLL_OPTIONS} options.")
-    if poll_type == "list" and (
-        len(answer_options) != 4 or len(set(answer_options)) != 4
-    ):
-        raise ValueError("Participation-list polls require four distinct list names.")
+    if poll_type == "list":
+        if not list_colours:
+            raise ValueError(
+                "A participation poll needs at least one list. Show a list from "
+                "the lists menu, then create the poll."
+            )
+        if (
+            any(colour not in Poll.ALL_LISTS for colour in list_colours)
+            or len(set(list_colours)) != len(list_colours)
+            or len(answer_options) != len(list_colours)
+            or len(set(answer_options)) != len(answer_options)
+        ):
+            raise ValueError("Each list in a participation poll needs its own name.")
 
-    return saved_poll_id, poll_title, poll_data, answer, answer_options, no_answers, poll_type, poll_enforcement, min_word_count, max_word_count
+    return saved_poll_id, poll_title, poll_data, answer, answer_options, no_answers, poll_type, poll_enforcement, min_word_count, max_word_count, list_colours
 
 def get_course_and_user_data(request):
         course, coursemember = _selected_course(request)
@@ -490,6 +581,7 @@ class PollViews:
                 "enforce_one_answer": poll.enforce_one_answer,
                 "min_word_count": poll.min_word_count,
                 "max_word_count": poll.max_word_count,
+                "list_colors": poll.list_colors,
             })
         return JsonResponse({"polls": polls_list}, safe=False)
     
@@ -556,13 +648,24 @@ class PollViews:
                         for option in answer_options_list[:MAX_POLL_OPTIONS]
                         if option.strip()
                     ]
-                    if poll_type == "list" and (
-                        len(answer_options_list) != 4
-                        or len(set(answer_options_list)) != 4
-                    ):
-                        raise ValueError(
-                            "Participation-list polls require four distinct list names."
+                    list_colors = None
+                    if poll_type == "list":
+                        # Files exported before polls named their lists offered
+                        # all four.
+                        list_colors = poll_data.get('list_colors') or (
+                            list(Poll.ALL_LISTS) if len(answer_options_list) == 4 else []
                         )
+                        if (
+                            not isinstance(list_colors, list)
+                            or not list_colors
+                            or any(colour not in Poll.ALL_LISTS for colour in list_colors)
+                            or len(set(list_colors)) != len(list_colors)
+                            or len(answer_options_list) != len(list_colors)
+                            or len(set(answer_options_list)) != len(answer_options_list)
+                        ):
+                            raise ValueError(
+                                "A participation-list poll needs one distinct name per list."
+                            )
 
                     new_poll = Poll(
                         title=poll_title,
@@ -574,6 +677,7 @@ class PollViews:
                         is_visible_to_students=is_visible,
                         min_word_count=min_word_count,
                         max_word_count=max_word_count,
+                        list_colors=list_colors,
                     )
                     
                     new_poll.save()
@@ -656,6 +760,7 @@ class PollViews:
                     data['view_saved_polls'] = True
                 else:
                     data['create_poll'] = True
+                    data['list_choices'] = _list_choices(course)
 
                 return render(request, 'instructor-poll.html', data)
             
@@ -689,11 +794,16 @@ class PollViews:
                             status=409,
                         )
                     options = parse_answer_options(poll.answer_options)
-                    if len(options) != 4 or len(set(options)) != 4:
+                    colours = poll.list_colours_used()
+                    if (
+                        not colours
+                        or len(options) != len(colours)
+                        or len(set(options)) != len(options)
+                    ):
                         return JsonResponse(
                             {
                                 "status": "error",
-                                "message": "This poll does not contain four distinct participation lists.",
+                                "message": "This poll's choices do not match its participation lists.",
                             },
                             status=400,
                         )
@@ -720,19 +830,33 @@ class PollViews:
                             status=409,
                         )
 
-                    try:
-                        config = json.loads(locked_course.color_config or "{}")
-                        if not isinstance(config, dict):
-                            config = {}
-                    except (TypeError, json.JSONDecodeError):
-                        config = {}
-                    for color in ("green", "blue", "red", "yellow"):
-                        config[f"hidden_{color}"] = False
-                    locked_course.color_config = json.dumps(config)
-                    locked_course.save(update_fields=["color_config"])
-
-                    colors = ("green", "blue", "red", "yellow")
-                    color_map = dict(zip(options, colors))
+                    # Hands go only into the lists this poll offered, and
+                    # only into lists the course shows: a list hidden since
+                    # the poll stopped is not quietly brought back.
+                    color_map = dict(zip(options, colours))
+                    chosen = {
+                        color_map.get(result.answer[0])
+                        for result in PollResult.objects.filter(poll=poll)
+                        if isinstance(result.answer, list) and result.answer
+                    } - {None}
+                    hidden = [
+                        colour for colour in colours
+                        if colour in chosen and colour not in locked_course.shown_list_colours()
+                    ]
+                    if hidden:
+                        names = _list_names(locked_course, hidden)
+                        verb, pronoun = ("is", "it") if len(hidden) == 1 else ("are", "them")
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": (
+                                    f"{names} {verb} hidden now, and some students chose "
+                                    f"{pronoun}. Show {pronoun} again from the lists menu, "
+                                    "then move the hands."
+                                ),
+                            },
+                            status=409,
+                        )
                     hand_fields = {
                         "green": "hand_up",
                         "blue": "hand_up_list_2",
@@ -741,6 +865,7 @@ class PollViews:
                     }
                     list_ids = {"green": 1, "blue": 2, "red": 3, "yellow": 4}
                     moved_count = 0
+                    opened = []
                     for result in PollResult.objects.filter(poll=poll).select_related("auth_user"):
                         choice = result.answer[0] if isinstance(result.answer, list) and result.answer else None
                         color = color_map.get(choice)
@@ -768,19 +893,23 @@ class PollViews:
                             participation_list=list_ids[color],
                         )
                         moved_count += 1
+                        if color not in opened:
+                            opened.append(color)
 
-                    # Open the four lists, as the enable-hand broadcasts below
-                    # tell every page they are: an instructor's hand field
-                    # means "this list is open". Hands moved into closed
-                    # lists could not be called on.
-                    CourseMember.objects.filter(
-                        course=locked_course, role="instructor",
-                    ).update(**{field: True for field in hand_fields.values()})
+                    # Open the lists that received hands, as the enable-hand
+                    # broadcasts below tell every page: an instructor's hand
+                    # field means "this list is open", and a hand moved into a
+                    # closed list could not be called on. Other lists stay as
+                    # they were.
+                    if opened:
+                        CourseMember.objects.filter(
+                            course=locked_course, role="instructor",
+                        ).update(**{hand_fields[colour]: True for colour in opened})
 
                     poll.hands_moved_at = timezone.now()
                     poll.save(update_fields=["hands_moved_at"])
 
-                for color in ('green','blue','red','yellow'):
+                for color in opened:
                     _broadcast(course_id, auth_id, "enable-hand", color)
                 _broadcast(course_id, auth_id, "update-hand-status", staff_only=True)
                 return JsonResponse({
@@ -792,7 +921,7 @@ class PollViews:
 
             elif 'save-poll' in request.POST:
                 try:
-                    saved_poll_id, poll_title, poll_data, answer, answer_options, no_answers, poll_type, poll_enforcement, min_word_count, max_word_count = get_poll_input(request)
+                    saved_poll_id, poll_title, poll_data, answer, answer_options, no_answers, poll_type, poll_enforcement, min_word_count, max_word_count, list_colours = get_poll_input(request)
                 except ValueError as exc:
                     return JsonResponse({"error": str(exc)}, status=400)
 
@@ -818,6 +947,10 @@ class PollViews:
                     poll.save()
                     poll = Poll.saveAnswerOptions(poll.pk, answer_options)
                     poll = Poll.savePollText(poll.pk, poll_data)
+
+                # The lists a participation poll offers; none for other types.
+                poll.list_colors = list_colours or None
+                Poll.objects.filter(pk=poll.pk).update(list_colors=poll.list_colors)
 
                 # Back to the saved polls, where the poll just saved is,
                 # rather than to the empty Polling screen.
@@ -847,11 +980,12 @@ class PollViews:
             
             elif 'view-create-poll' in request.POST:
                 data['create_poll'] = True
+                data['list_choices'] = _list_choices(course)
                 return render(request, 'instructor-poll.html', data)
             
             elif 'start-poll' in request.POST:
                 try:
-                    saved_id, title, poll_data, answer, options, no_answers, p_type, poll_enforcement, min_word_count, max_word_count = get_poll_input(request)
+                    saved_id, title, poll_data, answer, options, no_answers, p_type, poll_enforcement, min_word_count, max_word_count, list_colours = get_poll_input(request)
                     lecture_id = int(request.POST.get('id'))
                 except (TypeError, ValueError) as exc:
                     return JsonResponse({"error": str(exc) or "Invalid lecture."}, status=400)
@@ -869,7 +1003,29 @@ class PollViews:
                         poll_enforcement,
                         min_word_count,
                         max_word_count,
+                        list_colours,
                     )
+                except ListsHidden as refused:
+                    if saved_id:
+                        data['blocked_notice'] = _lists_hidden_message(
+                            course, refused.poll, refused.hidden, "start"
+                        )
+                    else:
+                        # A new poll whose list was hidden while it was being
+                        # written: keep the work as a saved poll, unstarted.
+                        poll = Poll.create(answer, no_answers, title, course_id, poll_type=p_type, enforce_one_answer=poll_enforcement, min_word_count=min_word_count, max_word_count=max_word_count)
+                        Poll.saveAnswerOptions(poll.pk, options)
+                        Poll.savePollText(poll.pk, poll_data)
+                        Poll.objects.filter(pk=poll.pk).update(list_colors=list_colours or None)
+                        data['blocked_notice'] = (
+                            f"“{title}” was saved but not started: it uses the "
+                            f"{_list_names(course, refused.hidden)} "
+                            f"{'list' if len(refused.hidden) == 1 else 'lists'}, which "
+                            "this course isn't showing now."
+                        )
+                    data['saved_polls'] = Poll.getSavedPolls(course_id)
+                    data['view_saved_polls'] = True
+                    return render(request, 'instructor-poll.html', data)
                 except IntegrityError:
                     return JsonResponse(
                         {"error": "A poll is already running for this lecture."},
@@ -932,6 +1088,9 @@ class PollViews:
                     "max_word_count": poll.max_word_count if poll.poll_type == 'text' else 50,
                 }
                 data['create_poll'] = True
+                data['list_choices'] = _list_choices(
+                    course, poll, parse_answer_options(poll.answer_options)
+                )
                 
                 return render(request, 'instructor-poll.html', data)
             
@@ -943,6 +1102,12 @@ class PollViews:
                     duplicate_of__isnull=True,
                     archived=False,
                 )
+                hidden = poll.hidden_lists_used(course)
+                if hidden:
+                    data['blocked_notice'] = _lists_hidden_message(course, poll, hidden, "duplicate")
+                    data['saved_polls'] = Poll.getSavedPolls(course_id)
+                    data['view_saved_polls'] = True
+                    return render(request, 'instructor-poll.html', data)
 
                 # The copy exists only in the editor until it is saved: no
                 # poll_id, so Save creates it and Cancel leaves nothing behind.
@@ -960,6 +1125,9 @@ class PollViews:
                 }
 
                 data['create_poll'] = True
+                data['list_choices'] = _list_choices(
+                    course, poll, parse_answer_options(poll.answer_options)
+                )
 
                 return render(request, 'instructor-poll.html', data)
 

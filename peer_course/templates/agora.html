@@ -247,6 +247,12 @@ function renameColor(color) {
   }
 }
 
+// The lists menu's tick for a list, set only once the server has agreed.
+function markListShown(color, shown) {
+  const dropdownLink = document.querySelector(`.dropdown-menu a[onclick*="'${color}'"]`);
+  if (dropdownLink) dropdownLink.parentElement.classList.toggle('list-is-visible', shown);
+}
+
 function toggleHideList(color) {
   fetch(`/course/{{ course.id }}/get_color_config/`)
     .then(response => response.json())
@@ -268,17 +274,16 @@ function toggleHideList(color) {
           if (blockEl) {
             blockEl.style.display = newHiddenStatus ? "none" : "";
           }
+          markListShown(color, !newHiddenStatus);
         },
         error: function(err) {
-          console.error("Error toggling show/hide for " + color, err);
-          notify("Error toggling show/hide for " + color);
+          // Refused (a running poll offers this list) or failed: the list
+          // stays as it was, and the reason is shown.
+          markListShown(color, !isCurrentlyHidden);
+          const reason = err && err.responseJSON && err.responseJSON.error;
+          notify(reason || ("Could not show or hide " + color + "."), reason ? undefined : "error");
         }
       });
-    const dropdownLink = document.querySelector(`.dropdown-menu a[onclick*="'${color}'"]`);
-    if (dropdownLink) {
-        const dropdownLi = dropdownLink.parentElement;
-        dropdownLi.classList.toggle('list-is-visible', !newHiddenStatus);
-    }
     })
     
     .catch(error => {
@@ -2774,8 +2779,9 @@ try {
 <script>
   function toggleListAndCheck(element, color) {
   event.preventDefault();
+  // The tick changes when the server agrees (see markListShown): hiding a
+  // list a running poll offers is refused.
   toggleHideList(color);
-  element.parentElement.classList.toggle('list-is-visible');
   }
 </script>
 

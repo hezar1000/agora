@@ -114,45 +114,27 @@
 </fieldset>
 
             <fieldset id="list-section" style="display: none;">
-    <p>Single choice only. A special poll where student responses are color-coded. After the poll ends, easily transfer respondents into corresponding hand raise lists, allowing you to call on students based on their chosen poll option. Moving the hands opens and shows all four lists.</p>
+    <p>Single choice only. A special poll where student responses are color-coded. After the poll ends, easily transfer respondents into corresponding hand raise lists, allowing you to call on students based on their chosen poll option. Moving the hands opens the lists students chose.</p>
+    {% if edit_poll and edit_poll.poll_type == 'list' %}
+    <p class="text-2">Students choose from this poll's lists. To use a different set of lists, create a new participation poll: it offers the lists the course shows at that time.</p>
+    {% else %}
+    <p class="text-2">Students choose from the lists this course shows now. To offer other lists, show or hide them from the lists menu on the lecture screen before creating the poll.</p>
+    {% endif %}
+    {% if not list_choices %}
+    <div class="alert alert-warning" role="alert">This course isn't showing any lists. Show at least one from the lists menu on the lecture screen, then create the poll.</div>
+    {% endif %}
     <div class="list-buttons-container" style="margin-top:10px;">
-
+        {% for choice in list_choices %}
         <div class="list-button-group">
-            <input type="radio" id="target-list-1" name="target-list" value="1" autocomplete="off" class="btn-check">
-            <label id="label-list-green" for="target-list-1" class="btn" style="background: var(--list-green); color:#fff;">
-                <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.0 }}{% else %}Green{% endif %}</span>
+            <input type="radio" id="target-list-{{ choice.position }}" name="target-list" value="{{ choice.position }}" autocomplete="off" class="btn-check">
+            <label id="label-list-{{ choice.colour }}" for="target-list-{{ choice.position }}" class="btn{% if not forloop.first %} list-label{% endif %}" style="background: var(--list-{{ choice.colour }}); color:#fff;">
+                <span class="list-text">{{ choice.label }}</span>
             </label>
-            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-green','input-list-green')"></span>
-            <input type="hidden" id="input-list-green" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.0 }}{% else %}Green{% endif %}">
+            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-{{ choice.colour }}','input-list-{{ choice.colour }}')"></span>
+            <input type="hidden" id="input-list-{{ choice.colour }}" name="list-option" value="{{ choice.label }}">
+            <input type="hidden" name="list-color" value="{{ choice.colour }}">
         </div>
-
-        <div class="list-button-group">
-            <input type="radio" id="target-list-2" name="target-list" value="2" autocomplete="off" class="btn-check">
-            <label id="label-list-blue" for="target-list-2" class="btn list-label" style="background: var(--list-blue); color:#fff;">
-                <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.1 }}{% else %}Blue{% endif %}</span>
-            </label>
-            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-blue','input-list-blue')"></span>
-            <input type="hidden" id="input-list-blue" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.1 }}{% else %}Blue{% endif %}">
-        </div>
-
-        <div class="list-button-group">
-            <input type="radio" id="target-list-3" name="target-list" value="3" autocomplete="off" class="btn-check">
-            <label id="label-list-red" for="target-list-3" class="btn list-label" style="background: var(--list-red); color:#fff;">
-                <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.2 }}{% else %}Red{% endif %}</span>
-            </label>
-            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-red','input-list-red')"></span>
-            <input type="hidden" id="input-list-red" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.2 }}{% else %}Red{% endif %}">
-        </div>
-
-        <div class="list-button-group">
-            <input type="radio" id="target-list-4" name="target-list" value="4" autocomplete="off" class="btn-check">
-            <label id="label-list-yellow" for="target-list-4" class="btn list-label" style="background: var(--list-yellow); color:#fff;">
-                <span class="list-text">{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.3 }}{% else %}Yellow{% endif %}</span>
-            </label>
-            <span class="bi bi-pencil edit-pencil" onclick="editListLabelInline('label-list-yellow','input-list-yellow')"></span>
-            <input type="hidden" id="input-list-yellow" name="list-option" value="{% if edit_poll and edit_poll.poll_type == 'list' %}{{ edit_poll.answer_options.3 }}{% else %}Yellow{% endif %}">
-        </div>
-        
+        {% endfor %}
     </div>
 </fieldset>
 

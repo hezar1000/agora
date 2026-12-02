@@ -923,3 +923,176 @@ class SelectionCostTests(TestCase):
                 many = self.pick_queries(60, bonus_after_speaking=bonus)
                 self.assertEqual(few, many)
                 self.assertLess(many, 60)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class ChooseNextMatchesRandomPickTests(TestCase):
+    """Choosing a student from the queue is a random pick that landed on them.
+
+    Everything after the choice -- the points every hand earns, the speakers'
+    bonus, whose hands come down and how that is recorded, the response, and
+    what the room is told -- must be the same either way.
+    """
+
+    def build_room(self, *, bonus_after_speaking):
+        from django.utils import timezone
+
+        self.instructor = User.objects.create_user("same-inst")
+        self.course = Course.objects.create(
+            displayname="Same", browsable=False, archived=False, auto_start=False,
+            course_timezone="UTC",
+            allow_bonus=bonus_after_speaking,
+            hand_raise_point=2, speaking_point=3, max_hand_raise_points=5,
+            spoken_weight=0.5,
+        )
+        CourseMember.objects.create(
+            course=self.course, user=self.instructor, role="instructor", hand_up=True,
+        )
+        now = timezone.now()
+        self.session = CourseSession.objects.create(
+            course=self.course, session_date=now.date(),
+            start_time_pst=(now - timedelta(minutes=10)).time(),
+            end_time_pst=(now + timedelta(minutes=50)).time(),
+        )
+        self.members = {}
+        for name, role, lists in (
+            ("ann", "student", {"hand_up": True}),
+            ("bea", "student", {"hand_up": True, "hand_up_list_2": True}),
+            ("cal", "student", {"hand_up": True}),
+            ("dee", "guest", {"hand_up": True}),
+            ("eve", "student", {"hand_up_list_2": True}),
+            ("fay", "student", {}),
+        ):
+            user = User.objects.create_user(name, first_name=name.title(), last_name="X")
+            self.members[name] = CourseMember.objects.create(
+                course=self.course, user=user, role=role, **lists
+            )
+        # Prior history: one speaker already near the cap, one hand already
+        # credited on this list, so the cap and the bonus both have work.
+        CourseParticipation.objects.create(
+            participant=self.members["cal"], session=self.session, participation_list=1,
+            spoke_upon_participation=True, count_in_calculations=True,
+            participation_points_gained=4,
+        )
+        CourseParticipation.objects.create(
+            participant=self.members["fay"], session=self.session, participation_list=2,
+            spoke_upon_participation=True, count_in_calculations=True,
+            participation_points_gained=3,
+        )
+        CourseParticipation.objects.create(
+            participant=self.members["bea"], session=self.session, participation_list=1,
+            spoke_upon_participation=False, count_in_calculations=True,
+            participation_points_gained=2, real_participation=False,
+        )
+        self.client.force_login(self.instructor)
+        browser_session = self.client.session
+        browser_session["course_id"] = self.course.pk
+        browser_session.save()
+
+    def state(self):
+        from peer_course.models import HandRaise
+
+        name = {m.pk: n for n, m in self.members.items()}
+        return {
+            "participation": sorted(
+                (name[p.participant_id], p.participation_list, p.participation_points_gained,
+                 p.bonus_points, p.spoke_upon_participation, p.count_in_calculations,
+                 p.real_participation)
+                for p in CourseParticipation.objects.filter(session=self.session)
+            ),
+            "hands": sorted(
+                (name[m.pk], m.hand_up, m.hand_up_list_2, m.hand_up_list_3, m.hand_up_list_4)
+                for m in CourseMember.objects.filter(pk__in=name)
+            ),
+            "hand_events": sorted(
+                (name[h.member_id], h.participation_list, h.resolution, h.resolved_at is None)
+                for h in HandRaise.objects.filter(member_id__in=name)
+            ),
+        }
+
+    def pick(self, url, target):
+        """POST ``url``, with any random draw landing on ``target``; roll back."""
+        from django.db import transaction
+
+        sent = []
+
+        class Layer:
+            async def group_send(self, group, event):
+                sent.append((group, event["key"], event.get("value")))
+
+        def draw(pool, p=None):
+            return next(m for m in pool if m.user.username == target)
+
+        outcome = {}
+        with transaction.atomic():
+            with (
+                patch("peer_home.views.get_channel_layer", return_value=Layer()),
+                patch("peer_home.views.np.random.choice", side_effect=draw),
+            ):
+                # The version the page holds: the latest selection so far.
+                version = CourseParticipation.objects.filter(
+                    session=self.session, spoke_upon_participation=True,
+                    real_participation=True, count_in_calculations=True,
+                ).order_by("-pk").values_list("pk", flat=True).first() or 0
+                response = self.client.post(url, {"selection_version": version})
+            payload = response.json()
+            payload.pop("selection_version")  # a row id, different in each run
+            outcome = {
+                "status": response.status_code,
+                "payload": payload,
+                "broadcasts": sent,
+                **self.state(),
+            }
+            transaction.set_rollback(True)
+        return outcome
+
+    def test_choosing_a_student_is_the_same_as_drawing_them(self):
+        for bonus in (False, True):
+            for target, lid, random_url in (
+                ("ann", 1, reverse("home:random_student")),
+                ("dee", 1, reverse("home:random_student")),  # a guest
+                ("bea", 2, reverse("home:random_student_blue")),  # also up in list 1
+            ):
+                with self.subTest(bonus_after_speaking=bonus, target=target):
+                    with transaction_scope():
+                        self.build_room(bonus_after_speaking=bonus)
+                        member = self.members[target]
+                        drawn = self.pick(random_url, target)
+                        chosen = self.pick(f"/choose_next/{member.pk}/{lid}/", target)
+
+                        self.assertEqual(drawn["status"], 200)
+                        self.assertEqual(drawn["payload"]["student_id"], target)
+                        self.assertFalse(drawn["payload"]["duplicate"])
+                        # The run did real work, so the comparison means something.
+                        self.assertTrue(any(row[2] for row in drawn["participation"]))
+                        self.assertEqual(chosen, drawn)
+
+
+def transaction_scope():
+    """A savepoint that is always rolled back, so each room starts clean."""
+    import contextlib
+
+    from django.db import transaction
+
+    @contextlib.contextmanager
+    def scope():
+        with transaction.atomic():
+            yield
+            transaction.set_rollback(True)
+
+    return scope()
+
+
+class ChooseNextPageHandlingTests(TestCase):
+    def test_the_page_handles_a_chosen_student_as_a_drawn_one(self):
+        from pathlib import Path
+
+        page = (
+            Path(__file__).resolve().parent.parent
+            / "peer_course" / "templates" / "agora.html"
+        ).read_text()
+        start = page.index("function chooseNext(")
+        body = page[start:page.index("\n    }\n", start)]
+        # One handler for both: no second copy of the response handling to drift.
+        self.assertIn('pickNextStudent(colorKey, "/choose_next/" + student_id', body)
+        self.assertNotIn("$.ajax", body)

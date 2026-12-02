@@ -1895,70 +1895,14 @@ function getTempSelectedLists() {
       </script>
 
     <script>
+    // Choosing a student from the queue is a random pick that landed on them:
+    // the server runs the same selection, and the page handles the answer
+    // with the same code. It used to have its own copy, which drifted -- when
+    // the chosen hand had come down meanwhile it showed the server's message
+    // laid out as a name ("Green: No available student in the hand_up list").
     function chooseNext(student_id, list_id) {
-      const requestToken = beginSelectionRequest();
-      if (!requestToken) return;
-      document.getElementById("student").innerHTML = "Picking the next student...";
-      $.ajax({
-        url: "/choose_next/" + student_id + "/" + list_id + "/",
-        method: 'POST',
-        headers: { "X-CSRFToken": "{{ csrf_token }}" },
-        data: { selection_version: selectionVersion },
-        success: function (data) {
-        if (Number.isInteger(data.selection_version)) {
-          selectionVersion = data.selection_version;
-        }
-        count_hands_up();
-        
-      const keyMap = {1: "green", 2: "blue", 3: "red", 4: "yellow"};
-      const key   = keyMap[data.list_id] || keyMap[list_id];
-      const label = colorNames[key];
-      const style = key;
-
-      // Split the full name to format it
-      const fullName = data.student;
-      const nameParts = fullName.split(' ');
-      const firstName = nameParts.shift();
-      const lastName = nameParts.join(' ');
-
-      // This line is updated to show the picked student with new formatting
-      document.getElementById("student").innerHTML =
-        `<span style="opacity: 0.8; color:var(--list-${style});">${escapeHtml(label)}: <br> <b>${escapeHtml(firstName)}</b> <span style="opacity: 0.8;">${escapeHtml(lastName)}</span></span>`;
-        
-        if (data['student_photo']) {
-          document.getElementById("student_photo").src = data['student_photo'];
-          document.getElementById("student_photo").style.display = "block";
-        } else {
-          document.getElementById("student_photo").src = "";
-          document.getElementById("student_photo").style.display = "none";
-        }
-        
-        if (data.student_id !== 'None' && !data.duplicate) {
-      $(`<tr>
-           <td scope="row">${escapeHtml(data.student)}</td>
-           <td scope="row">${escapeHtml(label)}</td>
-           <td scope="row">-</td>
-         </tr>`)
-        .prependTo("#table_of_spoken");
-
-        } else {
-          console.warn("[chooseNext] Received 'None' for student_id.");
-        }
-
-        count_already_spoken();
-
-      },
-      error: function (jqXHR, textStatus, errorThrown) {
-        const response = jqXHR.responseJSON || {};
-        if (Number.isInteger(response.selection_version)) {
-          selectionVersion = response.selection_version;
-        }
-        document.getElementById("student").textContent =
-          response.student || "The selection could not be completed. Please try again.";
-        console.error("[chooseNext] AJAX error:", textStatus, errorThrown);
-      },
-      complete: function () { finishSelectionRequest(requestToken); }
-    });
+      const colorKey = {1: "green", 2: "blue", 3: "red", 4: "yellow"}[list_id];
+      pickNextStudent(colorKey, "/choose_next/" + student_id + "/" + list_id + "/");
     }
 </script>
 

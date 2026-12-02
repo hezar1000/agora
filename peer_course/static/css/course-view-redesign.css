@@ -69,6 +69,26 @@
 }
 /* The "everything" row below the lists always takes its own row. */
 #control-buttons > div { flex: 1 1 0; min-width: 0; }
+/* Each list keeps its own slot -- a quarter of the row, or half when they
+   pair up below -- whether or not the others are shown. When cards grew
+   to fill the row, hiding one widened the rest, "Enable Green" fitted on
+   one line instead of two, and the whole console changed height every
+   time a list was shown or hidden. */
+#control-buttons > div:not(#color-block-black) {
+  flex: 0 0 calc((100% - 3 * .75rem) / 4);
+}
+/* Four in a row, a list's name may or may not fit beside "Enable" -- at
+   some widths "Enable Yellow" wraps where "Enable Red" does not -- so the
+   row stood a line taller only while the longest name was shown. Every
+   enable button there holds two lines (a one-line label sits centred),
+   so showing or hiding a list never changes the row's height. The content
+   box is sized, so this holds whatever padding the button has. */
+@container (min-width: 796px) {
+  #control-buttons > div:not(#color-block-black) > [id^="enable"] {
+    box-sizing: content-box;
+    min-height: 2lh;
+  }
+}
 @container console (max-width: 875px) {
   #control-buttons > div:not(#color-block-black) { flex-basis: calc(50% - .375rem); }
 }

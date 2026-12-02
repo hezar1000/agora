@@ -65,8 +65,22 @@ jobs:
           cache-dependency-path: requirements_new.txt
       - name: Install audit tool
         run: python -m pip install pip-audit==2.10.1
+      # Skipped advisories, each checked against how Agora uses the package:
+      #
+      # soupsieve (CSS selectors for BeautifulSoup): all four are in selector
+      # parsing or matching, reached only through soup.select(),
+      # select_one() or soupsieve.compile(). Agora uses BeautifulSoup only to
+      # clean poll HTML (peer_lecture/models.py) and never runs a selector.
+      # Every fixed release needs Python 3.11.5+, above the 3.11 Agora
+      # supports. Drop these if Agora ever calls a selector, or once the
+      # minimum Python rises to 3.11.5.
       - name: Audit resolved production dependencies
-        run: python -m pip_audit --requirement requirements_new.txt
+        run: >-
+          python -m pip_audit --requirement requirements_new.txt
+          --ignore-vuln CVE-2026-126190
+          --ignore-vuln CVE-2026-126191
+          --ignore-vuln CVE-2026-126192
+          --ignore-vuln CVE-2026-126193
 
   postgres:
     name: PostgreSQL 14 compatibility (production engine)

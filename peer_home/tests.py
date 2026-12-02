@@ -1096,3 +1096,58 @@ class ChooseNextPageHandlingTests(TestCase):
         # One handler for both: no second copy of the response handling to drift.
         self.assertIn('pickNextStudent(colorKey, "/choose_next/" + student_id', body)
         self.assertNotIn("$.ajax", body)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class PollRunningChipTests(TestCase):
+    """The instructor's lecture screen says when a poll is running, and links to it."""
+
+    def setUp(self):
+        self.course = Course.objects.create(
+            displayname="Chip", browsable=False, archived=False, auto_start=False,
+            course_timezone="UTC", allow_bonus=False,
+        )
+        self.instructor = User.objects.create_user("chip-inst")
+        self.student = User.objects.create_user("chip-stud")
+        CourseMember.objects.create(course=self.course, user=self.instructor, role="instructor")
+        CourseMember.objects.create(course=self.course, user=self.student, role="student")
+        self.lecture = Lecture.objects.create(course=self.course)
+
+    def page_for(self, user):
+        self.client.force_login(user)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+        return self.client.get(reverse("peer_home:agora_dash"), follow=True).content.decode()
+
+    def chip(self, page):
+        import re
+
+        match = re.search(r'<a id="poll-running-chip"[^>]*>', page)
+        return match.group(0) if match else None
+
+    def run_poll(self):
+        from django.utils import timezone
+
+        from peer_lecture.models import Poll
+
+        return Poll.objects.create(
+            course=self.course, lecture=self.lecture, title="Q", answer=[],
+            answer_options="[]", dont_save_answer=False, start_time=timezone.now(),
+        )
+
+    def test_it_shows_while_a_poll_runs_and_links_to_the_polls_page(self):
+        self.run_poll()
+        chip = self.chip(self.page_for(self.instructor))
+        self.assertIsNotNone(chip)
+        self.assertNotIn(" hidden", chip)
+        self.assertIn(f'href="{reverse("home:polls")}"', chip)
+
+    def test_it_is_hidden_when_no_poll_runs(self):
+        chip = self.chip(self.page_for(self.instructor))
+        self.assertIsNotNone(chip)
+        self.assertIn(" hidden", chip)
+
+    def test_students_do_not_get_it(self):
+        self.run_poll()
+        self.assertIsNone(self.chip(self.page_for(self.student)))

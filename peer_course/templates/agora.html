@@ -664,12 +664,14 @@ function getTempSelectedLists() {
           break;
 
         case 'start-poll':
+          if (typeof setPollRunning === 'function') setPollRunning(true);
           if (is_student) {
             openPollInline(pollSrcFor(value));
           }
           break;
 
         case 'stop-poll':
+          if (typeof setPollRunning === 'function') setPollRunning(false);
           if (is_student) {
             pollResults('/polling/student/?stop-poll=true');
           }
@@ -768,8 +770,12 @@ function getTempSelectedLists() {
       <div id="agora-header-with-btn">
         <div>
           <div class="lecture-eyebrow">
-            <span id="lecture-live-chip" class="chip chip--success chip--live"{% if not lecture %} hidden{% endif %}>Live</span>
             <span class="text-3">Lecture</span>
+            <span id="lecture-live-chip" class="chip chip--success chip--live"{% if not lecture %} hidden{% endif %}>Live</span>
+            {% if is_instructor or request.user.is_superuser %}
+            <a id="poll-running-chip" class="chip chip--danger chip--live" href="{% url 'home:polls' %}"
+               title="A poll is running. Open the Polls page to see answers or stop it."{% if not poll_running %} hidden{% endif %}>Poll running</a>
+            {% endif %}
           </div>
           {% if "temp" not in course.displayname|lower %}
           <h2>{{ course.displayname }}</h2>
@@ -2688,7 +2694,17 @@ try {
   let statusTimer = null;
   let statusFirstRun = true;
 
+  // The instructor's "Poll running" chip. The start and stop broadcasts are
+  // not sent back to whoever started or stopped the poll, often from the
+  // Polls page in another tab, so every status refresh sets it too: on
+  // returning to this tab, and on the slow timer.
+  function setPollRunning(running) {
+    const chip = document.getElementById('poll-running-chip');
+    if (chip) chip.hidden = !running;
+  }
+
   function applyStatus(data) {
+    setPollRunning(Boolean(data.session_active && data.poll_active));
     if (typeof setLectureButtons === 'function') setLectureButtons(data.lecture_running);
     if (!sessionWasActive && data.session_active) {
       sessionWasActive = true;

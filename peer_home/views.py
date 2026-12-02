@@ -458,6 +458,13 @@ class HomeViews:
         render_dict["lecture_status"] = participation_rules.lecture_status(
             course, coursemember, open_session, points_so_far, bonus_so_far
         )
+        # The instructor's "Poll running" chip, painted from the same question
+        # /check_status/ answers (poll_active), so a refresh never disagrees.
+        render_dict["poll_running"] = bool(
+            render_dict.get("is_instructor")
+            and current_lecture
+            and Poll.objects.filter(lecture=current_lecture, end_time__isnull=True).exists()
+        )
         return render(request, "agora.html", render_dict)
         
 

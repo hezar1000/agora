@@ -216,3 +216,11 @@ input:checked + .slider:before { transform: translateX(18px); }
 .poll-chart { position: relative; height: 300px; width: 100%; margin: .5rem 0 1rem; }
 @media (max-width: 576px) { .poll-chart { height: 240px; } }
 .poll-chart canvas { margin: 0 !important; }
+.poll-chart__note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 1rem; text-align: center; color: var(--agora-text-2); border: 1px dashed var(--agora-border-strong); border-radius: var(--agora-radius); }
+.poll-chart__note[hidden] { display: none; }
+.poll-anon-note { margin: .5rem 0; padding: .5rem .75rem; font-size: .875rem; color: var(--agora-text-2); background: var(--agora-surface-2); border: 1px solid var(--agora-border); border-radius: var(--agora-radius); }
+/* The results pages give these containers their own sizes by id; the chart
+   box needs its fixed height there too, or the "results appear once" note
+   has nothing to fill. */
+#instructor-canvas-container.poll-chart, #student-canvas-container.poll-chart { height: 300px; }
+@media (max-width: 576px) { #instructor-canvas-container.poll-chart, #student-canvas-container.poll-chart { height: 240px; } }

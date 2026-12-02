@@ -33,7 +33,7 @@
     {% if stopped_poll %}
         <div class="poll-stopped" role="status">
             <strong>Poll stopped.</strong>
-            {{ participant_count }} student{{ participant_count|pluralize }} responded{% if stopped_poll.dont_save_answer %}; this poll saved participation only, so there are no answers to show{% endif %}.
+            {{ participant_count }} student{{ participant_count|pluralize }} responded{% if stopped_poll.dont_save_answer %}{% if stopped_poll.anonymous_tally is None %}; this poll saved participation only, so there are no answers to show{% else %}; answers were anonymous, so only totals are shown{% endif %}{% endif %}.
         </div>
     {% endif %}
     {% if results %}

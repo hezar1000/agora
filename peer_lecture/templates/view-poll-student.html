@@ -53,6 +53,7 @@
             {{ poll.safe_poll_data|safe }}
         </div>
         {{ poll.answer_options|json_script:"poll-answer-options-json" }}
+        {{ poll.list_colours_used|json_script:"poll-list-colours" }}
         {% endif %}
 
         <fieldset>
@@ -68,6 +69,21 @@
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
         const pollType = '{{ poll.poll_type }}'; 
         const radioContainer = document.querySelector('.radio-container');
+        // Anonymous answers are counted, never stored against the student, so
+        // one cannot be changed or withdrawn once sent. Say so, and ask first.
+        const anonymous = '{{ poll.dont_save_answer|yesno:"true,false" }}' === 'true';
+        const ANON_NOTE = "Your answer is anonymous and can't be changed once submitted.";
+        const ANON_DONE = "Submitted anonymously. It can't be changed.";
+        function confirmAnonymous() {
+            if (!anonymous) return Promise.resolve(true);
+            return agoraConfirm(ANON_NOTE + ' Submit it now?', { title: 'Submit anonymously', confirmLabel: 'Submit' });
+        }
+        function anonymousNote() {
+            const note = document.createElement('p');
+            note.className = 'poll-anon-note';
+            note.textContent = ANON_NOTE;
+            return note;
+        }
         
         // Handle text poll type
         if (pollType === 'text') {
@@ -170,6 +186,20 @@
                 updateWordCount(); // Update word count display
             }
             
+            // An anonymous answer, once sent: shown, and locked.
+            function showAnonymousSubmitted(submittedText) {
+                if (submittedText) textarea.value = submittedText;
+                textarea.disabled = true;
+                textarea.style.backgroundColor = 'var(--agora-surface-2)';
+                submitButton.textContent = 'Submitted';
+                submitButton.classList.remove('btn-primary', 'btn-outline-secondary');
+                submitButton.classList.add('btn-success');
+                submitButton.disabled = true;
+                submitButton.onclick = null;
+                wordCountDiv.textContent = ANON_DONE;
+                wordCountDiv.style.color = 'var(--agora-text-3)';
+            }
+
             // Function to submit the answer
             function submitAnswer() {
                 const text = textarea.value.trim();
@@ -193,6 +223,10 @@
                     return;
                 }
                 
+                confirmAnonymous().then(ok => { if (ok) sendAnswer(text); });
+            }
+
+            function sendAnswer(text) {
                 // Disable button during submission
                 submitButton.disabled = true;
                 submitButton.textContent = 'Submitting...';
@@ -215,8 +249,9 @@
                     return response.text();
                 })
                 .then(() => {
-                    // Success - show submitted state with Edit button
-                    showSubmittedState(text);
+                    // Success - show submitted state (with Edit, unless anonymous)
+                    if (anonymous) showAnonymousSubmitted(text);
+                    else showSubmittedState(text);
                 })
                 .catch(error => {
                     console.error('Error submitting poll answer:', error);
@@ -234,6 +269,10 @@
                 })
                 .then(response => response.json())
                 .then(data => {
+                    if (anonymous && data.participated) {
+                        showAnonymousSubmitted('');
+                        return;
+                    }
                     if (data.participated && data.answer && data.answer.length > 0) {
                         // Student has already submitted - show their answer in submitted state
                         const submittedText = data.answer[0]; // Text polls store answer as single-item array
@@ -268,6 +307,7 @@
             
             textContainer.appendChild(textarea);
             textContainer.appendChild(wordCountDiv);
+            if (anonymous) textContainer.appendChild(anonymousNote());
             textContainer.appendChild(submitButton);
             radioContainer.parentElement.appendChild(textContainer);
             radioContainer.style.display = 'none';
@@ -292,6 +332,8 @@
 
         // Define an array of the color classes in the correct order.
         const colorClasses = ['btn-green', 'btn-blue', 'btn-red', 'btn-yellow'];
+        const listColoursElement = document.getElementById('poll-list-colours');
+        const listColours = listColoursElement ? JSON.parse(listColoursElement.textContent) || [] : [];
 
         // Add 'index' to the forEach loop to track the position of each option.
         answer_options.forEach((optionText, index) => {
@@ -307,8 +349,10 @@
             // Determine the correct class based on poll type and index.
             let buttonClass = 'btn btn-outline-secondary'; // Default class for non-list polls
             if (pollType === 'list') {
-                // For "Participation" polls, get the color from our array using the index.
-                buttonClass = `btn ${colorClasses[index]}`;
+                // A participation poll's buttons take its own lists' colours:
+                // a poll using Green and Red shows green then red, not blue.
+                const colour = listColours[index];
+                buttonClass = colour ? `btn btn-${colour}` : `btn ${colorClasses[index]}`;
             }
             
             label.className = buttonClass; // Apply the correct class
@@ -334,6 +378,7 @@
         submitStatus.className = 'poll-submit-status';
         submitStatus.setAttribute('role', 'status');
         submitStatus.setAttribute('aria-live', 'polite');
+        if (anonymous) submitRow.appendChild(anonymousNote());
         submitRow.appendChild(submitButton);
         submitRow.appendChild(submitStatus);
         radioContainer.parentElement.appendChild(submitRow);
@@ -344,6 +389,8 @@
         let submitted = false;
         let submittedChoice = null;
         let sending = false;
+        // An anonymous answer, once sent, cannot change: the form locks.
+        let locked = false;
 
         const chosen = () => Array.from(
             radioContainer.querySelectorAll('input[name="poll-answer"]:checked')
@@ -354,6 +401,15 @@
         function paint(message, isError) {
             const choice = chosen();
             submitButton.classList.remove('btn-primary', 'btn-success', 'btn-outline-danger');
+            if (locked) {
+                submitButton.textContent = 'Submitted';
+                submitButton.disabled = true;
+                submitButton.classList.add('btn-success');
+                radioContainer.querySelectorAll('input[name="poll-answer"]').forEach(input => { input.disabled = true; });
+                submitStatus.textContent = message || ANON_DONE;
+                submitStatus.classList.toggle('text-danger', !!isError);
+                return;
+            }
             if (sending) {
                 submitButton.textContent = 'Submitting...';
                 submitButton.disabled = true;
@@ -399,9 +455,13 @@
         });
 
         submitButton.addEventListener('click', () => {
-            if (sending) return;
+            if (sending || locked) return;
             const choice = chosen();
             if (choice.length === 0 && !submitted) return;
+            confirmAnonymous().then(ok => { if (ok) send(choice); });
+        });
+
+        function send(choice) {
             let data = new FormData();
             data.append('poll_id', poll_id);
             choice.forEach(answer => data.append('poll-answer', answer));
@@ -422,6 +482,11 @@
                 submitted = choice.length > 0;
                 submittedChoice = submitted ? choice : null;
                 paint.touched = false;
+                if (anonymous && submitted) {
+                    locked = true;
+                    paint();
+                    return;
+                }
                 paint(submitted
                     ? 'Your answer has been submitted. You can change it until the poll closes.'
                     : 'Your answer has been withdrawn.');
@@ -430,7 +495,7 @@
                 sending = false;
                 paint((error.message || 'Your answer could not be submitted.') + ' Please try again.', true);
             });
-        });
+        }
 
         // A page reloaded mid-poll shows what was already submitted.
         paint();
@@ -439,6 +504,11 @@
             .then(saved => {
                 if (!saved || !saved.participated || paint.touched || sending) return;
                 submitted = true;
+                if (anonymous) {
+                    locked = true;
+                    paint();
+                    return;
+                }
                 if (Array.isArray(saved.answer) && saved.answer.length) {
                     submittedChoice = saved.answer;
                     radioContainer.querySelectorAll('input[name="poll-answer"]').forEach(input => {

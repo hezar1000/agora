@@ -25,7 +25,7 @@
 
   {# 2) Results (when a poll just ended). Pass embedded so we can hide the button when inside Agora #}
   {% if stopped_poll and not results %}
-    <p class="poll-stopped" role="status"><strong>The poll has ended.</strong>{% if stopped_poll.dont_save_answer %} Your instructor recorded participation only.{% endif %}</p>
+    <p class="poll-stopped" role="status"><strong>The poll has ended.</strong>{% if stopped_poll.dont_save_answer %}{% if stopped_poll.anonymous_tally is None %} Your instructor recorded participation only.{% else %} Answers were anonymous: only totals are shown.{% endif %}{% endif %}</p>
   {% endif %}
   {% if results %}
     {% include "view-results.html" with embedded=embedded %}

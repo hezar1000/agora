@@ -1208,3 +1208,170 @@ class PollChartDataTests(PollFixtures):
             page = (templates / name).read_text()
             self.assertIn("window.PollChart.render(", page, name)
             self.assertNotIn("new Chart(", page, name)
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class AnonymousPollTests(PollFixtures):
+    """Anonymous answers: who took part is kept, what they chose is only counted."""
+
+    def students(self, n):
+        users = []
+        for i in range(n):
+            user = User.objects.create_user(f"anon-{i}", password="pw", first_name=f"A{i}")
+            CourseMember.objects.create(course=self.course, user=user, role="student")
+            users.append(user)
+        return users
+
+    def anonymous_poll(self, **fields):
+        values = dict(dont_save_answer=True, anonymous_tally={},
+                      answer_options=json.dumps(["A", "B", "C"]))
+        values.update(fields)
+        return self.run_poll(**values)
+
+    def answer(self, user, poll, value):
+        self.select_course(user)
+        return self.client.post(reverse("home:polling_student"),
+                                {"poll_id": poll.pk, "poll-answer": value})
+
+    def test_an_answer_is_counted_and_never_stored_against_the_student(self):
+        poll = self.anonymous_poll()
+        response = self.answer(self.student, poll, "B")
+        self.assertEqual(response.status_code, 200, response.content)
+        result = PollResult.objects.get(poll=poll, auth_user=self.student)
+        self.assertEqual(result.answer, [])      # took part, nothing else
+        self.assertIsNone(result.time)           # not even when
+        poll.refresh_from_db()
+        self.assertEqual(poll.anonymous_tally, {"B": 1})
+
+    def test_an_anonymous_answer_cannot_be_changed_or_withdrawn(self):
+        poll = self.anonymous_poll()
+        self.answer(self.student, poll, "B")
+        again = self.answer(self.student, poll, "C")
+        self.assertEqual(again.status_code, 409)
+        self.select_course(self.student)
+        withdraw = self.client.post(reverse("home:polling_student"), {"poll_id": poll.pk})
+        self.assertEqual(withdraw.status_code, 400)
+        poll.refresh_from_db()
+        self.assertEqual(poll.anonymous_tally, {"B": 1})
+
+    def test_results_are_withheld_until_three_have_answered(self):
+        poll = self.anonymous_poll()
+        a, b, c = self.students(3)
+        self.answer(a, poll, "A")
+        self.answer(b, poll, "B")
+        withheld = Poll.getResults(poll.pk)
+        self.assertTrue(withheld["withheld"])
+        self.assertEqual(withheld["results"], {})
+        self.answer(c, poll, "B")
+        shown = Poll.getResults(poll.pk)
+        self.assertFalse(shown["withheld"])
+        self.assertEqual(shown["results"], {"A": 1, "B": 2, "C": 0})
+        self.assertEqual(shown["respondents"], 3)
+
+    def test_written_answers_have_no_names_and_students_do_not_see_them(self):
+        from .models import AnonymousTextAnswer
+
+        poll = self.anonymous_poll(poll_type="text", answer_options="[]")
+        for user, text in zip(self.students(3), ["one idea", "two ideas", "three ideas"]):
+            self.assertEqual(self.answer(user, poll, text).status_code, 200)
+        self.assertEqual(AnonymousTextAnswer.objects.filter(poll=poll).count(), 3)
+        staff_view = Poll.getResults(poll.pk)
+        self.assertEqual(sorted(r["answer"] for r in staff_view["responses"]),
+                         ["one idea", "three ideas", "two ideas"])
+        self.assertTrue(all(set(r) == {"answer"} for r in staff_view["responses"]))
+        self.assertEqual(Poll.getResults(poll.pk, user=self.student)["responses"], [])
+
+    def test_starting_an_anonymous_poll_counts_from_nothing(self):
+        self.template.dont_save_answer = True
+        self.template.save(update_fields=["dont_save_answer"])
+        self.select_course(self.instructor)
+        self.client.post(reverse("home:polling_instructor"),
+                         {"start-poll": "", "saved-poll-id": self.template.pk, "id": self.lecture.pk})
+        running = Poll.objects.get(duplicate_of=self.template)
+        self.assertEqual(running.anonymous_tally, {})
+
+    def test_a_participation_poll_always_keeps_answers(self):
+        self.select_course(self.instructor)
+        self.client.post(reverse("home:polling_instructor"), {
+            "save-poll": "", "poll-title": "Lists", "pollMode": "list",
+            "options-anonymity": "true",
+            "list-option": ["Green", "Blue"], "list-color": ["green", "blue"],
+        })
+        self.assertFalse(Poll.objects.get(title="Lists").dont_save_answer)
+
+    def test_an_old_participation_only_poll_still_shows_no_results(self):
+        poll = self.run_poll(dont_save_answer=True, anonymous_tally=None)
+        self.assertIsNone(Poll.getResults(poll.pk))
+
+    def test_the_export_lists_who_took_part_but_not_what_or_when(self):
+        import csv
+        import io
+
+        poll = self.anonymous_poll()
+        self.assertEqual(self.answer(self.student, poll, "B").status_code, 200)
+        poll.end_time = timezone.now()
+        poll.save(update_fields=["end_time"])
+        self.select_course(self.instructor)
+        response = self.client.get(
+            f"/course/{self.course.pk}/export_poll_participation_data/?poll_id={poll.pk}"
+        )
+        rows = list(csv.DictReader(io.StringIO(response.content.decode())))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["Student Answer"], "")
+        self.assertEqual(rows[0]["Time Answered"], "")
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class AnonymousPollStorageTests(TransactionTestCase):
+    """How an anonymous answer reaches the database: never beside its student."""
+
+    def setUp(self):
+        self.student = User.objects.create_user("anon-store", password="pw")
+        self.course = make_course("Anonymous storage")
+        CourseMember.objects.create(course=self.course, user=self.student, role="student")
+        self.lecture = Lecture.objects.create(course=self.course)
+        self.poll = Poll.objects.create(
+            course=self.course, lecture=self.lecture, title="Anon", answer=[],
+            answer_options=json.dumps(["A", "B"]), dont_save_answer=True,
+            anonymous_tally={}, poll_type="iclicker", start_time=timezone.now(),
+        )
+        self.client.force_login(self.student)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+
+    def test_taking_part_and_the_vote_are_separate_commits(self):
+        # If both were one transaction, the database's change log would hold
+        # one record joining the student to the answer. Make the vote's own
+        # transaction fail: taking part must already be committed.
+        from unittest.mock import patch
+
+        real_save = Poll.save
+
+        def failing_save(poll, *args, **kwargs):
+            if kwargs.get("update_fields") == ["anonymous_tally"]:
+                raise RuntimeError("vote step failed")
+            return real_save(poll, *args, **kwargs)
+
+        with patch.object(Poll, "save", failing_save):
+            with self.assertRaises(RuntimeError):
+                self.client.post(reverse("home:polling_student"),
+                                 {"poll_id": self.poll.pk, "poll-answer": "B"})
+        self.assertTrue(PollResult.objects.filter(poll=self.poll, auth_user=self.student).exists())
+        self.poll.refresh_from_db()
+        self.assertEqual(self.poll.anonymous_tally, {})
+
+    def test_error_reports_leave_out_the_answer(self):
+        from unittest.mock import patch
+
+        seen = {}
+
+        def capture(request, *args, **kwargs):
+            seen["sensitive"] = getattr(request, "sensitive_post_parameters", None)
+            raise RuntimeError("stop here")
+
+        with patch("peer_lecture.views._selected_course", side_effect=capture):
+            with self.assertRaises(RuntimeError):
+                self.client.post(reverse("home:polling_student"),
+                                 {"poll_id": self.poll.pk, "poll-answer": "B"})
+        self.assertEqual(list(seen["sensitive"]), ["poll-answer"])

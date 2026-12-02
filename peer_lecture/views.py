@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from django.template import loader
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.debug import sensitive_post_parameters
 from peer_course.base import CourseBase
 from peer_course.models import Course
 from peer_course import hand_events
@@ -153,6 +154,52 @@ def _list_choices(course, poll=None, labels=None):
         }
         for index, colour in enumerate(colours)
     ]
+
+
+def _submit_anonymous_answer(request, course_id, auth_id, poll, answer):
+    """Count an answer to an anonymous poll without recording whose it is.
+
+    Who took part is a PollResult with no answer and no time; what they chose
+    only adds to the poll's tally (or, written, to an AnonymousTextAnswer with
+    no student). Since nothing links the two, an answer cannot be changed or
+    withdrawn later: taking it back would need to know what it was.
+    """
+    from .models import AnonymousTextAnswer
+
+    if not answer:
+        return JsonResponse(
+            {"error": "An anonymous answer cannot be withdrawn."}, status=400
+        )
+    # Two separate commits. "This student took part" is committed on its own
+    # first; the vote follows in a transaction of its own. Written together,
+    # the database's own change log (which backups and replicas replay)
+    # would hold one record joining the student to their answer.
+    try:
+        with transaction.atomic():
+            PollResult.objects.create(poll=poll, auth_user=request.user, answer=[], time=None)
+    except IntegrityError:
+        # One answer per student, enforced by the unique constraint.
+        return JsonResponse(
+            {
+                "error": (
+                    "You have already answered. Answers to this poll are "
+                    "anonymous, so they cannot be changed."
+                )
+            },
+            status=409,
+        )
+    with transaction.atomic():
+        locked = Poll.objects.select_for_update().get(pk=poll.pk)
+        if locked.poll_type == "text":
+            AnonymousTextAnswer.objects.create(poll=locked, text=answer[0])
+        else:
+            tally = dict(locked.anonymous_tally or {})
+            for option in answer:
+                tally[option] = int(tally.get(option, 0)) + 1
+            locked.anonymous_tally = tally
+            locked.save(update_fields=["anonymous_tally"])
+    _broadcast(course_id, auth_id, "poll-updated", poll.pk, staff_only=True)
+    return JsonResponse({"status": "ok", "answered": True, "anonymous": True})
 
 
 def _set_lecture_running(course, auth_id, start):
@@ -336,6 +383,8 @@ def _start_poll_for_course(
             max_word_count=source_poll.max_word_count,
             # The lists this run offers, fixed for the run.
             list_colors=source_poll.list_colours_used() or None,
+            # An anonymous run counts its answers here, from nothing.
+            anonymous_tally={} if source_poll.dont_save_answer else None,
             poll_data=source_poll.safe_poll_data or None,
             start_time=timezone.now(),
         )
@@ -404,6 +453,9 @@ def get_poll_input(request):
         raise ValueError("Unsupported poll type.")
     poll_enforcement = request.POST.get('enforce-one-answer') == 'on' 
     no_answers = request.POST.get('options-anonymity','false') == 'true'
+    if poll_type == 'list':
+        # Moving hands needs each student's list, so these keep answers.
+        no_answers = False
     
     # Get min/max word counts for text polls
     min_word_count = 1
@@ -793,6 +845,18 @@ class PollViews:
                             {"status": "error", "message": "Stop the poll before moving hands."},
                             status=409,
                         )
+                    if poll.dont_save_answer:
+                        return JsonResponse(
+                            {
+                                "status": "error",
+                                "message": (
+                                    "This poll kept answers anonymous, so Agora does "
+                                    "not know which list each student chose and "
+                                    "cannot move their hands."
+                                ),
+                            },
+                            status=409,
+                        )
                     options = parse_answer_options(poll.answer_options)
                     colours = poll.list_colours_used()
                     if (
@@ -1166,6 +1230,10 @@ class PollViews:
     
     @staticmethod
     @login_required
+    # A report of an error here must not carry the answer: beside the
+    # signed-in student it would undo an anonymous poll. Django blanks this
+    # field in its error reports and debug pages.
+    @sensitive_post_parameters("poll-answer")
     def student(request):
         course, course_member = _selected_course(request)
         auth_id = request.user.pk
@@ -1258,6 +1326,9 @@ class PollViews:
                             status=400,
                         )
                 
+                if poll.dont_save_answer:
+                    return _submit_anonymous_answer(request, course_id, auth_id, poll, answer)
+
                 # If the answer list is empty, the student has withdrawn their vote.
                 if not answer:
                     PollResult.objects.filter(

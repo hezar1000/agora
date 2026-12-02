@@ -53,42 +53,54 @@
   <div id="text-poll-results" class="names-hidden" style="margin-top: 20px;">
     {% if course_member.is_staff or request.user.is_superuser %}
       <div class="poll-text-head">
-        <h4>Text Responses ({{ results.responses|length }} total)</h4>
+        <h4>Text Responses ({% if results.anonymous %}{{ results.respondents }}{% else %}{{ results.responses|length }}{% endif %} total)</h4>
+        {% if not results.anonymous %}
         <button type="button" class="btn btn-success btn-sm poll-names-toggle" aria-pressed="false">Show names</button>
+        {% endif %}
       </div>
+      {% if results.anonymous %}
+      <p class="text-2">Anonymous: shown without names or times, in random order.</p>
+      {% endif %}
     {% else %}
-      <h4>Your Response</h4>
+      <h4>{% if results.anonymous %}Responses{% else %}Your Response{% endif %}</h4>
+    {% endif %}
+    {% if results.withheld %}
+      <p class="text-2">Answers are anonymous. They appear once {{ results.minimum }} students have answered ({{ results.respondents }} so far).</p>
     {% endif %}
     <div style="max-height: 400px; overflow-y: auto; margin-top: 10px;">
       {% if results.responses %}
         <table class="table table-striped">
           <thead>
             <tr>
-              {% if course_member.is_staff or request.user.is_superuser %}
+              {% if not results.anonymous %}{% if course_member.is_staff or request.user.is_superuser %}
                 <th class="poll-name-col">Student</th>
-              {% endif %}
+              {% endif %}{% endif %}
               <th>Response</th>
-              <th>Time</th>
+              {% if not results.anonymous %}<th>Time</th>{% endif %}
             </tr>
           </thead>
           <tbody>
             {% for response in results.responses %}
             <tr>
-              {% if course_member.is_staff or request.user.is_superuser %}
+              {% if not results.anonymous %}{% if course_member.is_staff or request.user.is_superuser %}
                 <td class="poll-name-col">{{ response.user_name }}</td>
-              {% endif %}
+              {% endif %}{% endif %}
               <td style="word-wrap: break-word; word-break: break-word; max-width: 400px;">{{ response.answer }}</td>
+              {% if not results.anonymous %}
               <td>
                 {% if response.time %}
                   <small>{{ response.time }}</small>
                 {% endif %}
               </td>
+              {% endif %}
             </tr>
             {% endfor %}
           </tbody>
         </table>
       {% else %}
-        <p>{% if course_member.is_staff or request.user.is_superuser %}No responses yet.{% else %}You haven't submitted a response yet.{% endif %}</p>
+        {% if not results.withheld %}
+        <p>{% if course_member.is_staff or request.user.is_superuser %}No responses yet.{% elif results.anonymous %}Answers to this poll were anonymous, so they are not shown here.{% else %}You haven't submitted a response yet.{% endif %}</p>
+        {% endif %}
       {% endif %}
     </div>
   </div>
@@ -283,7 +295,7 @@ success: data => {
       resultsData.responses.forEach(response => {
         const row = document.createElement('tr');
         
-        if (isInstructor) {
+        if (isInstructor && !resultsData.anonymous) {
           const studentCell = document.createElement('td');
           studentCell.className = 'poll-name-col';
           studentCell.textContent = response.user_name || 'Unknown';
@@ -297,6 +309,10 @@ success: data => {
         answerCell.textContent = response.answer || '';
         row.appendChild(answerCell);
         
+        if (resultsData.anonymous) {
+          tbody.appendChild(row);
+          return;
+        }
         const timeCell = document.createElement('td');
         if (response.time) {
           const timeSmall = document.createElement('small');

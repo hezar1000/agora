@@ -244,8 +244,41 @@
   // Unchanged results leave the chart alone, and changed ones move each bar
   // from its old height to its new one. Replacing the dataset instead made
   // every bar regrow from zero on each refresh, so the chart jumped.
+  // An anonymous poll withholds its counts until enough have answered: the
+  // chart's space says so instead.
+  function note(canvas, text) {
+    const box = canvas.parentElement;
+    let el = box && box.querySelector(".poll-chart__note");
+    if (!text) {
+      if (el) el.hidden = true;
+      canvas.style.display = "";
+      return;
+    }
+    if (!el && box) {
+      el = document.createElement("p");
+      el.className = "poll-chart__note";
+      el.setAttribute("role", "status");
+      box.appendChild(el);
+    }
+    if (el) {
+      el.textContent = text;
+      el.hidden = false;
+    }
+    canvas.style.display = "none";
+  }
+
   function render(canvas, results) {
-    if (!canvas || !results || !results.results || !window.Chart) return null;
+    if (!canvas || !results || !window.Chart) return null;
+    if (results.withheld) {
+      const existing = window.Chart.getChart(canvas);
+      if (existing) existing.destroy();
+      const minimum = Number(results.minimum) || 3;
+      const so = Number(results.respondents) || 0;
+      note(canvas, `Answers are anonymous. Results appear once ${minimum} students have answered (${so} so far).`);
+      return null;
+    }
+    note(canvas, null);
+    if (!results.results) return null;
     const m = model(results);
     const t = theme();
     const sig = signature(m, t);

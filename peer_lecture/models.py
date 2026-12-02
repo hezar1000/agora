@@ -274,6 +274,16 @@ class Poll(models.Model):
         default='iclicker',
         help_text="The type of poll, which determines the default answer options.",
     )
+    #: For a poll whose answers are anonymous (dont_save_answer), the running
+    #: count per option ({"A": 12, "B": 3}). Who took part is a PollResult
+    #: with no answer; what they chose is only ever added here, so no stored
+    #: row links a student to an answer. None on a poll that keeps answers,
+    #: and on participation-only polls run before anonymous counting existed.
+    anonymous_tally = models.JSONField(null=True, blank=True)
+    #: Results of an anonymous poll stay hidden until this many have answered,
+    #: so a group of one or two cannot be read off the chart.
+    ANONYMOUS_MINIMUM = 3
+
     #: For a participation-list poll, the lists it offers, in option order:
     #: ["green", "blue"] for a course using two. Empty on polls saved before a
     #: poll could use fewer than four lists; those offer all four.
@@ -363,6 +373,43 @@ class Poll(models.Model):
 
         return annotated_polls
 
+    def _anonymous_results(poll, user=None):
+        """Aggregated results of an anonymous poll; never one student's answer.
+
+        None for a participation-only poll run before anonymous counting
+        existed: it kept nothing to count. Below ANONYMOUS_MINIMUM answers
+        the counts are withheld, so a group of one or two cannot be read off
+        the chart. A student sees a choice poll's counts but not others'
+        written answers, as with a named text poll.
+        """
+        import random
+
+        if poll.anonymous_tally is None:
+            return None
+        respondents = PollResult.objects.filter(poll=poll).count()
+        payload = {
+            "poll_id": poll.pk,
+            "poll_type": poll.poll_type,
+            "answer": poll.answer if isinstance(poll.answer, list) else [],
+            "anonymous": True,
+            "respondents": respondents,
+            "minimum": Poll.ANONYMOUS_MINIMUM,
+            "list_colors": poll.list_colours_used(),
+        }
+        withheld = respondents < Poll.ANONYMOUS_MINIMUM
+        payload["withheld"] = withheld
+        if poll.poll_type == "text":
+            texts = [] if (withheld or user is not None) else list(
+                poll.anonymous_text_answers.values_list("text", flat=True)
+            )
+            random.shuffle(texts)
+            payload["responses"] = [{"answer": text} for text in texts]
+            return payload
+        tally = poll.anonymous_tally or {}
+        options = parse_answer_options(poll.answer_options)
+        payload["results"] = {} if withheld else {option: int(tally.get(option, 0)) for option in options}
+        return payload
+
     def getResults(poll_id, user=None, course_timezone=None):
         """
         Get poll results. For text polls:
@@ -376,7 +423,7 @@ class Poll(models.Model):
         poll = Poll.objects.get(pk=poll_id)
         dont_save_ans = poll.dont_save_answer
         if dont_save_ans:
-            return None
+            return Poll._anonymous_results(poll, user)
         else:
             # Each text response shows its author's name: fetch the users
             # with the results instead of one query per response.
@@ -473,7 +520,9 @@ class PollResult(models.Model):
     result_id = models.AutoField(primary_key=True)
     poll = models.ForeignKey(Poll, on_delete=models.CASCADE)
     auth_user = models.ForeignKey(User, on_delete=models.CASCADE)
-    time = models.DateTimeField(auto_now_add=True)
+    #: When the answer came in; empty for an anonymous poll, where answer
+    #: times set against the live chart could tell who chose what.
+    time = models.DateTimeField(null=True, blank=True, default=timezone.now)
     answer = models.JSONField(null=True, blank=True, default=list)
 
     class Meta:
@@ -566,3 +615,20 @@ class Message(models.Model):
             messages = messages.exclude(blocked=True)
 
         return messages
+
+
+class AnonymousTextAnswer(models.Model):
+    """A written answer to an anonymous poll, with nothing to say whose it is.
+
+    No student, no time, and a random id rather than a counter, so neither the
+    row nor its position tells who wrote it or when. Shown in random order.
+
+    Within the app, its pages and its exports, an anonymous answer cannot be
+    traced to a student. Someone reading the live database with low-level
+    forensic tools could in principle line up when rows were written; that
+    is beyond what the application can rule out.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="anonymous_text_answers")
+    text = models.TextField()

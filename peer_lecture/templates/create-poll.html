@@ -62,18 +62,20 @@
                 <div class="options-container">
                     {% if not edit_poll %}
                     <input type="radio" id="optionNotAnom" name="options-anonymity" value="true">
-                    <label class="btn btn-outline-secondary" for="optionNotAnom">Save only Participation</label>
+                    <label class="btn btn-outline-secondary" for="optionNotAnom">Anonymous answers</label>
 
                     <input type="radio" id="optionAnom" name="options-anonymity" value="false" checked>
                     <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
                     {% else %}
                     <input type="radio" id="optionNotAnom" name="options-anonymity" value="true" {% if edit_poll.dont_save_answer %} checked {% endif %}>
-                    <label class="btn btn-outline-secondary" for="optionNotAnom">Save only Participation</label>
+                    <label class="btn btn-outline-secondary" for="optionNotAnom">Anonymous answers</label>
 
                     <input type="radio" id="optionAnom" name="options-anonymity" value="false" {% if not edit_poll.dont_save_answer %} checked {% endif %}>
                     <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
                     {% endif %}
                 </div>
+                <p class="text-2 small mt-2 mb-0" id="anonymity-help">Anonymous answers: Agora records who took part and adds each answer to a running total, but never stores which student chose what. Results show once 3 students have answered, and students can't change an answer after submitting.</p>
+                <p class="text-2 small mt-1 mb-0" id="anonymity-list-note" hidden>Participation polls always save answers: moving hands needs to know which list each student chose.</p>
             </fieldset>
 
             <fieldset>
@@ -573,6 +575,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const listSection = document.getElementById('list-section');
         const textSection = document.getElementById('text-section');
         const answerSection = document.getElementById('answer-section');
+
+        // A participation poll must keep answers (moving hands needs them).
+        const anonymous = document.querySelectorAll('#optionNotAnom');
+        const keepAnswers = document.querySelectorAll('#optionAnom');
+        const listNote = document.getElementById('anonymity-list-note');
+        anonymous.forEach(input => { input.disabled = selectedMode === 'list'; });
+        if (selectedMode === 'list') keepAnswers.forEach(input => { input.checked = true; });
+        if (listNote) listNote.hidden = selectedMode !== 'list';
 
         if (selectedMode === 'list') {
             listSection.style.display = 'block';

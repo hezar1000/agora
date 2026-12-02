@@ -355,7 +355,46 @@
   --bs-btn-border-radius: 18px;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .15) inset, var(--agora-shadow);
 }
-.btn-hand .bi { font-size: 1.9rem; line-height: 1; }
+.btn-hand .hand-icon { width: 2.6rem; height: 2.6rem; flex: none; }
+/* The state line ("Tap to raise", or the "Hand up" badge) is the same box
+   in every state, and so is the border: a hand going up or down changes
+   colour, never size. */
+.btn-hand { border-width: 2px; }
+.btn-hand .hand-state {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .1rem .55rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  /* Sits closer to the list's name: the visible gap between the two lines
+     of text was 10.8px, and is 8.75px (two rounds of 10% less), so 2.05px
+     at the default size. */
+  margin-top: -.12825rem;
+}
+.btn-hand .hand-state .bi { line-height: 1; }
+/* Hand down, list open: an outline in the list's colour, asking to be
+   tapped. The text is the list's colour darkened toward the page's text, so
+   yellow stays readable on white (and the outline still says which list). */
+#hand_green { --hand-list: var(--list-green); }
+#hand_blue { --hand-list: var(--list-blue); }
+#hand_red { --hand-list: var(--list-red); }
+#hand_yellow { --hand-list: var(--list-yellow); }
+.btn-hand:not(.is-raised):not(:disabled):not(.disabled) {
+  --hand-ink: color-mix(in oklab, var(--hand-list) 70%, var(--agora-text));
+  --bs-btn-color: var(--hand-ink);
+  --bs-btn-bg: var(--agora-surface);
+  --bs-btn-border-color: var(--hand-list);
+  --bs-btn-hover-color: var(--hand-ink);
+  --bs-btn-hover-bg: color-mix(in oklab, var(--hand-list) 10%, var(--agora-surface));
+  --bs-btn-hover-border-color: var(--hand-list);
+  --bs-btn-active-color: var(--hand-ink);
+  --bs-btn-active-bg: color-mix(in oklab, var(--hand-list) 18%, var(--agora-surface));
+  --bs-btn-active-border-color: var(--hand-list);
+  box-shadow: none;
+}
 .btn-hand:disabled, .btn-hand.disabled {
   --bs-btn-disabled-bg: var(--agora-surface-sunken);
   --bs-btn-disabled-border-color: var(--agora-border);
@@ -363,8 +402,13 @@
   --bs-btn-disabled-opacity: 1;
   box-shadow: none;
 }
-/* A raised hand: lifted, with a ring in its own colour. */
-.btn-hand:has(.bi-hand-index-thumb-fill) { box-shadow: 0 0 0 4px color-mix(in oklab, var(--bs-btn-bg) 30%, transparent), var(--agora-shadow-lg); transform: translateY(-1px); }
+/* A raised hand: filled in its list's colour, with a ring and a "Hand up"
+   badge. It no longer lifts a pixel: that moved the button's edge. */
+.btn-hand.is-raised { box-shadow: 0 0 0 4px color-mix(in oklab, var(--bs-btn-bg) 30%, transparent), var(--agora-shadow-lg); }
+.btn-hand.is-raised .hand-state { background: rgba(255, 255, 255, .22); }
+/* A closed list cannot be tapped, so it does not say "Tap to raise"; the
+   line keeps its space, so a list opening does not resize its button. */
+.btn-hand:disabled .hand-state, .btn-hand.disabled .hand-state { visibility: hidden; }
 #hand-notif { margin: 0; text-align: center; font-size: 1rem; font-weight: 600; min-height: 1.5em; }
 #hand-notif small { display: block; font-weight: 500; color: var(--agora-text-3); margin-top: .25rem; }
 

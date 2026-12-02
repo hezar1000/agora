@@ -85,7 +85,7 @@
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
 </style>
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=16">
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=20">
 {% endblock %}
 
 {% block extra_js %}
@@ -145,6 +145,27 @@
         "'": "&#39;"
       }[character];
     });
+  }
+
+  // Draw a student's hand button for one list, down or up. Every place that
+  // repaints a hand button goes through here, so the two states always look
+  // the same: down is an outline in the list's colour reading "Tap to raise";
+  // up is filled, shows the student with a hand raised, and says "Hand up".
+  // The state is in the class (is-raised) and aria-pressed, not in which
+  // icon happens to be inside.
+  function paintHand(btn, color, raised, label) {
+    if (!btn) return;
+    const name = escapeHtml(label ?? colorNames[color]);
+    btn.classList.toggle("is-raised", raised);
+    btn.setAttribute("aria-pressed", raised ? "true" : "false");
+    btn.innerHTML =
+      `<svg class="hand-icon" aria-hidden="true" focusable="false"><use href="#${raised ? "hand-up" : "hand-down"}"/></svg>` +
+      // The spaces keep a screen reader from running the parts together
+      // ("Green Hand up", not "GreenHand up"); the flex layout ignores them.
+      `<span id="hand_${color}_label">${name}</span> ` +
+      (raised
+        ? `<span class="hand-state"><span class="bi bi-check-lg" aria-hidden="true"></span>Hand up</span>`
+        : `<span class="hand-state">Tap to raise</span>`);
   }
 
   function safeListName(value, fallback) {
@@ -288,13 +309,8 @@ function toggleColorListVisibility(color, hidden) {
   function updateAllButtonLabels(color) {
   const studentBtn = document.getElementById("hand_" + color);
   if (studentBtn) {
-    // Keeps whichever hand icon the button shows; only the label changes.
-    const showsLowered = studentBtn.innerHTML.includes("agora-hand-down");
-    let iconClass = showsLowered ? "bi-hand-index-thumb agora-hand-down" : "bi-hand-index-thumb-fill";
-    studentBtn.innerHTML = `
-      <span class="bi ${iconClass}"></span> 
-      <span id="hand_${color}_label">${colorNames[color]}</span>
-    `;
+    // Keeps the hand where it is; only the label changes.
+    paintHand(studentBtn, color, studentBtn.classList.contains("is-raised"));
   }
 
   const instructorBtn = document.getElementById((color === "green") ? "enable" : "enable_" + color);
@@ -889,6 +905,23 @@ function getTempSelectedLists() {
             <strong>Attendance is being taken.</strong>
             Raise your hand in the list your instructor names out loud.
           </div>
+          <!-- A student at a desk, facing you: hand down, and hand raised. -->
+          <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+            <symbol id="hand-down" viewBox="0 0 16 16">
+              <circle cx="8" cy="3.6" r="2" fill="currentColor"/>
+              <path d="M4.83 11.4V8.9Q4.83 6.6 7.13 6.6H8.87Q11.17 6.6 11.17 8.9V11.4Z" fill="currentColor"/>
+              <rect x="1" y="11.2" width="14" height="1.7" rx=".85" fill="currentColor"/>
+              <path d="M2.8 13V15.4M13.2 13V15.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+            </symbol>
+            <symbol id="hand-up" viewBox="0 0 16 16">
+              <circle cx="7.3" cy="3.9" r="2" fill="currentColor"/>
+              <path d="M4.24 11.4V9.2Q4.24 6.9 6.54 6.9H8.06Q10.36 6.9 10.36 9.2V11.4Z" fill="currentColor"/>
+              <path d="M9.66 7.8L11.66 4.6V1.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="11.66" cy="1.5" r="1.15" fill="currentColor"/>
+              <rect x="1" y="11.2" width="14" height="1.7" rx=".85" fill="currentColor"/>
+              <path d="M2.8 13V15.4M13.2 13V15.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+            </symbol>
+          </svg>
           <div id="color-buttons" role="group" aria-label="Raise your hand"></div>
           <h3 id="hand-notif" aria-live="polite"></h3>
         </div>
@@ -920,10 +953,7 @@ function getTempSelectedLists() {
             const button = document.createElement('button');
             button.className = `btn btn-hand ${color.style}`;
             button.id = `hand_${color.id}`;
-            button.innerHTML = `
-              <span class="bi bi-hand-index-thumb agora-hand-down"></span>
-              <span id="hand_${color.id}_label">${color.label}</span>
-            `;
+            paintHand(button, color.id, false, color.label);
             colorButtonsContainer.appendChild(button);
           });
           const courseId = "{{ course.id }}";
@@ -990,15 +1020,11 @@ function getTempSelectedLists() {
                   return;
                 }
                 if (btn_green_up) {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb agora-hand-down"></span> 
-                    <span id="hand_green_label">${colorNames.green}</span>`;
+                  paintHand(btn, "green", false);
                   btn_green_up = false;
                   hand_notif.innerHTML = "";
                 } else {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb-fill"></span> 
-                    <span id="hand_green_label">${colorNames.green}</span>`;
+                  paintHand(btn, "green", true);
                   btn_green_up = true;
                   hand_notif.style.color = "var(--list-green)";
                   let msg = "Hand raised in " + colorNames.green + " list";
@@ -1034,15 +1060,11 @@ function getTempSelectedLists() {
                   return;
                 }
                 if (btn_blue_up) {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb agora-hand-down"></span>
-                    <span id="hand_blue_label">${colorNames.blue}</span>`;
+                  paintHand(btn, "blue", false);
                   btn_blue_up = false;
                   hand_notif.innerHTML = "";
                 } else {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb-fill"></span>
-                    <span id="hand_blue_label">${colorNames.blue}</span>`;
+                  paintHand(btn, "blue", true);
                   btn_blue_up = true;
                   hand_notif.style.color = "var(--list-blue)";
                   let msg = "Hand raised in " + colorNames.blue + " list";
@@ -1077,15 +1099,11 @@ function getTempSelectedLists() {
                   return;
                 }
                 if (btn_red_up) {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb agora-hand-down"></span>
-                    <span id="hand_red_label">${colorNames.red}</span>`;
+                  paintHand(btn, "red", false);
                   btn_red_up = false;
                   hand_notif.innerHTML = "";
                 } else {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb-fill"></span>
-                    <span id="hand_red_label">${colorNames.red}</span>`;
+                  paintHand(btn, "red", true);
                   btn_red_up = true;
                   hand_notif.style.color = "var(--list-red)";
                   let msg = "Hand raised in " + colorNames.red + " list";
@@ -1121,15 +1139,11 @@ function getTempSelectedLists() {
                   return;
                 }
                 if (btn_yellow_up) {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb agora-hand-down"></span>
-                    <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                  paintHand(btn, "yellow", false);
                   btn_yellow_up = false;
                   hand_notif.innerHTML = "";
                 } else {
-                  btn.innerHTML = `
-                    <span class="bi bi-hand-index-thumb-fill"></span>
-                    <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                  paintHand(btn, "yellow", true);
                   btn_yellow_up = true;
                   hand_notif.style.color = "var(--list-yellow)";
                   let msg = "Hand raised in " + colorNames.yellow + " list";
@@ -1160,7 +1174,7 @@ function getTempSelectedLists() {
               if (data['disbale_green']) {
                   let hand = document.getElementById("hand_green");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_green_label">${colorNames.green}</span>`;
+                  paintHand(hand, "green", false);
                   btn_green_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.green)) hand_notif.innerHTML = "";
               } else {
@@ -1168,11 +1182,11 @@ function getTempSelectedLists() {
                   hand.disabled = false;
                   hand.classList.remove("disabled");
                   if (data['status_green'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_green_label">${colorNames.green}</span> <span class="n" onclick="renameColor('green')"></span>`;
+                      paintHand(hand, "green", false);
                       btn_green_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.green)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_green_label">${colorNames.green}</span> <span class="n" onclick="renameColor('green')"></span>`;
+                      paintHand(hand, "green", true);
                       btn_green_up = true;
                       hand_notif.style.color = "var(--list-green)";
                       let msg = "Hand raised in " + colorNames.green + " list";
@@ -1187,7 +1201,7 @@ function getTempSelectedLists() {
               if (data['disbale_blue']) {
                   let hand = document.getElementById("hand_blue");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
+                  paintHand(hand, "blue", false);
                   btn_blue_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.blue)) hand_notif.innerHTML = "";
               } else {
@@ -1195,11 +1209,11 @@ function getTempSelectedLists() {
                   hand.disabled = false;
                   hand.classList.remove("disabled");
                   if (data['status_blue'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
+                      paintHand(hand, "blue", false);
                       btn_blue_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.blue)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_blue_label">${colorNames.blue}</span>`;
+                      paintHand(hand, "blue", true);
                       btn_blue_up = true;
                       hand_notif.style.color = "var(--list-blue)";
                       let msg = "Hand raised in " + colorNames.blue + " list";
@@ -1214,7 +1228,7 @@ function getTempSelectedLists() {
               if (data['disbale_red']) {
                   let hand = document.getElementById("hand_red");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_red_label">${colorNames.red}</span>`;
+                  paintHand(hand, "red", false);
                   btn_red_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.red)) hand_notif.innerHTML = "";
               } else {
@@ -1222,11 +1236,11 @@ function getTempSelectedLists() {
                   hand.disabled = false;
                   hand.classList.remove("disabled");
                   if (data['status_red'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_red_label">${colorNames.red}</span>`;
+                      paintHand(hand, "red", false);
                       btn_red_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.red)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_red_label">${colorNames.red}</span>`;
+                      paintHand(hand, "red", true);
                       btn_red_up = true;
                       hand_notif.style.color = "var(--list-red)";
                       let msg = "Hand raised in " + colorNames.red + " list";
@@ -1241,7 +1255,7 @@ function getTempSelectedLists() {
               if (data['disbale_yellow']) {
                   let hand = document.getElementById("hand_yellow");
                   hand.disabled = true;
-                  hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                  paintHand(hand, "yellow", false);
                   btn_yellow_up = false;
                   if (hand_notif.innerHTML.includes(colorNames.yellow)) hand_notif.innerHTML = "";
               } else {
@@ -1249,11 +1263,11 @@ function getTempSelectedLists() {
                   hand.disabled = false;
                   hand.classList.remove("disabled");
                   if (data['status_yellow'].includes('hand is down')) {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                      paintHand(hand, "yellow", false);
                       btn_yellow_up = false;
                       if (hand_notif.innerHTML.includes(colorNames.yellow)) hand_notif.innerHTML = "";
                   } else {
-                      hand.innerHTML = `<span class="bi bi-hand-index-thumb-fill"></span> <span id="hand_yellow_label">${colorNames.yellow}</span>`;
+                      paintHand(hand, "yellow", true);
                       btn_yellow_up = true;
                       hand_notif.style.color = "var(--list-yellow)";
                       let msg = "Hand raised in " + colorNames.yellow + " list";
@@ -2547,7 +2561,7 @@ function getTempSelectedLists() {
         handButtons.forEach(function(btn) {
           var parts = btn.id.split("_");
           var color = parts[1]; 
-          btn.innerHTML = `<span class="bi bi-hand-index-thumb agora-hand-down"></span> <span id="hand_${color}_label">${colorNames[color]}</span>`;
+          paintHand(btn, color, false);
         });
 
         btn_green_up = false;

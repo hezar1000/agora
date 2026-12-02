@@ -426,13 +426,28 @@ class Poll(models.Model):
             results = {}
             for option in answer_options:
                 results[option] = 0
+            respondents = 0
             for submission in all_submissions:
                 student_answers = submission.answer
                 if isinstance(student_answers, list):
+                    counted = False
                     for single_answer in student_answers:
                         if single_answer in results:
                             results[single_answer] += 1
-            return {"results": results, "answer": correct_answers, "poll_id": poll.pk, "poll_type": poll.poll_type }
+                            counted = True
+                    respondents += counted
+            return {
+                "results": results,
+                "answer": correct_answers,
+                "poll_id": poll.pk,
+                "poll_type": poll.poll_type,
+                # For the chart: a share is of the students who answered, which
+                # stays right when one student may pick several options.
+                "respondents": respondents,
+                # A participation poll's lists, in option order, so each bar
+                # takes its list's colour whatever the list is called.
+                "list_colors": poll.list_colours_used(),
+            }
 
     ALL_LISTS = ("green", "blue", "red", "yellow")
 

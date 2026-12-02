@@ -1179,3 +1179,32 @@ class ParticipationPollListTests(PollFixtures):
         self.assertIn("Blue is hidden now", response.json()["message"])
         student = CourseMember.objects.get(course=self.course, user=self.student)
         self.assertFalse(student.hand_up_list_2)
+
+
+class PollChartDataTests(PollFixtures):
+    """What the results chart (poll-chart.js) is drawn from."""
+
+    def test_results_count_respondents_once_however_many_options_they_pick(self):
+        poll = self.run_poll(answer_options=json.dumps(["A", "B", "C"]), enforce_one_answer=False)
+        PollResult.objects.create(poll=poll, auth_user=self.student, answer=["A", "B"])
+        PollResult.objects.create(poll=poll, auth_user=self.ta, answer=["B"])
+        results = Poll.getResults(poll.pk)
+        self.assertEqual(results["results"], {"A": 1, "B": 2, "C": 0})
+        # A share is of the students who answered: B is 2 of 2, not 2 of 3.
+        self.assertEqual(results["respondents"], 2)
+
+    def test_a_participation_polls_results_name_its_lists(self):
+        poll = self.run_poll(
+            poll_type="list", answer_options=json.dumps(["Answer", "Ask"]),
+            list_colors=["green", "blue"],
+        )
+        self.assertEqual(Poll.getResults(poll.pk)["list_colors"], ["green", "blue"])
+
+    def test_every_results_chart_is_the_shared_one(self):
+        from pathlib import Path
+
+        templates = Path(__file__).resolve().parent / "templates"
+        for name in ("view-results.html", "view-saved-polls.html"):
+            page = (templates / name).read_text()
+            self.assertIn("window.PollChart.render(", page, name)
+            self.assertNotIn("new Chart(", page, name)

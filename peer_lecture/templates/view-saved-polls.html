@@ -285,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     </div>
                                     </div>
                                     <div class="graph-container" id="graph-container-${instance.id}">
-                                    <canvas id="chart-for-instance-${instance.id}"></canvas>
+                                    <div class="poll-chart"><canvas id="chart-for-instance-${instance.id}"></canvas></div>
                                     <div class="my-answer-line" id="my-answer-${instance.id}" style="margin-top:.5rem;"></div>
 
                                     <button type="button"
@@ -335,45 +335,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
     
-  function norm(v) { return String(v ?? '').trim(); }
+  // The same chart as live and final results (peer_lecture/poll-chart.js).
   function renderPollChart(canvasId, resultsData) {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas || !resultsData || !resultsData.results) return;
-
-    const existingChart = Chart.getChart(canvas);
-    if (existingChart) existingChart.destroy();
-
-    const labels = Object.keys(resultsData.results);
-    const data = Object.values(resultsData.results).map(item =>
-      (item && Object.prototype.hasOwnProperty.call(item, 'count')) ? item.count : item
-    );
-
-    const BLUE  = '#337ab7';
-    const GREEN = '#5cb85c';
-    let backgroundColors = new Array(labels.length).fill(BLUE);
-    if (resultsData.poll_type !== 'list') {
-      const correct = Array.isArray(resultsData.answer)
-        ? resultsData.answer.map(norm)
-        : [];
-      backgroundColors = labels.map(lbl => correct.includes(norm(lbl)) ? GREEN : BLUE);
-    }
-
-    new Chart(canvas.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels,
-        datasets: [{
-          label: 'Response Count',
-          data,
-          backgroundColor: backgroundColors
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } },
-        plugins: { legend: { display: false } }
-      }
-    });
+    window.PollChart.render(document.getElementById(canvasId), resultsData);
   }
 
     savedPollsContainer.addEventListener('click', function(event) {

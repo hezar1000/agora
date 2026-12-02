@@ -226,76 +226,11 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
   function norm(v) { return String(v ?? '').trim(); }
 
+  // Live and final results share one chart with the saved polls' history:
+  // see peer_lecture/poll-chart.js. Text polls have no chart.
   function createPoll(results) {
-    const canvas = document.getElementById('horizontal-bar-chart');
-    if (!canvas || !results) return;
-    
-    // Don't create chart for text polls
-    if (results.poll_type === 'text') {
-      return;
-    }
-    
-    if (!results.results) return;
-
-    const labels = Object.keys(results.results);
-    const toCount = v => (v && typeof v === 'object' && 'count' in v) ? v.count : v;
-    const data   = Object.values(results.results).map(toCount);
-
-    const isList = (results.poll_type === 'list');
-
-    const red    = '#d9534f';
-    const green  = '#5cb85c';
-    const blue   = '#337ab7';
-    const yellow = '#f0ad4e';
-
-    let backgroundColors;
-
-    if (isList) {
-      const colorMap = { green, blue, red, yellow };
-      backgroundColors = labels.map(label => {
-        const base = label.split('-')[0].trim().toLowerCase();
-        return colorMap[base] || blue;
-      });
-    } else {
-      const correctRaw =
-        (Array.isArray(results.answer) && results.answer.length) ? results.answer :
-        (Array.isArray(results.correct_answer) && results.correct_answer.length) ? results.correct_answer :
-        (results.answer ?? results.correct_answer ?? null);
-
-      const correctList = Array.isArray(correctRaw)
-        ? correctRaw.map(norm)
-        : (correctRaw ? [norm(correctRaw)] : []);
-
-      backgroundColors = labels.map(lbl =>
-        correctList.includes(norm(lbl)) ? green : blue
-      );
-    }
-
-    if (window.myChart) {
-      window.myChart.data.labels                      = labels;
-      window.myChart.data.datasets[0].data            = data;
-      window.myChart.data.datasets[0].backgroundColor = backgroundColors;
-      window.myChart.update();
-    } else {
-      const ctx = canvas.getContext('2d');
-      window.myChart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels,
-          datasets: [{
-            data,
-            backgroundColor: backgroundColors
-          }]
-        },
-        options: {
-          indexAxis: 'y',
-          scales: {
-            x: { beginAtZero: true, ticks: { stepSize: 1 } }
-          },
-          plugins: { legend: false }
-        }
-      });
-    }
+    if (!results || results.poll_type === 'text') return;
+    window.PollChart.render(document.getElementById('horizontal-bar-chart'), results);
   }
 
   // If you keep the live updater, it will now also color correctly
@@ -390,11 +325,11 @@ success: data => {
 
 {% if results.poll_type != 'text' %}
 {% if course_member.is_staff or request.user.is_superuser %}
-<div id="instructor-canvas-container">
+<div id="instructor-canvas-container" class="poll-chart">
     <canvas id="horizontal-bar-chart"></canvas>
 </div>
 {% else %}
-<div id="student-canvas-container">
+<div id="student-canvas-container" class="poll-chart">
     <canvas id="horizontal-bar-chart"></canvas>
 </div>
 {% endif %}

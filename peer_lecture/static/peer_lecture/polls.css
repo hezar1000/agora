@@ -210,3 +210,9 @@ input:checked + .slider:before { transform: translateX(18px); }
 .poll-text-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .poll-text-head h4 { margin: 0; }
 .names-hidden .poll-name-col { display: none; }
+
+/* Poll results chart (poll-chart.js): a fixed-height box the chart fills,
+   so vertical bars have room and the layout does not jump as answers come. */
+.poll-chart { position: relative; height: 300px; width: 100%; margin: .5rem 0 1rem; }
+@media (max-width: 576px) { .poll-chart { height: 240px; } }
+.poll-chart canvas { margin: 0 !important; }

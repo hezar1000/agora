@@ -23,8 +23,9 @@
   <div class="page-header__eyebrow"><span class="bi bi-building" aria-hidden="true"></span> Site</div>
   <h1>Institution settings</h1>
   <p class="institution-intro mb-4">
-    How this Agora names the institution that runs it. Everything here can be
-    changed later; nothing about any particular university is built in.
+    How this Agora names the institution that runs it. Start from SFU or UBC
+    to fill in their details, or enter your own. Nothing is saved until you
+    press Save, and everything here can be changed later.
   </p>
 
   <div class="institution-grid">
@@ -37,6 +38,17 @@
 
       <section class="institution-section">
         <h2>Who you are</h2>
+        <div class="mb-3">
+          <label class="form-label" for="institution-preset">Start from</label>
+          {# No name attribute: choosing fills in the fields below and is never submitted. #}
+          <select id="institution-preset" class="form-select" aria-describedby="institution-preset-help">
+            <option value="">Your own institution</option>
+            {% for key, preset in presets.items %}
+              <option value="{{ key }}">{{ preset.name }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text" id="institution-preset-help">Fills in the name, email domain, brand colour and course time zone. Check them, then save.</div>
+        </div>
         {% include "blocks/institution-field.html" with field=form.name %}
         {% include "blocks/institution-field.html" with field=form.email_domain %}
         {% include "blocks/institution-field.html" with field=form.brand_colour %}
@@ -74,6 +86,7 @@
   </div>
 </main>
 
+{{ presets|json_script:"institution-presets" }}
 <script>
   (function () {
     var colour = document.getElementById("{{ form.brand_colour.id_for_label }}");
@@ -82,6 +95,25 @@
     var shownName = document.getElementById("preview-name");
     colour.addEventListener("input", function () { frame.style.background = colour.value; });
     name.addEventListener("input", function () { shownName.textContent = name.value; });
+
+    // A preset fills in the form, and the preview with it. Nothing is saved
+    // until the form is submitted.
+    var presets = JSON.parse(document.getElementById("institution-presets").textContent);
+    var fields = {
+      name: name,
+      email_domain: document.getElementById("{{ form.email_domain.id_for_label }}"),
+      brand_colour: colour,
+      default_timezone: document.getElementById("{{ form.default_timezone.id_for_label }}")
+    };
+    document.getElementById("institution-preset").addEventListener("change", function () {
+      var preset = presets[this.value];
+      if (!preset) return;
+      Object.keys(fields).forEach(function (key) {
+        if (preset[key] === undefined || !fields[key]) return;
+        fields[key].value = preset[key];
+        fields[key].dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    });
   })();
 </script>
 {% endblock %}

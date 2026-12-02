@@ -7,6 +7,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 
 from .forms import InstitutionForm
+from .institution_presets import INSTITUTION_PRESETS
 from .models import Institution
 from .wrappers import render
 
@@ -21,4 +22,8 @@ def institution_settings(request):
         form.save()
         messages.success(request, "Institution settings saved.")
         return HttpResponseRedirect(reverse("peer_home:institution"))
-    return render(request, "institution-settings.html", {"form": form})
+    return render(
+        request,
+        "institution-settings.html",
+        {"form": form, "presets": INSTITUTION_PRESETS},
+    )

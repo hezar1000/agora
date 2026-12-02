@@ -1,8 +1,9 @@
 """What a deployment says about the institution running it.
 
-Nothing about any particular university is written into the code. A
-superuser fills this in once, on the Institution settings page, and the sign-in
-pages, contact links, export dialog and course defaults read it from here.
+A superuser fills this in once, on the Institution settings page, and the
+sign-in pages, contact links, export dialog and course defaults read it from
+here. The page can fill it in from a preset (institution_presets.py), but only
+the saved row is ever read; no page looks at a preset.
 """
 
 from django.core.validators import RegexValidator

@@ -85,3 +85,51 @@ class NeutralDefaultsTests(TestCase):
         self.assertEqual(institution.display_name, "your institution")
         self.assertEqual(institution.example_email, "you@example.edu")
         self.assertEqual(institution.default_timezone, "UTC")
+
+
+class InstitutionPresetTests(TestCase):
+    """SFU and UBC can be filled in from the page; nothing is saved by choosing."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_superuser("root", "r@example.com", "x!23456"))
+
+    def test_the_page_offers_sfu_and_ubc(self):
+        import json
+        import re
+
+        page = self.client.get(URL).content.decode()
+        self.assertIn('<option value="sfu">Simon Fraser University</option>', page)
+        self.assertIn('<option value="ubc">University of British Columbia</option>', page)
+        # The picker is not a form field: choosing a preset is never submitted.
+        self.assertRegex(page, r'<select id="institution-preset" class="form-select"')
+        self.assertNotRegex(page, r'<select[^>]*name="[^"]*preset')
+        data = json.loads(
+            re.search(
+                r'<script id="institution-presets" type="application/json">(.*?)</script>',
+                page,
+                re.S,
+            ).group(1)
+        )
+        self.assertEqual(data["ubc"]["brand_colour"], "#002145")
+        self.assertEqual(data["sfu"]["brand_colour"], "#a6192e")
+
+    def test_opening_the_page_changes_nothing(self):
+        self.client.get(URL)
+        self.assertEqual(Institution.current().name, "")
+
+    def test_each_preset_saves_as_it_is_filled_in(self):
+        from peer_home.institution_presets import INSTITUTION_PRESETS
+
+        for key, preset in INSTITUTION_PRESETS.items():
+            with self.subTest(preset=key):
+                data = {
+                    "name": "", "support_email": "", "email_domain": "",
+                    "brand_colour": "#1f3a5f", "policies_name": "",
+                    "policies_url": "", "default_timezone": "UTC",
+                    **preset,
+                }
+                response = self.client.post(URL, data)
+                self.assertRedirects(response, URL, fetch_redirect_response=False)
+                saved = Institution.current()
+                for field, value in preset.items():
+                    self.assertEqual(getattr(saved, field), value, field)

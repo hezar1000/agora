@@ -31,7 +31,9 @@
 
         const pollDataElement = document.getElementById('poll-data_json');
         const pollData = JSON.parse(pollDataElement.textContent);
-        quill.root.innerHTML = pollData
+        // Through Quill's converter, not innerHTML: that rebuilds each formula
+        // and Quill draws it with KaTeX. Silent, so nothing takes focus.
+        quill.setContents(quill.clipboard.convert(pollData || ''), 'silent');
 
         function setEditorHeight() {
             quill.root.style.height = 'auto'; // Reset height to auto to calculate the actual height

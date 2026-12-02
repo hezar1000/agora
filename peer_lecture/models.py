@@ -4,7 +4,7 @@ import re
 import uuid
 from urllib.parse import urlsplit
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from django.contrib.auth.models import User
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
@@ -75,7 +75,20 @@ def sanitize_poll_html(value):
         # safe to retain after capping its size; all executable attributes are
         # still discarded below.
         if name == "span" and "ql-formula" in ql_classes and tag.get("data-value"):
-            clean_attrs["data-value"] = str(tag["data-value"])[:2000]
+            latex = str(tag["data-value"])[:2000]
+            clean_attrs["data-value"] = latex
+            # Inside is KaTeX's drawing of the formula. Stripped of its classes
+            # and MathML it read "x2" for x^2, so it goes, and the source takes
+            # its place: KaTeX redraws it from data-value where the poll is
+            # shown (poll-formulas.js), and without it the student still reads
+            # x^2 rather than a mangled drawing. Descendants are decomposed,
+            # so the loop skips them.
+            for child in list(tag.children):
+                if isinstance(child, Tag):
+                    child.decompose()
+                else:
+                    child.extract()
+            tag.append(latex)
 
         if name == "a":
             href = _safe_url(tag.get("href"))

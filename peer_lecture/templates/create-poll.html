@@ -442,7 +442,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const pollDataElement = document.getElementById('poll-data-json');
             if (pollDataElement) {
                 const pollDataContent = JSON.parse(pollDataElement.textContent);
-                quill.root.innerHTML = pollDataContent || '';
+                // Through Quill's converter, not innerHTML, so each saved
+                // formula comes back as a formula Quill draws and can edit.
+                quill.setContents(quill.clipboard.convert(pollDataContent || ''), 'silent');
             }
             {% endif %}
             // A new poll starts empty. Quill's own placeholder shows the hint;

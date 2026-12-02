@@ -1,3 +1,9 @@
+<!DOCTYPE html>
+{% comment %}
+  The doctype keeps the page out of quirks mode, as instructor-poll.html
+  does. In quirks mode KaTeX refuses to run, so every formula in a poll
+  reached students as its source; Bootstrap expects standards mode too.
+{% endcomment %}
 {% include "base-lecture.html" %}
 {% load static %}
 

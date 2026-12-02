@@ -385,6 +385,41 @@ class PollSanitizerTests(TestCase):
         self.assertNotIn("<math", cleaned)
         self.assertNotIn("aria-hidden", cleaned)
 
+    def test_a_formula_keeps_its_source_not_a_mangled_drawing(self):
+        # KaTeX's drawing, stripped of its classes, read "x2" for x^2. The
+        # source replaces it, for KaTeX to redraw where the poll is shown.
+        formula = (
+            '<p>Solve <span class="ql-formula" data-value="x^2+1=0">'
+            '<span contenteditable="false"><span class="katex">'
+            '<span class="katex-html" aria-hidden="true"><span class="mord">x</span>'
+            '<span class="msupsub">2</span></span></span></span></span> now.</p>'
+        )
+        cleaned = sanitize_poll_html(formula)
+        self.assertEqual(
+            cleaned,
+            '<p>Solve <span class="ql-formula" data-value="x^2+1=0">x^2+1=0</span> now.</p>',
+        )
+        self.assertEqual(sanitize_poll_html(cleaned), cleaned)
+
+    def test_formula_source_is_text_never_markup(self):
+        cleaned = sanitize_poll_html(
+            '<span class="ql-formula" data-value="&lt;img src=x onerror=alert(1)&gt;"></span>'
+        )
+        self.assertNotIn("<img", cleaned)
+        self.assertIn("&lt;img src=x onerror=alert(1)&gt;</span>", cleaned)
+
+    def test_the_student_poll_page_can_draw_formulas(self):
+        from pathlib import Path
+
+        templates = Path(__file__).resolve().parent / "templates"
+        # Without a doctype the page is in quirks mode, where KaTeX refuses to run.
+        self.assertTrue(
+            (templates / "student-poll.html").read_text().startswith("<!DOCTYPE html>")
+        )
+        self.assertIn(
+            "peer_lecture/poll-formulas.js", (templates / "base-lecture.html").read_text()
+        )
+
     def test_lecture_create_returns_the_existing_open_lecture(self):
         course = make_course("Lifecycle Course")
         first = Lecture.create(course.pk)

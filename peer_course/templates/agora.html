@@ -85,7 +85,7 @@
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
 </style>
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=11">
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=14">
 {% endblock %}
 
 {% block extra_js %}
@@ -1377,11 +1377,11 @@ function getTempSelectedLists() {
             {% include "blocks/all.html" %}        
             </div> 
             <div id="instructor-notification">
+              <h3 id="student"></h3>
               <img id="student_photo"
                   src=""
                   alt="Profile Photo"
                   style="display: none;" />
-              <h3 id="student"></h3>
           </div>
       </div>
       {% include "blocks/attendance-panel.html" %}

@@ -212,7 +212,10 @@
 /* The student just called on. */
 #hand-controls #instructor-notification {
   display: flex;
-  align-items: center;
+  /* The name, then the photo underneath it at the column's full width. */
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
   gap: .85rem;
   min-height: 92px;
   padding: 1rem 1.1rem;
@@ -229,9 +232,10 @@
 #instructor-notification #student { margin: 0; font-size: 1.15rem; line-height: 1.35; font-weight: 600; }
 #instructor-notification #student b { font-size: 1.35rem; letter-spacing: -.02em; }
 #instructor-notification #student_photo {
-  width: 64px;
-  height: 64px;
-  object-fit: cover;
+  /* The whole width of the column, at the photo's own proportions. */
+  display: block;
+  width: 100%;
+  height: auto;
   border-radius: 14px;
   border: 1px solid var(--agora-border);
   flex: none;
@@ -279,6 +283,13 @@
 .lecture-scroll .table > thead > tr > th { position: sticky; top: 0; z-index: 1; }
 .lecture-scroll .table td { font-size: .875rem; }
 .lecture-scroll .table td .btn { --bs-btn-padding-y: .15rem; --bs-btn-padding-x: .5rem; --bs-btn-font-size: .75rem; }
+/* "(Choose next)" reads as part of the name: it starts where the name starts
+   when it wraps underneath, and sits on the name's baseline beside it. */
+.lecture-scroll .table td .btn-tbl { padding-left: 0; vertical-align: baseline; }
+/* A wrapped name makes a tall row; every cell reads from its top, so the
+   row's spoken status and list sit level with the name's first line. */
+.lecture-scroll .table > tbody > tr > td,
+.lecture-scroll .table > tbody > tr > th { vertical-align: top; }
 .lecture-chart-details { border-top: 1px solid var(--agora-border); }
 .lecture-chart-details summary { padding: .65rem 1rem; cursor: pointer; font-size: .8125rem; font-weight: 600; color: var(--agora-text-2); }
 .lecture-chart { padding: 0 1rem 1rem; }

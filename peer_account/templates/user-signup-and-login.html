@@ -24,7 +24,6 @@
   .local-login-toggle .bi { color: var(--agora-text-3); }
   .local-account-help { color: var(--agora-text-3); font-size: .875rem; margin: 0; }
   .login-forgot { font-size: .85rem; font-weight: 500; }
-  .login-institution { color: var(--agora-text-2); }
 </style>
 {% endblock %}
 
@@ -32,7 +31,6 @@
   <div class="auth-card__head">
     {% if is_login %}
       <h1>Sign in</h1>
-      <p>{% if institution.name %}<span class="login-institution">{{ institution.name }}</span> &middot; {% endif %}Welcome back. Use your username or email.</p>
     {% else %}
       <h1>Create your account</h1>
       <p>One account for every course you take part in.</p>

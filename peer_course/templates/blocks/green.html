@@ -1,6 +1,5 @@
 <div id="color-block-green">
     <button class="btn btn-success btn-ms" id="next_student" disabled="disabled">
-        <span class="bi bi-person-fill"></span>
         Next student
     </button>
     <button class="btn btn-success btn-ms" id="clear_all" disabled="disabled">
@@ -8,7 +7,6 @@
         Clear
     </button>
     <button class="btn btn-success btn-ms" id="enable" data-enabled="false" aria-pressed="false">
-        <span class="bi bi-play-fill" aria-hidden="true"></span>
         Enable
         {{ course.get_color_config_dict.green.name|default:"Green" }}
     </button>

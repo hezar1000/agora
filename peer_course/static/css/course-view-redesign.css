@@ -72,6 +72,13 @@
 @container console (max-width: 875px) {
   #control-buttons > div:not(#color-block-black) { flex-basis: calc(50% - .375rem); }
 }
+/* Four in a row only once each card is about 190px wide: enough for enable
+   with rename and hide beside it. Narrower than that, enable was squeezed
+   to a sliver ("Enab Gree"), so the lists stay two rows of two. Measured on
+   the row of lists itself, which wrapping does not change. */
+@container (max-width: 795px) {
+  #control-buttons > div:not(#color-block-black) { flex-basis: calc(50% - .375rem); }
+}
 
 #color-block-green,
 #color-block-blue,
@@ -129,9 +136,11 @@
 #hide_green, #hide_blue, #hide_red, #hide_yellow { grid-area: hide; }
 
 /* Each card: enable with rename and hide beside it, then next and clear.
-   A card under about 215px is too narrow for that -- a quarter of a row of
-   lists under 900px, or half of one under 440px -- so it stacks its
-   controls one per row, with rename and hide sharing a slim last row. */
+   A card under about 215px is too narrow for next and clear side by side --
+   a quarter of a row of lists under 900px, or half of one under 440px -- so
+   they take a row each. Rename and hide stay beside enable either way, as
+   slim buttons the height of the enable button, so the list's own controls
+   sit together at the top of its card. */
 #control-buttons > div:not(#color-block-black) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
   grid-template-areas:
@@ -139,34 +148,33 @@
     "next   next   clear  clear";
 }
 @container console (min-width: 876px) {
-  @container (max-width: 899px) {
+  /* Four in a row (796px and up, above) but still under 215px a card. */
+  @container (min-width: 796px) and (max-width: 899px) {
     #control-buttons > div:not(#color-block-black) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) auto auto;
       grid-template-areas:
-        "enable enable"
-        "next   next"
-        "clear  clear"
-        "rename hide";
+        "enable rename hide"
+        "next   next   next"
+        "clear  clear  clear";
     }
     #control-buttons > div:not(#color-block-black) > .clickable-icon-bg {
-      width: auto;
-      height: 32px;
+      width: 32px;
+      height: auto;
       margin-left: 0 !important; /* the hide icon carries an inline margin */
     }
   }
 }
 @container (max-width: 439px) {
   #control-buttons > div:not(#color-block-black) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "enable enable"
-      "next   next"
-      "clear  clear"
-      "rename hide";
+      "enable rename hide"
+      "next   next   next"
+      "clear  clear  clear";
   }
   #control-buttons > div:not(#color-block-black) > .clickable-icon-bg {
-    width: auto;
-    height: 32px;
+    width: 32px;
+    height: auto;
     margin-left: 0 !important; /* the hide icon carries an inline margin */
   }
 }

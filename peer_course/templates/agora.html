@@ -85,7 +85,7 @@
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
 </style>
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=14">
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=15">
 {% endblock %}
 
 {% block extra_js %}
@@ -313,7 +313,9 @@ function toggleColorListVisibility(color, hidden) {
     btn.title = enabled
       ? `Students can raise a hand in ${name}. Click to stop.`
       : `Click to let students raise a hand in ${name}.`;
-    btn.innerHTML = `<span class="bi ${enabled ? "bi-x-lg" : "bi-play-fill"}" aria-hidden="true"></span> ${enabled ? "Disable" : "Enable"} ${name}`;
+    // Text only, like the list's other buttons; textContent also keeps a
+    // renamed list's name from being read as markup.
+    btn.textContent = `${enabled ? "Disable" : "Enable"} ${name}`;
   }
 </script>
 

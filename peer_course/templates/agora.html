@@ -772,10 +772,8 @@ function getTempSelectedLists() {
           <div class="lecture-eyebrow">
             <span class="text-3">Lecture</span>
             <span id="lecture-live-chip" class="chip chip--success chip--live"{% if not lecture %} hidden{% endif %}>Live</span>
-            {% if is_instructor or request.user.is_superuser %}
             <a id="poll-running-chip" class="chip chip--danger chip--live" href="{% url 'home:polls' %}"
-               title="A poll is running. Open the Polls page to see answers or stop it."{% if not poll_running %} hidden{% endif %}>Poll running</a>
-            {% endif %}
+               title="{% if is_student %}A poll is running. Open the Polls page to answer it.{% else %}A poll is running. Open the Polls page to see answers or stop it.{% endif %}"{% if not poll_running %} hidden{% endif %}>Poll running</a>
           </div>
           {% if "temp" not in course.displayname|lower %}
           <h2>{{ course.displayname }}</h2>

@@ -45,8 +45,8 @@
         {% csrf_token %}
         {% if create_poll or view_saved_polls or not lecture %}
         <h3>Polling</h3>
-        <button type="submit" class="btn {% if create_poll %}btn-primary{% else %}btn-light border{% endif %}" name="view-create-poll">Create a Poll</button>
-        <button type="submit" class="btn {% if view_saved_polls %}btn-primary{% else %}btn-light border{% endif %}" name="view-saved-polls">View Saved Polls</button>
+        <button type="submit" class="btn {% if view_saved_polls %}btn-primary{% else %}btn-light border{% endif %}" name="view-saved-polls">Saved Polls</button>
+        <button type="submit" class="btn {% if create_poll %}btn-primary{% else %}btn-light border{% endif %}" name="view-create-poll">Create a New Poll</button>
         {% elif lecture %}
             {% if not create_poll or not view_saved_polls %}
             <h3>Polling</h3>

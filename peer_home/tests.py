@@ -1100,7 +1100,7 @@ class ChooseNextPageHandlingTests(TestCase):
 
 @override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
 class PollRunningChipTests(TestCase):
-    """The instructor's lecture screen says when a poll is running, and links to it."""
+    """The lecture screen says when a poll is running, and links to it."""
 
     def setUp(self):
         self.course = Course.objects.create(
@@ -1148,6 +1148,17 @@ class PollRunningChipTests(TestCase):
         self.assertIsNotNone(chip)
         self.assertIn(" hidden", chip)
 
-    def test_students_do_not_get_it(self):
+    def test_students_get_it_too(self):
         self.run_poll()
-        self.assertIsNone(self.chip(self.page_for(self.student)))
+        chip = self.chip(self.page_for(self.student))
+        self.assertIsNotNone(chip)
+        self.assertNotIn(" hidden", chip)
+        self.assertIn("to answer it", chip)
+        self.assertIn(f'href="{reverse("home:polls")}"', chip)
+
+    def test_lecture_comes_before_the_status_pills(self):
+        page = self.page_for(self.student)
+        start = page.index('class="lecture-eyebrow"')
+        self.assertLess(
+            page.index(">Lecture</span>", start), page.index('id="lecture-live-chip"', start)
+        )

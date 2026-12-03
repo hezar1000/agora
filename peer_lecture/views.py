@@ -86,6 +86,22 @@ def _student_may_view_poll(poll, *, allow_active=False):
     return bool(poll.end_time and template.is_visible_to_students and not template.archived)
 
 
+def _in_students_past_results(poll):
+    """A saved poll in students' past results: shown to them, not deleted,
+    and run at least once.
+
+    The list shows saved polls, while each run is a copy with the times on
+    it, so the saved poll itself never has an end time and the check above
+    turned its screenshot away.
+    """
+    return bool(
+        poll.duplicate_of_id is None
+        and poll.is_visible_to_students
+        and not poll.archived
+        and Poll.objects.filter(duplicate_of=poll, end_time__isnull=False).exists()
+    )
+
+
 def _broadcast(course_id, sender_user_id, key, value=None, *, staff_only=False):
     """Tell the course's live pages about ``key``.
 
@@ -850,7 +866,10 @@ class PollViews:
         staff = request.user.is_superuser or (
             course_member is not None and course_member.role in {"instructor", "ta"}
         )
-        if not staff and not _student_may_view_poll(poll, allow_active=True):
+        if not staff and not (
+            _student_may_view_poll(poll, allow_active=True)
+            or _in_students_past_results(poll)
+        ):
             raise PermissionDenied("This screenshot is not available.")
         response = FileResponse(poll.screenshot.open("rb"))
         response["Cache-Control"] = "private, max-age=86400"

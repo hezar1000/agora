@@ -169,7 +169,7 @@ input:checked + .slider:before { transform: translateX(18px); }
 .poll-toggle-icon { display: inline-block; font-size: 1.2em; color: var(--agora-text-2); line-height: 1; transition: transform .25s ease-in-out; user-select: none; }
 .poll-toggle-icon.expanded { transform: rotate(-90deg); }
 /* A saved poll, opened with its arrow: a little room under its buttons. */
-.poll-form .collapsible-content { margin-top: 6px; }
+.poll-form .collapsible-content { margin-top: 8px; }
 #poll-container > div:not(#poll-data) > p { display: inline-block; margin: 10px; }
 
 /* Past results. */

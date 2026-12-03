@@ -1482,6 +1482,57 @@ class PollScreenshotTests(PollFixtures):
         self.assertEqual(self.client.get(url).status_code, 403)
 
 
+class PastResultScreenshotTests(PollScreenshotTests):
+    """A student's past results show a screenshot poll's screenshot.
+
+    The list shows the saved poll, but its runs are copies that carry the
+    times, so the saved poll never ends and its screenshot was refused.
+    """
+
+    def saved_and_url(self):
+        self.save_poll(**{"poll-screenshot": self.upload()})
+        saved = Poll.objects.get(title="With a picture", duplicate_of__isnull=True)
+        return saved, reverse("home:poll_screenshot", kwargs={"poll_id": saved.pk})
+
+    def run_once(self, saved):
+        Poll.objects.create(
+            course=self.course, lecture=self.lecture, title=saved.title, answer=[],
+            answer_options=saved.answer_options, dont_save_answer=False, duplicate_of=saved,
+            start_time=timezone.now() - timedelta(minutes=5), end_time=timezone.now(),
+        )
+
+    def student_gets(self, url):
+        self.select_course(self.student)
+        return self.client.get(url).status_code
+
+    def test_after_it_has_run(self):
+        saved, url = self.saved_and_url()
+        self.run_once(saved)
+        self.assertEqual(self.student_gets(url), 200)
+
+    def test_not_before_it_has_run(self):
+        _, url = self.saved_and_url()
+        self.assertEqual(self.student_gets(url), 403)
+
+    def test_not_when_hidden_from_students_or_deleted(self):
+        saved, url = self.saved_and_url()
+        self.run_once(saved)
+        for field in ("is_visible_to_students", "archived"):
+            with self.subTest(field=field):
+                Poll.objects.filter(pk=saved.pk).update(
+                    is_visible_to_students=field != "is_visible_to_students",
+                    archived=field == "archived",
+                )
+                self.assertEqual(self.student_gets(url), 403)
+
+
+# Only the past-results tests: the inherited ones run under
+# PollScreenshotTests already.
+for _name in [n for n in dir(PollScreenshotTests) if n.startswith("test_")]:
+    if _name not in PastResultScreenshotTests.__dict__:
+        setattr(PastResultScreenshotTests, _name, None)
+
+
 class PollsPageOpensOnSavedPollsTests(PollFixtures):
     """The Polls page opens on the saved polls, not a "Start a New Poll" page."""
 

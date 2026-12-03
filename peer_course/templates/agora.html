@@ -554,7 +554,7 @@ function getTempSelectedLists() {
         case 'disable-hand':
           if (is_student) {
             if (value && value.lists && sessionWasActive && typeof applyListState === "function") {
-              applyListState(value.lists);
+              applyListState(value.lists, !!value.hands_cleared);
             } else if (typeof update === "function") {
               update();
             }
@@ -592,6 +592,17 @@ function getTempSelectedLists() {
         // Says that a roll call opened or closed, never which list.
         case 'attendance-open':
         case 'attendance-closed':
+          // The banner follows the message itself. Opening needs nothing
+          // else (the lists came with "enable-hand"); closing can change
+          // this student's attended mark, which only their status shows.
+          if (is_student) {
+            const banner = document.getElementById('attendance-banner');
+            if (banner && sessionWasActive) banner.hidden = key !== 'attendance-open';
+            if (key === 'attendance-closed' && typeof update === "function") update();
+          }
+          if (typeof refreshAttendance === "function") { refreshAttendance(true); }
+          break;
+
         case 'attendance-reviewed':
           if (is_student && typeof update === "function") { update(); }
           if (typeof refreshAttendance === "function") { refreshAttendance(true); }
@@ -1206,10 +1217,12 @@ function getTempSelectedLists() {
       // A list opened or closed: the message says which lists are open, so
       // the buttons change at once, with no request. Opening a list leaves a
       // hand where it was; closing one lowers it, as the server just did.
-      function applyListState(lists) {
+      // handsCleared: the server also lowered every hand (a roll call
+      // opening or closing does).
+      function applyListState(lists, handsCleared) {
           ["green", "blue", "red", "yellow"].forEach(color => {
               const open = !!lists[color];
-              paintList(color, open, open && handIsUp(color));
+              paintList(color, open, open && !handsCleared && handIsUp(color));
           });
       }
 

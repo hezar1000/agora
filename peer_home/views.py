@@ -193,6 +193,7 @@ class HomeViews:
                         course.manual_override = False
                         course.manually_started = False
                         course.save(update_fields=["manual_override", "manually_started"])
+                        HomeViews.announce_lecture_end(course.id)
                         return None
                 return current_lecture
 
@@ -244,6 +245,19 @@ class HomeViews:
             else:
                 return current_lecture
             
+    @staticmethod
+    def announce_lecture_end(course_id):
+        """Tell every open page that the lecture ended, once the change is
+        saved, so no page's status fetch can arrive before it. For the ends
+        no one clicked: a lecture started early reaching its scheduled end,
+        and the background job's safety close."""
+        def send():
+            async_to_sync(get_channel_layer().group_send)(
+                course_group(course_id),
+                {"type": "send_message", "key": "end-lecture", "send_auth_id": "system"},
+            )
+        transaction.on_commit(send)
+
     @staticmethod
     def current_total(participant, session):
         """

@@ -140,6 +140,7 @@ def run_live_session_maintenance():
                     course.save(
                         update_fields=["manual_override", "manually_started"]
                     )
+                    HomeViews.announce_lecture_end(course.id)
             except Exception:
                 failed_courses += 1
                 logger.exception(

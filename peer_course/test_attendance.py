@@ -478,3 +478,42 @@ class DemoConsoleTests(AttendanceTestCase):
 
         source = (Path(__file__).parent / "templates" / "sandbox-console.html").read_text()
         self.assertNotIn("location.reload", source)
+
+
+class _EventRecordingLayer:
+    def __init__(self):
+        self.sent = []
+
+    async def group_send(self, group, event):
+        self.sent.append((event["key"], event.get("value")))
+
+
+class RollCallMessagesTests(AttendanceTestCase):
+    """Opening and closing a roll call tell student pages the lists' state and
+    that every hand is down, so their buttons change without a status fetch."""
+
+    def record(self, action):
+        from unittest.mock import patch
+
+        layer = _EventRecordingLayer()
+        with patch("peer_course.attendance.get_channel_layer", return_value=layer), \
+                self.captureOnCommitCallbacks(execute=True):
+            result = action()
+        return result, layer.sent
+
+    def test_open_then_close(self):
+        self.instructor.hand_up_list_2 = True
+        self.instructor.save()
+        everything = dict.fromkeys(["green", "blue", "red", "yellow"], True)
+
+        check, sent = self.record(lambda: attendance.start(self.course, self.instructor_user, announced_list=3))
+        self.assertEqual(sent, [
+            ("enable-hand", {"lists": everything, "hands_cleared": True}),
+            ("attendance-open", None),
+        ])
+
+        _, sent = self.record(lambda: attendance.close(check, self.instructor_user))
+        self.assertEqual(sent, [
+            ("disable-hand", {"lists": {"green": False, "blue": True, "red": False, "yellow": False}, "hands_cleared": True}),
+            ("attendance-closed", None),
+        ])

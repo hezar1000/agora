@@ -95,21 +95,29 @@ def _open_lists(course):
     }
 
 
-def _broadcast(course, key, user):
+def _broadcast(course, key, user, value=None):
     # After commit, so a student's refetch cannot arrive before the change.
+    event = {
+        "type": "send_message",
+        "key": key,
+        # Both instructor devices need attendance updates, including
+        # other tabs signed in as the person making the decision.
+        "send_auth_id": "system",
+    }
+    if value is not None:
+        event["value"] = value
+
     def send():
-        async_to_sync(get_channel_layer().group_send)(
-            f"course_{course.pk}",
-            {
-                "type": "send_message",
-                "key": key,
-                # Both instructor devices need attendance updates, including
-                # other tabs signed in as the person making the decision.
-                "send_auth_id": "system",
-            },
-        )
+        async_to_sync(get_channel_layer().group_send)(f"course_{course.pk}", event)
 
     transaction.on_commit(send)
+
+
+def _lists_after_clearing(course):
+    """What student pages need when a roll call opens or closes: the lists
+    open now, and that every hand is down (both clear them), so the buttons
+    change at once instead of each page fetching its status."""
+    return {"lists": course.open_lists(), "hands_cleared": True}
 
 
 def start(course, user, announced_list=None):
@@ -148,7 +156,7 @@ def start(course, user, announced_list=None):
         _instructors(course).update(
             **{LIST_FIELDS[position]: True for position in lists}
         )
-        _broadcast(course, "enable-hand", user)
+        _broadcast(course, "enable-hand", user, _lists_after_clearing(course))
         _broadcast(course, "attendance-open", user)
         return check
 
@@ -218,7 +226,7 @@ def close(check, user=None):
                 for position, field in LIST_FIELDS.items()
             }
         )
-        _broadcast(course, "disable-hand", user)
+        _broadcast(course, "disable-hand", user, _lists_after_clearing(course))
         _broadcast(course, "attendance-closed", user)
         return check
 

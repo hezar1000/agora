@@ -439,3 +439,48 @@ class ManualStartTests(TestCase):
         lecture.refresh_from_db(); later.refresh_from_db()
         self.assertIsNotNone(lecture.end_time)
         self.assertFalse(later.ended)
+
+
+class _KeyRecordingLayer:
+    def __init__(self):
+        self.sent = []
+
+    async def group_send(self, group, event):
+        self.sent.append((group, event["key"]))
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS, ALLOWED_HOSTS=["*", "testserver"])
+class AutomaticEndsTellOpenPagesTests(ManualStartTests):
+    """A lecture that ends with no one clicking still tells the open pages,
+    so students do not wait for their next status check to see it."""
+
+    # The inherited tests run under ManualStartTests already.
+    def run_recording(self):
+        layer = _KeyRecordingLayer()
+        with patch("peer_home.views.get_channel_layer", return_value=layer), \
+                self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(run_live_session_maintenance())
+        return [key for group, key in layer.sent if group == f"course_{self.course.pk}"]
+
+    def test_an_early_start_reaching_its_scheduled_end(self):
+        self.schedule(timedelta(hours=1), name="Lecture 9")
+        self.start()
+        self.move_clock(15, 32)
+        self.assertEqual(self.run_recording(), ["end-lecture"])
+        self.assertFalse(Lecture.objects.filter(course=self.course, end_time__isnull=True).exists())
+
+    def test_the_six_hour_safety_close(self):
+        # A scheduled day long enough that the schedule keeps the lecture
+        # going: only the six-hour cap ends it.
+        self.schedule(-timedelta(hours=7), lasts=timedelta(hours=9))
+        lecture = Lecture.create(self.course.pk)
+        Lecture.objects.filter(pk=lecture.pk).update(start_time=timezone.now() - timedelta(hours=7))
+        self.assertEqual(self.run_recording(), ["end-lecture"])
+        lecture.refresh_from_db()
+        self.assertIsNotNone(lecture.end_time)
+
+
+# Only the new tests: the inherited ones already run under ManualStartTests.
+for _name in [n for n in dir(ManualStartTests) if n.startswith("test_")]:
+    if _name not in AutomaticEndsTellOpenPagesTests.__dict__:
+        setattr(AutomaticEndsTellOpenPagesTests, _name, None)

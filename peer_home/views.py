@@ -1000,17 +1000,23 @@ class HomeViews:
     # it, so the URLs and view names the pages use are unchanged.
 
     @staticmethod
-    def _broadcast(course_id, key, sender_pk, *, staff_only=False):
+    def _broadcast(course_id, key, sender_pk, *, staff_only=False, value=None):
         """Tell the course's live pages about ``key``.
 
         ``staff_only`` sends it to the staff pages alone, for events every
         student page ignores (see ``consumers.staff_group``).
         """
         group = staff_group(course_id) if staff_only else course_group(course_id)
-        async_to_sync(get_channel_layer().group_send)(
-            group,
-            {"type": "send_message", "key": key, "send_auth_id": sender_pk},
-        )
+        event = {"type": "send_message", "key": key, "send_auth_id": sender_pk}
+        if value is not None:
+            event["value"] = value
+        async_to_sync(get_channel_layer().group_send)(group, event)
+
+    @staticmethod
+    def _broadcast_lists(course, key, sender_pk):
+        """A list opened or closed: say which are open now, so student pages
+        update at once instead of each fetching its status."""
+        HomeViews._broadcast(course.id, key, sender_pk, value={"lists": course.open_lists()})
 
     @staticmethod
     def _raised_in(list_ids):
@@ -1086,7 +1092,7 @@ class HomeViews:
             HomeViews._set_lists_open(course, fields, False)
             HomeViews._lower_students(course, list_ids)
             if send_message:
-                HomeViews._broadcast(course.id, "disable-hand", request.user.pk)
+                HomeViews._broadcast_lists(course, "disable-hand", request.user.pk)
 
         return HttpResponse(done_message)
 
@@ -1109,7 +1115,7 @@ class HomeViews:
         if request.user.is_superuser or (coursemember and coursemember.is_instructor()):
             HomeViews._set_lists_open(course, opened, True)
             if send_message:
-                HomeViews._broadcast(course.id, "enable-hand", request.user.pk)
+                HomeViews._broadcast_lists(course, "enable-hand", request.user.pk)
 
         return HttpResponse('Hand up was enabled in all lists.')
 
@@ -1133,7 +1139,7 @@ class HomeViews:
             coursemember.time_spoken = timezone.now()
             coursemember.save()
             if send_message:
-                HomeViews._broadcast(course.id, "enable-hand", request.user.pk)
+                HomeViews._broadcast_lists(course, "enable-hand", request.user.pk)
 
         if coursemember.role in LEARNER_ROLES:
             render_dict['raised'] = False

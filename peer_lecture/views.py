@@ -1066,8 +1066,11 @@ class PollViews:
                     poll.hands_moved_at = timezone.now()
                     poll.save(update_fields=["hands_moved_at"])
 
-                for color in opened:
-                    _broadcast(course_id, auth_id, "enable-hand", color)
+                if opened:
+                    # Without the lists' state: moving hands also raised these
+                    # students' own hands, which only their status fetch can
+                    # show, so each page asks (spread over a second) as before.
+                    _broadcast(course_id, auth_id, "enable-hand")
                 _broadcast(course_id, auth_id, "update-hand-status", staff_only=True)
                 return JsonResponse({
                     "status": "success",

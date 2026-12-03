@@ -822,6 +822,63 @@ class LargeRoomBroadcastTests(TestCase):
         )
 
 
+class _ValueRecordingLayer:
+    """Like _RecordingLayer, but keeps each event's value too."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def group_send(self, group, event):
+        self.sent.append((group, event["key"], event.get("value")))
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class ListToggleCarriesStateTests(TestCase):
+    """Opening or closing a list tells student pages which lists are open, so
+    they update at once instead of each fetching its status."""
+
+    def setUp(self):
+        self.instructor = User.objects.create_user("toggle-instructor", password="pw")
+        self.course = Course.objects.create(
+            displayname="Toggle", browsable=False, archived=False, auto_start=False,
+            course_timezone="UTC", allow_bonus=False,
+        )
+        CourseMember.objects.create(course=self.course, user=self.instructor, role="instructor")
+        self.client.force_login(self.instructor)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+
+    def post(self, name):
+        layer = _ValueRecordingLayer()
+        with patch("peer_home.views.get_channel_layer", return_value=layer):
+            response = self.client.post(reverse(name) + "?send_message=true")
+        self.assertEqual(response.status_code, 200)
+        return [(key, value) for group, key, value in layer.sent if group == f"course_{self.course.pk}"]
+
+    def test_opening_one_list_sends_every_lists_state(self):
+        sent = self.post("home:enable_blue")
+        self.assertEqual(sent, [("enable-hand", {"lists": {"green": False, "blue": True, "red": False, "yellow": False}})])
+
+    def test_opening_all_then_closing_one(self):
+        self.assertEqual(
+            self.post("home:enable_all"),
+            [("enable-hand", {"lists": dict.fromkeys(["green", "blue", "red", "yellow"], True)})],
+        )
+        self.assertEqual(
+            self.post("home:disable_red"),
+            [("disable-hand", {"lists": {"green": True, "blue": True, "red": False, "yellow": True}})],
+        )
+
+    def test_a_list_is_open_while_any_instructor_has_it_on(self):
+        other = User.objects.create_user("toggle-instructor-2", password="pw")
+        CourseMember.objects.create(course=self.course, user=other, role="instructor", hand_up_list_4=True)
+        self.assertEqual(
+            self.course.open_lists(),
+            {"green": False, "blue": False, "red": False, "yellow": True},
+        )
+
+
 def timezone_now():
     from django.utils import timezone
 

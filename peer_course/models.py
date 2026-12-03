@@ -260,6 +260,23 @@ class Course(models.Model):
     #: written down.
     QUEUE_COLOURS = {1: "green", 2: "blue", 3: "red", 4: "yellow"}
 
+    def open_lists(self):
+        """``{"green": True, ...}``: which lists students can raise a hand in.
+
+        A list is open while any instructor has it on, as /check_status/
+        tells each student; sent with the list broadcasts so pages need not
+        ask.
+        """
+        flags = list(
+            CourseMember.objects.filter(course=self, role="instructor").values_list(
+                "hand_up", "hand_up_list_2", "hand_up_list_3", "hand_up_list_4"
+            )
+        )
+        return {
+            colour: any(row[index] for row in flags)
+            for index, colour in enumerate(self.QUEUE_COLOURS.values())
+        }
+
     def shown_list_colours(self):
         """The lists this course shows, in order (``["green", "blue"]``).
 

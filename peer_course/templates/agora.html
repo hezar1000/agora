@@ -541,13 +541,20 @@ function getTempSelectedLists() {
       let key = message.key;
       let value = message.value;
       switch(key) {
+        // A list opened or closed. The message carries which lists are open,
+        // so a student's buttons change at once with no request; there used
+        // to be a random wait of up to a second and a status fetch from every
+        // page. Without that state (or outside a running lecture) the page
+        // asks, as before.
         case 'enable-hand':
-          if (is_student && typeof update === "function") { update(); }
-          else if (typeof count_hands_up === "function") { count_hands_up("false"); }
-          break;
-
         case 'disable-hand':
-          if (is_student && typeof update === "function") { update(); }
+          if (is_student) {
+            if (value && value.lists && sessionWasActive && typeof applyListState === "function") {
+              applyListState(value.lists);
+            } else if (typeof update === "function") {
+              update();
+            }
+          }
           else if (typeof count_hands_up === "function") { count_hands_up("false"); }
           break;
 
@@ -1178,114 +1185,54 @@ function getTempSelectedLists() {
       }
 
       // Paint the hand buttons from one /check_status/ answer.
+      // A student's button for one list: closed (disabled, hand down), open
+      // with the hand down, or open with it up. One place, so a status
+      // refresh and a list-change message draw it alike. (The Blue copy of
+      // this used to print a garbled "already spoken" line of its own.)
+      function setHandUp(color, up) {
+          if (color === "green") btn_green_up = up;
+          else if (color === "blue") btn_blue_up = up;
+          else if (color === "red") btn_red_up = up;
+          else if (color === "yellow") btn_yellow_up = up;
+      }
+      function handIsUp(color) {
+          return { green: btn_green_up, blue: btn_blue_up, red: btn_red_up, yellow: btn_yellow_up }[color];
+      }
+      function paintList(color, open, raised) {
+          const hand = document.getElementById("hand_" + color);
+          if (!hand) return;
+          hand.disabled = !open;
+          if (open) hand.classList.remove("disabled");
+          paintHand(hand, color, raised);
+          setHandUp(color, raised);
+          if (!raised) {
+              if (hand_notif.innerHTML.includes(colorNames[color])) hand_notif.innerHTML = "";
+              return;
+          }
+          hand_notif.style.color = "var(--list-" + color + ")";
+          let msg = "Hand raised in " + colorNames[color] + " list";
+          if (spokenNote) {
+              msg += "<br><small>" + spokenNote + "</small>";
+          }
+          hand_notif.innerHTML = msg;
+      }
+
+      // A list opened or closed: the message says which lists are open, so
+      // the buttons change at once, with no request. Opening a list leaves a
+      // hand where it was; closing one lowers it, as the server just did.
+      function applyListState(lists) {
+          ["green", "blue", "red", "yellow"].forEach(color => {
+              const open = !!lists[color];
+              paintList(color, open, open && handIsUp(color));
+          });
+      }
+
       function applyHandStatus(data) {
               spokenNote = data['spoken_note'] || "";
-              if (data['disbale_green']) {
-                  let hand = document.getElementById("hand_green");
-                  hand.disabled = true;
-                  paintHand(hand, "green", false);
-                  btn_green_up = false;
-                  if (hand_notif.innerHTML.includes(colorNames.green)) hand_notif.innerHTML = "";
-              } else {
-                  let hand = document.getElementById("hand_green");
-                  hand.disabled = false;
-                  hand.classList.remove("disabled");
-                  if (data['status_green'].includes('hand is down')) {
-                      paintHand(hand, "green", false);
-                      btn_green_up = false;
-                      if (hand_notif.innerHTML.includes(colorNames.green)) hand_notif.innerHTML = "";
-                  } else {
-                      paintHand(hand, "green", true);
-                      btn_green_up = true;
-                      hand_notif.style.color = "var(--list-green)";
-                      let msg = "Hand raised in " + colorNames.green + " list";
-                      if (spokenNote) {
-                          msg += "<br><small>" + spokenNote + "</small>";
-                      }
-                      hand_notif.innerHTML = msg;
-                  }
-              }
-
-              // --- Blue Button Logic ---
-              if (data['disbale_blue']) {
-                  let hand = document.getElementById("hand_blue");
-                  hand.disabled = true;
-                  paintHand(hand, "blue", false);
-                  btn_blue_up = false;
-                  if (hand_notif.innerHTML.includes(colorNames.blue)) hand_notif.innerHTML = "";
-              } else {
-                  let hand = document.getElementById("hand_blue");
-                  hand.disabled = false;
-                  hand.classList.remove("disabled");
-                  if (data['status_blue'].includes('hand is down')) {
-                      paintHand(hand, "blue", false);
-                      btn_blue_up = false;
-                      if (hand_notif.innerHTML.includes(colorNames.blue)) hand_notif.innerHTML = "";
-                  } else {
-                      paintHand(hand, "blue", true);
-                      btn_blue_up = true;
-                      hand_notif.style.color = "var(--list-blue)";
-                      let msg = "Hand raised in " + colorNames.blue + " list";
-                      if (spokenNote) {
-                          msg += "<br><small>You have already spoken in this session, so  points automatically</small>";
-                      }
-                      hand_notif.innerHTML = msg;
-                  }
-              }
-              
-              // --- Red Button Logic ---
-              if (data['disbale_red']) {
-                  let hand = document.getElementById("hand_red");
-                  hand.disabled = true;
-                  paintHand(hand, "red", false);
-                  btn_red_up = false;
-                  if (hand_notif.innerHTML.includes(colorNames.red)) hand_notif.innerHTML = "";
-              } else {
-                  let hand = document.getElementById("hand_red");
-                  hand.disabled = false;
-                  hand.classList.remove("disabled");
-                  if (data['status_red'].includes('hand is down')) {
-                      paintHand(hand, "red", false);
-                      btn_red_up = false;
-                      if (hand_notif.innerHTML.includes(colorNames.red)) hand_notif.innerHTML = "";
-                  } else {
-                      paintHand(hand, "red", true);
-                      btn_red_up = true;
-                      hand_notif.style.color = "var(--list-red)";
-                      let msg = "Hand raised in " + colorNames.red + " list";
-                      if (spokenNote) {
-                          msg += "<br><small>" + spokenNote + "</small>";
-                      }
-                      hand_notif.innerHTML = msg;
-                  }
-              }
-
-              // --- Yellow Button Logic ---
-              if (data['disbale_yellow']) {
-                  let hand = document.getElementById("hand_yellow");
-                  hand.disabled = true;
-                  paintHand(hand, "yellow", false);
-                  btn_yellow_up = false;
-                  if (hand_notif.innerHTML.includes(colorNames.yellow)) hand_notif.innerHTML = "";
-              } else {
-                  let hand = document.getElementById("hand_yellow");
-                  hand.disabled = false;
-                  hand.classList.remove("disabled");
-                  if (data['status_yellow'].includes('hand is down')) {
-                      paintHand(hand, "yellow", false);
-                      btn_yellow_up = false;
-                      if (hand_notif.innerHTML.includes(colorNames.yellow)) hand_notif.innerHTML = "";
-                  } else {
-                      paintHand(hand, "yellow", true);
-                      btn_yellow_up = true;
-                      hand_notif.style.color = "var(--list-yellow)";
-                      let msg = "Hand raised in " + colorNames.yellow + " list";
-                      if (spokenNote) {
-                          msg += "<br><small>" + spokenNote + "</small>";
-                      }
-                      hand_notif.innerHTML = msg;
-                  }
-              }
+              ["green", "blue", "red", "yellow"].forEach(color => {
+                  const open = !data['disbale_' + color];
+                  paintList(color, open, open && !data['status_' + color].includes('hand is down'));
+              });
               const dailyPoints = document.getElementById("daily_points");
               if (dailyPoints) {
                 // Under a rubric where the first counted raise is attendance,

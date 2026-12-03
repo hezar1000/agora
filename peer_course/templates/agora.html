@@ -85,7 +85,7 @@
   .agora-notice::before { content: "\2139\FE0F\00a0"; }
   .agora-notice[data-kind="error"]::before { content: "\26A0\FE0F\00a0"; }
 </style>
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=20">
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=21">
 {% endblock %}
 
 {% block extra_js %}
@@ -1001,6 +1001,13 @@ function getTempSelectedLists() {
         }
 
         let hand_notif = document.getElementById("hand-notif");
+        // The raised hand itself shows where a hand is up, so the line below
+        // the buttons carries only what it cannot: that this student already
+        // spoke this session, while one of their hands is up.
+        function showHandNote() {
+            const up = btn_green_up || btn_blue_up || btn_red_up || btn_yellow_up;
+            hand_notif.innerHTML = up && spokenNote ? "<small>" + spokenNote + "</small>" : "";
+        }
         document.getElementById("hand_green").addEventListener("click", function () {
             // A hand up in another list moves here (the server lowers it there).
             const moving = is_another_hand_up(btn_green_up);
@@ -1025,16 +1032,11 @@ function getTempSelectedLists() {
                 if (btn_green_up) {
                   paintHand(btn, "green", false);
                   btn_green_up = false;
-                  hand_notif.innerHTML = "";
+                  showHandNote();
                 } else {
                   paintHand(btn, "green", true);
                   btn_green_up = true;
-                  hand_notif.style.color = "var(--list-green)";
-                  let msg = "Hand raised in " + colorNames.green + " list";
-                  if (spokenNote) {
-                    msg += "<br><small>" + spokenNote + "</small>";
-                  }
-                  hand_notif.innerHTML = msg;
+                  showHandNote();
                 }
               }
             });
@@ -1065,16 +1067,11 @@ function getTempSelectedLists() {
                 if (btn_blue_up) {
                   paintHand(btn, "blue", false);
                   btn_blue_up = false;
-                  hand_notif.innerHTML = "";
+                  showHandNote();
                 } else {
                   paintHand(btn, "blue", true);
                   btn_blue_up = true;
-                  hand_notif.style.color = "var(--list-blue)";
-                  let msg = "Hand raised in " + colorNames.blue + " list";
-                  if (spokenNote) {
-                      msg += "<br><small>" + spokenNote + "</small>";
-                  }
-                  hand_notif.innerHTML = msg;
+                  showHandNote();
                 }
               }
             });
@@ -1104,16 +1101,11 @@ function getTempSelectedLists() {
                 if (btn_red_up) {
                   paintHand(btn, "red", false);
                   btn_red_up = false;
-                  hand_notif.innerHTML = "";
+                  showHandNote();
                 } else {
                   paintHand(btn, "red", true);
                   btn_red_up = true;
-                  hand_notif.style.color = "var(--list-red)";
-                  let msg = "Hand raised in " + colorNames.red + " list";
-                  if (spokenNote) {
-                      msg += "<br><small>" + spokenNote + "</small>";
-                  }
-                  hand_notif.innerHTML = msg;
+                  showHandNote();
                 }
               }
             });
@@ -1144,16 +1136,11 @@ function getTempSelectedLists() {
                 if (btn_yellow_up) {
                   paintHand(btn, "yellow", false);
                   btn_yellow_up = false;
-                  hand_notif.innerHTML = "";
+                  showHandNote();
                 } else {
                   paintHand(btn, "yellow", true);
                   btn_yellow_up = true;
-                  hand_notif.style.color = "var(--list-yellow)";
-                  let msg = "Hand raised in " + colorNames.yellow + " list";
-                  if (spokenNote) {
-                      msg += "<br><small>" + spokenNote + "</small>";
-                  }
-                  hand_notif.innerHTML = msg;
+                  showHandNote();
                 }
               }
             });
@@ -1192,16 +1179,7 @@ function getTempSelectedLists() {
           if (open) hand.classList.remove("disabled");
           paintHand(hand, color, raised);
           setHandUp(color, raised);
-          if (!raised) {
-              if (hand_notif.innerHTML.includes(colorNames[color])) hand_notif.innerHTML = "";
-              return;
-          }
-          hand_notif.style.color = "var(--list-" + color + ")";
-          let msg = "Hand raised in " + colorNames[color] + " list";
-          if (spokenNote) {
-              msg += "<br><small>" + spokenNote + "</small>";
-          }
-          hand_notif.innerHTML = msg;
+          showHandNote();
       }
 
       // A list opened or closed: the message says which lists are open, so

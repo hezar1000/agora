@@ -409,7 +409,8 @@
 /* A closed list cannot be tapped, so it does not say "Tap to raise"; the
    line keeps its space, so a list opening does not resize its button. */
 .btn-hand:disabled .hand-state, .btn-hand.disabled .hand-state { visibility: hidden; }
-#hand-notif { margin: 0; text-align: center; font-size: 1rem; font-weight: 600; min-height: 1.5em; }
+#hand-notif { margin: 0; text-align: center; font-size: 1rem; font-weight: 600; }
+#hand-notif:empty { display: none; }
 #hand-notif small { display: block; font-weight: 500; color: var(--agora-text-3); margin-top: .25rem; }
 
 .attendance-banner { text-align: center; }

@@ -127,6 +127,8 @@ def _preamble(course, kind, tz):
         [f"{course.displayname} — {TITLES[kind]}"],
         [f"Exported {now().astimezone(tz):%Y-%m-%d %H:%M %Z} from Agora"],
     ]
+    if kind == GRADES:
+        lines.append(["Marks cover every lecture so far."])
     summary = participation_summary.for_course(course)
     if summary:
         lines.append([f"Participation is graded out of {summary['total']} marks."])
@@ -158,6 +160,12 @@ def build(course, kind=GRADES, start_date=None, end_date=None, lists=None):
     """Rows for one report, preamble included."""
     kind = resolve_kind(kind)
     tz = pytz.timezone(course.course_timezone)
+    if kind == GRADES:
+        # Marks are graded against the whole term -- dropped lectures, the
+        # lectures expected, each class's curve -- so they cannot be cut to a
+        # date range. Counting attendance over a range beside them gave a
+        # file whose columns disagreed; the grades always cover everything.
+        start_date = end_date = None
     lectures = lectures_for(course, start_date, end_date)
     students = students_for(course)
     rows = _preamble(course, kind, tz)
@@ -236,7 +244,16 @@ def build(course, kind=GRADES, start_date=None, end_date=None, lists=None):
         return rows
 
     # FULL: everything recorded, for settling a dispute.
-    chosen = [name.strip() for name in (lists or []) if str(name).strip()]
+    # ``lists`` names colours ("red"); the records hold each list's position,
+    # and the columns carry the name the course gave it. Matched by colour,
+    # not by order: choosing only red once reported green's calls as red's.
+    positions = {colour: position for position, colour in course.QUEUE_COLOURS.items()}
+    names = course.queue_labels()
+    wanted = {str(name).strip() for name in (lists or [])}
+    chosen = [
+        (position, names[position])
+        for colour, position in positions.items() if colour in wanted
+    ]
     header = _identity_columns()
     for lecture in lectures:
         label = lecture_label(lecture)
@@ -246,7 +263,7 @@ def build(course, kind=GRADES, start_date=None, end_date=None, lists=None):
             f"{label} — bonus points",
             f"{label} — points",
         ]
-        for name in chosen:
+        for _position, name in chosen:
             header += [f"{label} — spoke in {name}"]
     rows.append(header)
 
@@ -272,7 +289,6 @@ def build(course, kind=GRADES, start_date=None, end_date=None, lists=None):
         if row["spoke_upon_participation"]:
             by_list[(*key, row["participation_list"])] += 1
 
-    colours = getattr(course, "list_colour_names", None)
     for student in students:
         row = _identity(student)
         for lecture in lectures:
@@ -284,8 +300,8 @@ def build(course, kind=GRADES, start_date=None, end_date=None, lists=None):
                 bonus,
                 gained + bonus,
             ]
-            for index, _name in enumerate(chosen, start=1):
-                row.append(by_list.get((student.id, lecture.id, index), 0))
+            for position, _name in chosen:
+                row.append(by_list.get((student.id, lecture.id, position), 0))
         rows.append(row)
     return rows
 

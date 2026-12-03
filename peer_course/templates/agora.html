@@ -344,140 +344,6 @@ function toggleColorListVisibility(color, hidden) {
   }
 </script>
 
-<script>
-function handleTempEmailCSVExport(courseId, emailType) {
-  const selectedLists = getTempSelectedLists().join(",");
-  const email = document.getElementById("tempExportEmail").value;
-  const startDate = document.getElementById("emailTempParticipationStartDate").value;
-  const endDate = document.getElementById("emailTempParticipationEndDate").value;
-
-
-  if (!selectedLists && emailType === 'all') { // List selection only matters for the 'all' data download
-      notify("Please select at least one list for the 'All Data' export.");
-      return;
-    }
-  if (!email) {
-    notify("Please enter an email address.");
-    return;
-  }
-  if (!startDate || !endDate) {
-    notify("Please select valid start and end dates.");
-    return;
-  }
-  if (new Date(endDate) < new Date(startDate)) {
-    notify("End date cannot be before the start date.");
-    return;
-  }
-
-  const body = new URLSearchParams({
-    start_date: startDate,
-    end_date: endDate,
-    lists: selectedLists,
-    email: email,
-    email_type: emailType,
-  });
-
-  fetch(`/course/${courseId}/export_participation_data_email/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-      "X-CSRFToken": "{{ csrf_token }}",
-    },
-    body: body,
-  })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error("Error sending email export. Please try again later.");
-      }
-      return response.text();
-    })
-    .then(msg => {
-      notify(msg);
-    })
-    .catch(err => notify("An error occurred: " + err));
-}
-
-function handleTempCSVDownload(courseId, downloadType) {
-  const selectedLists = getTempSelectedLists().join(",");
-  const startDate = document.getElementById("emailTempParticipationStartDate").value;
-  const endDate = document.getElementById("emailTempParticipationEndDate").value;
-
-  if (!selectedLists && downloadType === 'full') { // Which queues to break out only matters for the full record
-    notify("Please select at least one list for the 'All Data' export.");
-    return;
-  }
-  if (!startDate || !endDate) {
-    notify("Please select valid start and end dates.");
-    return;
-  }
-  if (new Date(endDate) < new Date(startDate)) {
-    notify("End date cannot be before the start date.");
-    return;
-  }
-  const url =
-    `/course/${courseId}/export_participation_data_custom/` +
-    `?start_date=${startDate}&end_date=${endDate}` +
-    `&lists=${selectedLists}` +
-    `&download_type=${downloadType}`; // Add the download type to the URL
-
-  window.open(url, "_blank");
-}
-
-document.addEventListener("DOMContentLoaded", function(){
-  const downloadBtn = document.getElementById('download-btn');
-  const emailBtn = document.getElementById('email-btn');
-
-  function activateButton(btn){
-    btn.classList.remove('btn-outline-secondary');
-    btn.classList.add('btn-primary');
-  }
-  function deactivateButton(btn){
-    btn.classList.remove('btn-primary');
-    btn.classList.add('btn-outline-secondary');
-  }
-
-  if(downloadBtn) {
-    downloadBtn.addEventListener('mousedown', () => activateButton(downloadBtn));
-    downloadBtn.addEventListener('mouseup', () => setTimeout(() => deactivateButton(downloadBtn), 150));
-    downloadBtn.add
-     downloadBtn.addEventListener('mouseleave', () => deactivateButton(downloadBtn));
-  }
-
-  if (emailBtn) {
-    emailBtn.addEventListener('mousedown', () => activateButton(emailBtn));
-    emailBtn.addEventListener('mouseup', () => setTimeout(() => deactivateButton(emailBtn), 150));
-    emailBtn.addEventListener('mouseleave', () => deactivateButton(emailBtn));
-  }
-
-  const selectAllLink = document.getElementById('select-all-link');
-  const listCheckboxes = document.querySelectorAll('.temp-list-checkbox');
-  function updateSelectAllLink() {
-    const allChecked = Array.from(listCheckboxes).every(cb => cb.checked);
-    selectAllLink.textContent = allChecked ? 'Deselect All' : 'Select All';
-  }
-
-  if (selectAllLink && listCheckboxes.length > 0) {
-    selectAllLink.addEventListener('click', function(event) {
-      event.preventDefault();
-      const isSelectAllAction = selectAllLink.textContent === 'Select All';
-      listCheckboxes.forEach(cb => cb.checked = isSelectAllAction);
-      updateSelectAllLink(); 
-    });
-
-    listCheckboxes.forEach(cb => {
-      cb.addEventListener('change', updateSelectAllLink);
-    });
-    $('#emailTempCSvModal').on('shown.bs.modal', function() {
-        updateSelectAllLink();
-    });
-  }
-});
-
-function getTempSelectedLists() {
-  return Array.from(document.querySelectorAll('.temp-list-checkbox:checked'))
-    .map(cb => cb.value);
-}
-</script>
 
 {{ request.user.username|json_script:"agora-current-username" }}
 {% if course %}
@@ -1298,6 +1164,19 @@ function getTempSelectedLists() {
           if (popup) popup.style.display = 'none';
         }
         
+        // A temporary course's account signs itself out a while after its
+        // lecture ends, with a minute's warning first.
+        const TEMP_SIGN_OUT_AFTER_MS = 1000 * 1000;
+        let tempSignOutScheduled = false;
+        function scheduleTempSignOut() {
+          if (tempSignOutScheduled) return;
+          tempSignOutScheduled = true;
+          setTimeout(() => {
+            notify("This temporary session signs out in one minute. Download or email anything you need now.", "error");
+          }, TEMP_SIGN_OUT_AFTER_MS - 60 * 1000);
+          setTimeout(() => window.submitAccountLogout(), TEMP_SIGN_OUT_AFTER_MS);
+        }
+
         function onSessionEnded() {
             showSessionEndedPopup();
             disableParticipationControls();
@@ -1320,14 +1199,19 @@ function getTempSelectedLists() {
                   }
                 });
             }
+            const exportForm = document.getElementById('emailTempCSvModal');
             if (isTempSession) {
-              $('#emailTempCSvModal').modal('show');
-              setTimeout(() => {
-                window.submitAccountLogout();
-              }, 1000_000);
-              $('#emailTempCSvModal').one('hidden.bs.modal', () => {
-                window.location.reload();
-              });
+              // A temporary course offers the export to its instructor once
+              // (End Lecture may already have opened it), then signs out.
+              if (exportForm) {
+                if (!window.exportFormOpen) $(exportForm).modal('show');
+                $(exportForm).one('hidden.bs.modal', () => window.location.reload());
+              }
+              scheduleTempSignOut();
+            } else if (exportForm && window.exportFormOpen) {
+              // End Lecture opened the export form on this page: reloading
+              // now would close it under the instructor. Reload once it closes.
+              $(exportForm).one('hidden.bs.modal', reloadSoon);
             } else {
               // Every page in the room ends at once; see reloadSoon().
               reloadSoon();
@@ -1566,93 +1450,7 @@ function getTempSelectedLists() {
           }
         </script>
 
-        <div class="modal fade" id="emailTempCSvModal" tabindex="-1" role="dialog" aria-labelledby="emailTempCSVModalLabel">
-          <div class="modal-dialog" role="document">
-            <div class="modal-content">
-              <div class="modal-header">
-                <h4 class="modal-title" id="emailTempCSVModalLabel">Email &amp; Download CSV Export</h4>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-              </div>
-              <div class="modal-body">  
-                <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                  <p style="margin-bottom: 10px;">Select the lists to include in the export:</p>
-                  <a id="select-all-link" href="#" role="button">Select All</a>
-                </div>
-                  <div class="mb-3 horizontal-checkboxes">
-                  <label><input type="checkbox" class="temp-list-checkbox" value="green" checked> {{ queue_labels.1 }}</label><br>
-                  <label><input type="checkbox" class="temp-list-checkbox" value="blue" checked> {{ queue_labels.2 }}</label><br>
-                  <label><input type="checkbox" class="temp-list-checkbox" value="red" checked> {{ queue_labels.3 }}</label><br>
-                  <label><input type="checkbox" class="temp-list-checkbox" value="yellow" checked> {{ queue_labels.4 }}</label>
-                </div>  
-                <hr>
-
-                <p>Please Select the date range for your CSV export:</p>
-                  <div class="mb-3" style="text-align: center; margin-top: 15px;">
-                  <button type="button" class="btn btn-secondary" id="btn-today">Today</button>
-                  <button type="button" class="btn btn-secondary" id="btn-last-week">Last Week</button>
-                  <button type="button" class="btn btn-secondary" id="btn-last-month">Last Month</button>
-                  <button type="button" class="btn btn-secondary" id="btn-all">All</button>
-                </div>
-                <div class="mb-3">
-                  <label for="emailTempParticipationStartDate">Start Date:</label>
-                  <input type="date" class="form-control" id="emailTempParticipationStartDate">
-                </div>
-                <div class="mb-3">
-                  <label for="emailTempParticipationEndDate">End Date:</label>
-                  <input type="date" class="form-control" id="emailTempParticipationEndDate">
-                </div>
-
-              
-                <p><strong>What would you like?</strong></p>
-                <div class="export-choices">
-                  <button type="button" class="btn btn-primary export-choice"
-                          id="download-points-btn"
-                          onclick="handleTempCSVDownload('{{ course.id }}', 'grades')">
-                    Participation grades
-                    <span class="export-choice__hint">One row per student, ready for the gradebook.</span>
-                  </button>
-                  <button type="button" class="btn btn-outline-secondary export-choice"
-                          onclick="handleTempCSVDownload('{{ course.id }}', 'lectures')">
-                    Hands raised by lecture
-                    <span class="export-choice__hint">One column per lecture, to see how a grade was reached.</span>
-                  </button>
-                  <button type="button" class="btn btn-outline-secondary export-choice"
-                          id="download-all-btn"
-                          onclick="handleTempCSVDownload('{{ course.id }}', 'full')">
-                    Everything recorded
-                    <span class="export-choice__hint">Raises, speaking and points per lecture, for settling a query.</span>
-                  </button>
-                </div>
-                <style>
-                  .export-choices { display: grid; gap: 8px; margin-bottom: 15px; }
-                  .export-choice { text-align: left; white-space: normal; padding: 10px 12px; }
-                  .export-choice__hint {
-                    display: block; font-size: 12px; font-weight: 400;
-                    opacity: 0.85; margin-top: 2px;
-                  }
-                </style>
-                <p>Enter the email address to send the CSV export to{% if institution.email_domain %}. Use your {{ institution.email_domain }} address{% endif %}:</p>
-                <div class="input-group">
-                    <input aria-label="Email address for the export" type="email" class="form-control" id="tempExportEmail" placeholder="{{ institution.example_email }}">
-                    <button type="button" class="btn btn-outline-secondary" onclick="handleTempEmailCSVExport('{{ course.id }}', 'points_only')">
-                        Email Points Only
-                    </button>
-                    <button type="button" class="btn btn-primary" onclick="handleTempEmailCSVExport('{{ course.id }}', 'all')">
-                        Email All Data
-                    </button>
-                </div>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                {% if "temp" in course.displayname|lower %}
-                  <button type="button" class="btn btn-danger" onclick="window.submitAccountLogout()">
-                    Close and Delete Session
-                  </button>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-        </div>
+        {% include "blocks/export-form.html" %}
 
       <div class="lecture-undo">
         <button type="button" class="btn btn-secondary" id="undo">
@@ -1665,71 +1463,7 @@ function getTempSelectedLists() {
       <script src="{% static 'js/chartjs/chart.js' %}"></script>
 
 
-      <script>
-        $('#emailTempCSvModal').on('shown.bs.modal', function () {
-          const today = moment().format("YYYY-MM-DD");
-          const startInput = document.getElementById("emailTempParticipationStartDate");
-          const endInput   = document.getElementById("emailTempParticipationEndDate");
-          if (startInput) startInput.value = today;
-          if (endInput)   endInput.value   = today;
-        });
-      </script>
-      
-      <script>
-        const courseClockElem = document.getElementById('course-clock');
-        const courseTimezone = courseClockElem ? courseClockElem.getAttribute('data-course-timezone') : 'UTC';
-        const today = moment().tz(courseTimezone);
-        const endDate = today.format('YYYY-MM-DD');
-        const startDate = today.clone().subtract(7, 'days').format('YYYY-MM-DD');
-        const pi = document.getElementById("participationStartDate");
-          if (pi) pi.value = startDate;
-
-          const pe = document.getElementById("participationEndDate");
-          if (pe) pe.value = endDate;
-      </script>
-      
-      
-      <script>
-        const btnToday = document.getElementById("btn-today");
-        if (btnToday) {
-          btnToday.addEventListener("click", () => {
-            const today = moment().format("YYYY-MM-DD");
-            document.getElementById("emailTempParticipationStartDate").value = today;
-            document.getElementById("emailTempParticipationEndDate").value   = today;
-          });
-        }
-
-        const btnLastWeek = document.getElementById("btn-last-week");
-        if (btnLastWeek) {
-          btnLastWeek.addEventListener("click", () => {
-            const today     = moment();
-            const endDate   = today.format("YYYY-MM-DD");
-            const startDate = today.clone().subtract(7, 'days').format("YYYY-MM-DD");
-            document.getElementById("emailTempParticipationStartDate").value = startDate;
-            document.getElementById("emailTempParticipationEndDate").value   = endDate;
-          });
-        }
-        const btnLastMonth = document.getElementById("btn-last-month");
-        if(btnLastMonth) {
-          btnLastMonth.addEventListener("click", () => {
-            const today     = moment();
-            const endDate   = today.format("YYYY-MM-DD");
-            const startDate = today.clone().subtract(30, 'days').format("YYYY-MM-DD");
-            document.getElementById("emailTempParticipationStartDate").value = startDate;
-            document.getElementById("emailTempParticipationEndDate").value   = endDate;
-          });
-        }
-        const btnAll = document.getElementById("btn-all");
-        if(btnAll) {
-          btnAll.addEventListener("click", () => {
-          const today     = moment();
-          const endDate   = today.format("YYYY-MM-DD");
-          const startDate = today.clone().subtract(360, 'days').format("YYYY-MM-DD");
-          document.getElementById("emailTempParticipationStartDate").value = startDate;
-          document.getElementById("emailTempParticipationEndDate").value   = endDate;
-        });
-        }
-      </script>
+      {% include "blocks/export-form-script.html" %}
 
 
       <script type="text/javascript">
@@ -1885,36 +1619,6 @@ function getTempSelectedLists() {
 </script>
 
 
-    <script>
-      document.getElementById("btn-today").addEventListener("click", function() {
-        const today = moment().format("YYYY-MM-DD");
-        document.getElementById("emailParticipationStartDate").value = today;
-        document.getElementById("emailParticipationEndDate").value = today;
-      });
-      document.getElementById("btn-last-week").addEventListener("click", function() {
-        const today = moment();
-        const endDate = today.format("YYYY-MM-DD");
-        const startDate = today.clone().subtract(7, 'days').format("YYYY-MM-DD");
-        document.getElementById("emailParticipationStartDate").value = startDate;
-        document.getElementById("emailParticipationEndDate").value = endDate;
-      });
-      
-      document.getElementById("btn-last-month").addEventListener("click", function() {
-        const today = moment();
-        const endDate = today.format("YYYY-MM-DD");
-        const startDate = today.clone().subtract(30, 'days').format("YYYY-MM-DD");
-        document.getElementById("emailParticipationStartDate").value = startDate;
-        document.getElementById("emailParticipationEndDate").value = endDate;
-      });
-      
-      document.getElementById("btn-all").addEventListener("click", function() {
-        const today = moment();
-        const endDate = today.format("YYYY-MM-DD");
-        const startDate = today.clone().subtract(360, 'days').format("YYYY-MM-DD");
-        document.getElementById("emailParticipationStartDate").value = startDate;
-        document.getElementById("emailParticipationEndDate").value = endDate;
-      });
-    </script>
 
       <script type="text/javascript">
         window.onload = () => {

@@ -1,5 +1,4 @@
 import logging
-from collections import defaultdict
 
 logger = logging.getLogger(__name__)
 import datetime
@@ -10,6 +9,7 @@ from io import StringIO
 import json 
 import pandas as pd
 import io
+import threading
 
 from django.shortcuts import (
     get_object_or_404,
@@ -45,7 +45,6 @@ from . import participation_forms
 from . import lecture_calendar
 from . import sandbox_guard
 from . import participation_export
-from . import participation_rules
 from . import participation_standing
 from . import participation_summary
 from . import participation_presets
@@ -62,7 +61,6 @@ from .forms import (
 from .decorators import chosen_course_required
 from peer_home.views import HomeViews
 from .base import CourseBase, CoursePermissions
-from django.core.mail import EmailMessage
 from itertools import groupby
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
@@ -92,6 +90,22 @@ class _FormulaSafeCSVWriter:
 
 def _csv_writer(target):
     return _FormulaSafeCSVWriter(target)
+
+
+def _deliver_later(message, **log_extra):
+    """Send an email on a background thread.
+
+    Building the export needs the database and happens in the request; only
+    the hand-off to the mail server, which can take many seconds or time out,
+    is moved off it. A failure is logged, since no page is waiting to hear it.
+    """
+    def send():
+        try:
+            message.send()
+        except Exception:
+            eventLogger.exception("Participation export delivery failed", extra=log_extra)
+
+    threading.Thread(target=send, name="agora-export-email", daemon=True).start()
 
 
 def _broadcast_list_config(course, color_config, sender_pk):
@@ -647,6 +661,49 @@ class CourseViews:
         return response
 
     @staticmethod
+    def _export_request(data):
+        """``(kind, start_date, end_date, lists)`` from a request's fields,
+        or an ``HttpResponse`` saying what was wrong with them.
+
+        Shared by download and email, so the two always mean the same report.
+        No dates means every lecture so far.
+        """
+        start_date_str = (data.get("start_date") or "").strip()
+        end_date_str = (data.get("end_date") or "").strip()
+        start_date = end_date = None
+        if start_date_str and end_date_str:
+            try:
+                start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+                end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
+            except ValueError:
+                return HttpResponse(
+                    "Invalid date format. Must be YYYY-MM-DD.", status=400
+                )
+            if end_date < start_date:
+                return HttpResponse("End date cannot be before start date.", status=400)
+
+        # ``email_type`` is what the email form used to send.
+        kind = participation_export.resolve_kind(
+            data.get("download_type") or data.get("email_type")
+        )
+        lists = [
+            name.strip() for name in (data.get("lists") or "").split(",")
+            if name.strip() in Course.QUEUE_COLOURS.values()
+        ]
+        return kind, start_date, end_date, lists
+
+    @staticmethod
+    def _export_csv(course, kind, start_date, end_date, lists):
+        buffer = io.StringIO()
+        _csv_writer(buffer).writerows(
+            participation_export.build(
+                course, kind=kind, start_date=start_date, end_date=end_date,
+                lists=lists,
+            )
+        )
+        return buffer.getvalue()
+
+    @staticmethod
     @login_required
     @chosen_course_required
     def export_participation_data_custom(request, cid):
@@ -660,63 +717,44 @@ class CourseViews:
         course = Course.objects.get(id=cid)
         CoursePermissions.require_instructor(request.user, course.id)
 
-        start_date_str = request.GET.get("start_date")
-        end_date_str = request.GET.get("end_date")
-        start_date = end_date = None
-        if start_date_str and end_date_str:
-            try:
-                start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
-                end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
-            except ValueError:
-                return HttpResponse(
-                    "Invalid date format. Must be YYYY-MM-DD.", status=400
-                )
-            if end_date < start_date:
-                return HttpResponse("End date cannot be before start date.", status=400)
-
-        kind = participation_export.resolve_kind(request.GET.get("download_type"))
-        lists = [
-            name for name in request.GET.get("lists", "").split(",") if name.strip()
-        ]
+        parsed = CourseViews._export_request(request.GET)
+        if isinstance(parsed, HttpResponse):
+            return parsed
+        kind, start_date, end_date, lists = parsed
         course_tz = pytz.timezone(course.course_timezone)
 
-        response = HttpResponse(content_type="text/csv")
+        response = HttpResponse(
+            CourseViews._export_csv(course, kind, start_date, end_date, lists),
+            content_type="text/csv",
+        )
         response["Content-Disposition"] = (
             f'attachment; filename="{participation_export.filename(course, kind, course_tz)}"'
         )
-        writer = _csv_writer(response)
-        writer.writerows(
-            participation_export.build(
-                course, kind=kind, start_date=start_date, end_date=end_date,
-                lists=lists,
-            )
-        )
         return response
 
+    @staticmethod
     @login_required
     @chosen_course_required
     @require_POST
     def export_participation_data_email(request, cid):
-        """
-        Generates and emails a participation data CSV. Can produce two types of reports:
-        - 'all' (default): Full report with all metrics per session.
-        - 'points_only': Simplified report with only 'Points Gained' per session.
+        """Email one of the same three reports the download offers.
+
+        The report is built here, so a bad request or an empty course is
+        answered at once; the email itself is handed to the mail server in
+        the background (see ``_deliver_later``), so a slow mail server never
+        holds the instructor's page.
         """
         course = Course.objects.get(id=cid)
         CoursePermissions.require_instructor(request.user, course.id)
 
         # Only deliver identifiable student data to an active staff address in this course.
-        start_date_str = request.POST.get("start_date")
-        end_date_str = request.POST.get("end_date")
         recipient_email = request.POST.get("email", "").strip()
-        email_type = request.POST.get("email_type", "all")
-
         if not recipient_email:
-            return HttpResponse("No email address provided.", status=400)
+            return HttpResponse("Enter an email address to send the export to.", status=400)
         try:
             validate_email(recipient_email)
         except ValidationError:
-            return HttpResponse("Invalid email address.", status=400)
+            return HttpResponse(f"{recipient_email} isn't a valid email address.", status=400)
         allowed_recipients = set(
             CourseMember.objects.filter(
                 course=course,
@@ -731,139 +769,33 @@ class CourseViews:
         allowed_recipients = {address.casefold() for address in allowed_recipients}
         if recipient_email.casefold() not in allowed_recipients:
             return HttpResponse(
-                "Exports may only be sent to an active staff address for this course.",
+                "Exports can only be emailed to the address of an instructor or TA "
+                "in this course. Use your own course address, or download the file.",
                 status=403,
             )
-        if email_type not in {"all", "points_only"}:
-            return HttpResponse("Invalid export type.", status=400)
-        
-        # ... (Date parsing remains the same) ...
-        start_date, end_date = None, None
-        if start_date_str and end_date_str:
-            try:
-                start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
-                end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
-                if end_date < start_date:
-                    return HttpResponse("End date cannot be before start date.", status=400)
-            except ValueError:
-                return HttpResponse("Invalid date format. Must be YYYY-MM-DD.", status=400)
 
+        parsed = CourseViews._export_request(request.POST)
+        if isinstance(parsed, HttpResponse):
+            return parsed
+        kind, start_date, end_date, lists = parsed
         course_tz = pytz.timezone(course.course_timezone)
-        export_time_filename = now().astimezone(course_tz).strftime("%Y-%m-%d_%H-%M-%S")
-        
-        # --- Create CSV in memory ---
-        csv_buffer = io.StringIO()
-        writer = _csv_writer(csv_buffer)
-        
-        writer.writerow([f"Exported on: {now().astimezone(course_tz).strftime('%Y-%m-%d %H:%M:%S %Z')}"])
-        writer.writerow([])
 
-        all_sessions = CourseSession.objects.filter(course=course, is_template=False)
-        if start_date and end_date:
-            all_sessions = all_sessions.filter(session_date__gte=start_date, session_date__lte=end_date)
-        all_sessions = all_sessions.order_by("id")
-        session_list = list(all_sessions)
-        
-        students = CourseMember.objects.filter(course_id=cid, role='student', active=True).order_by("user__last_name", "user__first_name")
-
-        # --- Optimization: Pre-fetch participation data ---
-        # Fetch all participations for the relevant students and sessions in one go
-        all_participations = CourseParticipation.objects.filter(
-            participant__in=students,
-            session__in=session_list,
-            count_in_calculations=True
+        email_message = EmailMessage(
+            subject=f"{participation_export.TITLES[kind]}: {course.displayname}",
+            body=f"The {participation_export.TITLES[kind].lower()} you asked for from Agora is attached.",
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[recipient_email],
         )
-
-        # Group participations by (student_id, session_id)
-        participation_map = defaultdict(list)
-        for cp in all_participations:
-            participation_map[(cp.participant_id, cp.session_id)].append(cp)
-
-        # --- Generate Headers (Conditional) ---
-        headers = ["Student name", "Student ID"]
-        for sess in session_list:
-            session_label = f"Session on {sess.session_date.strftime('%Y-%m-%d')}"
-            if sess.start_time_pst and sess.end_time_pst:
-                session_label += f" ({sess.start_time_pst.strftime('%H:%M')} - {sess.end_time_pst.strftime('%H:%M')})"
-            
-            if email_type == "all":
-                selected_lists = [
-                    item
-                    for item in request.POST.get("lists", "green,blue,red,yellow").split(",")
-                    if item in {"green", "blue", "red", "yellow"}
-                ]
-                headers.extend([
-                    f"{session_label} - Hand Raises",
-                    f"{session_label} - Times Spoken",
-                    f"{session_label} - Bonus Points"
-                ])
-                for lst in selected_lists:
-                    headers.append(f"{session_label} - {lst.strip()} Spoken")
-            
-            headers.append(f"{session_label} - Points Gained")
-        writer.writerow(headers)
-
-        # --- Generate Rows (Conditional) ---
-        for student in students:
-            row = [student.get_user_fullname(), student.get_user_id()]
-            for sess in session_list:
-                # Use the pre-fetched map instead of querying the DB
-                cparts_in_session = participation_map.get((student.id, sess.id), [])
-                
-                total_points = sum(cp.participation_points_gained + (cp.bonus_points or 0) for cp in cparts_in_session)
-                
-                if email_type == "all":
-                    session_times_spoken = sum(1 for cp in cparts_in_session if cp.spoke_upon_participation)
-                    session_hand_raises = max(
-                        0,
-                        sum((cp.participation_points_gained or 0) for cp in cparts_in_session)
-                        - (session_times_spoken
-                           * participation_rules.for_course(course).speak_bonus),
-                    )
-                    session_bonus_points = sum((cp.bonus_points or 0) for cp in cparts_in_session)
-                    
-                    row.extend([session_hand_raises, session_times_spoken, session_bonus_points])
-                    
-                    color_spoke_counts = {"green": 0, "blue": 0, "red": 0, "yellow": 0}
-                    color_map = {1: "green", 2: "blue", 3: "red", 4: "yellow"}
-                    for cp in cparts_in_session:
-                        if cp.spoke_upon_participation:
-                            color = color_map.get(cp.participation_list)
-                            if color:
-                                color_spoke_counts[color] += 1
-                    
-                    for lst in selected_lists:
-                        spoke_count = color_spoke_counts.get(lst.strip(), 0)
-                        row.append(str(spoke_count) if spoke_count > 0 else "--")
-                
-                row.append(str(total_points))
-            writer.writerow(row)
-            
-        # --- Send Email ---
-        csv_data = csv_buffer.getvalue()
-        csv_buffer.close()
-
-        filename_prefix = "Full_Participation" if email_type == "all" else "Points_Only_Participation"
-        filename = f"{filename_prefix}_{course.displayname}_{export_time_filename}.csv"
-        
-        try:
-            email_message = EmailMessage(
-                subject=f"Participation Data Export: {course.displayname}",
-                body="Please find the requested participation data attached.",
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                to=[recipient_email]
-            )
-            email_message.attach(filename, csv_data, "text/csv")
-            email_message.send()
-        except Exception:
-            eventLogger.exception(
-                "Participation export delivery failed",
-                extra={"course_id": course.id, "requester_id": request.user.id},
-            )
-            return HttpResponse("Error sending email. Please contact support.", status=500)
-
-        return HttpResponse("Email sent successfully!")
-
+        email_message.attach(
+            participation_export.filename(course, kind, course_tz),
+            CourseViews._export_csv(course, kind, start_date, end_date, lists),
+            "text/csv",
+        )
+        _deliver_later(email_message, course_id=course.id, requester_id=request.user.id)
+        return HttpResponse(
+            f"Sending the {participation_export.TITLES[kind].lower()} to {recipient_email}. "
+            "It should arrive within a few minutes."
+        )
 
     @staticmethod
     @login_required

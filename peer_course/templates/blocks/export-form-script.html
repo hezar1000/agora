@@ -1,0 +1,205 @@
+<script>
+// The participation export form (blocks/export-form.html).
+(function () {
+  const modal = document.getElementById("emailTempCSvModal");
+  if (!modal) return;
+
+  const courseId = "{{ course.id }}";
+  const csrfToken = "{{ csrf_token }}";
+  const courseTimezone = "{{ course.course_timezone|escapejs }}" || "UTC";
+  const startInput = document.getElementById("emailTempParticipationStartDate");
+  const endInput = document.getElementById("emailTempParticipationEndDate");
+  const datesSection = document.getElementById("export-dates");
+  const listsSection = document.getElementById("export-lists");
+  const selectAllLink = document.getElementById("select-all-link");
+  const listBoxes = () => Array.from(modal.querySelectorAll(".temp-list-checkbox"));
+
+  // Open or closed, for the end-of-lecture reload (onSessionEnded).
+  window.exportFormOpen = false;
+  modal.addEventListener("show.bs.modal", () => { window.exportFormOpen = true; });
+  modal.addEventListener("hidden.bs.modal", () => { window.exportFormOpen = false; });
+
+  const kind = () => modal.querySelector('input[name="export-kind"]:checked').value;
+
+  // Dates in the course's time zone, not the browser's, so "Today" is the
+  // lecture's day wherever the instructor is.
+  const rangeButtons = Array.from(modal.querySelectorAll("[data-export-range]"));
+
+  // The dates a preset stands for: [start, end], empty for every lecture.
+  function rangeDates(range) {
+    if (range === "all") return ["", ""];
+    const today = moment().tz(courseTimezone);
+    const end = today.format("YYYY-MM-DD");
+    const start = range === "today"
+      ? end
+      : today.clone().subtract(Number(range), "days").format("YYYY-MM-DD");
+    return [start, end];
+  }
+
+  // Highlight the preset the dates match; none once they are edited by hand.
+  function markRange() {
+    rangeButtons.forEach(button => {
+      const [start, end] = rangeDates(button.dataset.exportRange);
+      const on = startInput.value === start && endInput.value === end;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", on);
+    });
+  }
+
+  function setRange(range) {
+    [startInput.value, endInput.value] = rangeDates(range);
+    markRange();
+  }
+  startInput.addEventListener("input", markRange);
+  endInput.addEventListener("input", markRange);
+
+  // Grades always cover the whole course; the lists only shape the full record.
+  function showSections() {
+    datesSection.hidden = kind() === "grades";
+    listsSection.hidden = kind() !== "full";
+  }
+
+  // Only the lists the console shows now; a hidden list's block is hidden.
+  function showVisibleLists() {
+    modal.querySelectorAll(".export-lists label[data-colour]").forEach(label => {
+      const block = document.getElementById("color-block-" + label.dataset.colour);
+      const shown = !block || block.style.display !== "none";
+      label.hidden = !shown;
+      label.querySelector("input").checked = shown;
+    });
+    updateSelectAll();
+  }
+
+  function visibleListBoxes() {
+    return listBoxes().filter(box => !box.closest("label").hidden);
+  }
+
+  function updateSelectAll() {
+    const boxes = visibleListBoxes();
+    selectAllLink.textContent = boxes.length && boxes.every(box => box.checked) ? "Deselect all" : "Select all";
+  }
+
+  selectAllLink.addEventListener("click", event => {
+    event.preventDefault();
+    const check = selectAllLink.textContent === "Select all";
+    visibleListBoxes().forEach(box => { box.checked = check; });
+    updateSelectAll();
+  });
+  listBoxes().forEach(box => box.addEventListener("change", updateSelectAll));
+  modal.querySelectorAll('input[name="export-kind"]').forEach(radio => radio.addEventListener("change", showSections));
+  rangeButtons.forEach(button =>
+    button.addEventListener("click", () => setRange(button.dataset.exportRange)));
+
+  modal.addEventListener("show.bs.modal", () => {
+    setRange("today");
+    showVisibleLists();
+    showSections();
+  });
+
+  // The request's fields, or null after saying what is wrong.
+  function exportFields() {
+    const fields = { download_type: kind() };
+    if (kind() !== "grades") {
+      const start = startInput.value;
+      const end = endInput.value;
+      if (Boolean(start) !== Boolean(end)) {
+        notify("Choose both dates, or leave both empty for every lecture.", "error");
+        return null;
+      }
+      if (start && end < start) {
+        notify("The end date is before the start date.", "error");
+        return null;
+      }
+      if (start) {
+        fields.start_date = start;
+        fields.end_date = end;
+      }
+    }
+    if (kind() === "full") {
+      fields.lists = visibleListBoxes().filter(box => box.checked).map(box => box.value).join(",");
+    }
+    return fields;
+  }
+
+  async function failureText(response) {
+    const text = (await response.text()).trim();
+    // A short plain-text reason from the export views; anything else (an
+    // error page) is not worth showing as is.
+    return text && text.length < 300 && !text.startsWith("<")
+      ? text
+      : "The export didn't work. Please try again.";
+  }
+
+  function busy(button, on) {
+    button.disabled = on;
+  }
+
+  // Fetched rather than opened in a tab, so a refusal is shown here instead
+  // of on a blank page.
+  async function download() {
+    const fields = exportFields();
+    if (!fields) return;
+    const button = document.getElementById("export-download");
+    busy(button, true);
+    try {
+      const response = await fetch(
+        `/course/${courseId}/export_participation_data_custom/?` + new URLSearchParams(fields),
+        { credentials: "same-origin" });
+      if (!response.ok) {
+        notify(await failureText(response), "error");
+        return;
+      }
+      const disposition = response.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = match ? match[1] : "participation.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      notify("The export couldn't be downloaded. Check your connection and try again.", "error");
+    } finally {
+      busy(button, false);
+    }
+  }
+
+  async function email() {
+    const fields = exportFields();
+    if (!fields) return;
+    const address = document.getElementById("tempExportEmail").value.trim();
+    if (!address) {
+      notify("Enter the email address to send the export to.", "error");
+      return;
+    }
+    fields.email = address;
+    const button = document.getElementById("export-email");
+    busy(button, true);
+    try {
+      const response = await fetch(`/course/${courseId}/export_participation_data_email/`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          "X-CSRFToken": csrfToken,
+        },
+        body: new URLSearchParams(fields),
+      });
+      if (!response.ok) {
+        notify(await failureText(response), "error");
+        return;
+      }
+      notify(await response.text());
+    } catch (error) {
+      notify("The export couldn't be sent. Check your connection and try again.", "error");
+    } finally {
+      busy(button, false);
+    }
+  }
+
+  document.getElementById("export-download").addEventListener("click", download);
+  document.getElementById("export-email").addEventListener("click", email);
+})();
+</script>

@@ -18,7 +18,9 @@ from peer_course.models import (
 )
 
 
-class ReportTests(TestCase):
+class ReportFixtures(TestCase):
+    """A course with four lectures, a holiday, a weekly pattern and a student."""
+
     def setUp(self):
         self.course = Course.objects.create(
             displayname="Export", browsable=False, archived=False,
@@ -74,6 +76,8 @@ class ReportTests(TestCase):
         index = rows.index(header)
         return next(row for row in rows[index + 1:] if row and row[0] == name)
 
+
+class ReportTests(ReportFixtures):
     # -- what goes in the gradebook ---------------------------------------
 
     def test_the_grades_report_carries_the_marks(self):
@@ -195,3 +199,104 @@ class ReportTests(TestCase):
         csv.writer(buffer).writerows(rows)
         parsed = list(csv.reader(io.StringIO(buffer.getvalue())))
         self.assertEqual(parsed[0][0], rows[0][0])
+
+
+class ReportScopeTests(ReportFixtures):
+    """Which lectures and lists a report covers."""
+
+    def test_the_full_record_breaks_out_the_lists_chosen_by_colour(self):
+        # Spoke once in red (list 3), never in green (list 1). Choosing only
+        # red used to report green's calls under red's name.
+        self.raise_hand(self.student, self.lectures[1], times=1, spoke=1)
+        from peer_course.participation_testing import record_contributions
+        record_contributions(self.student, self.lectures[2], 1, spoke=1, participation_list=3)
+
+        rows = self.rows(export.FULL, lists=["red"])
+        header = self.header_of(rows)
+        row = self.row_for(rows, "Keen Student")
+        red = self.course.queue_labels()[3]
+        second = export.lecture_label(self.lectures[1])
+        third = export.lecture_label(self.lectures[2])
+
+        self.assertEqual(row[header.index(f"{second} — spoke in {red}")], 0)
+        self.assertEqual(row[header.index(f"{third} — spoke in {red}")], 1)
+        self.assertFalse(any("spoke in green" in column.lower() for column in header))
+
+    def test_the_grades_report_covers_every_lecture_whatever_the_dates(self):
+        for lecture in self.lectures[1:]:
+            self.raise_hand(self.student, lecture, times=3)
+        last = self.lectures[-1].session_date
+
+        rows = self.rows(export.GRADES, start_date=last, end_date=last)
+        header = self.header_of(rows)
+
+        self.assertEqual(self.row_for(rows, "Keen Student")[header.index("Lectures attended")], 3)
+        self.assertIn(["Marks cover every lecture so far."], rows)
+
+
+class EmailedExportTests(ReportFixtures):
+    """Email sends the same report the download gives, to course staff only."""
+
+    def setUp(self):
+        super().setUp()
+        self.instructor = CourseMember.objects.create(
+            course=self.course, role="instructor",
+            user=User.objects.create_user(
+                "teacher", first_name="Tea", last_name="Cher", email="teacher@example.edu",
+            ),
+        )
+        self.raise_hand(self.student, self.lectures[1], times=2)
+
+    def _request(self, method, **data):
+        from importlib import import_module
+        from django.conf import settings
+        from django.test import RequestFactory
+
+        factory = RequestFactory()
+        path = f"/course/{self.course.id}/export/"
+        request = factory.post(path, data) if method == "post" else factory.get(path, data)
+        request.user = self.instructor.user
+        request.session = import_module(settings.SESSION_ENGINE).SessionStore()
+        request.session["course_id"] = self.course.id
+        return request
+
+    def _email(self, **data):
+        from unittest import mock
+        from peer_course import views
+
+        with mock.patch.object(views, "_deliver_later", lambda message, **_: message.send()):
+            return views.CourseViews.export_participation_data_email(
+                self._request("post", **data), self.course.id
+            )
+
+    def test_the_email_carries_the_same_file_as_the_download(self):
+        from django.core import mail
+        from peer_course.views import CourseViews
+
+        response = self._email(email="teacher@example.edu", download_type="lectures")
+        download = CourseViews.export_participation_data_custom(
+            self._request("get", download_type="lectures"), self.course.id
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        _name, attached, _type = mail.outbox[0].attachments[0]
+        # The preamble's export time may tick over a minute; compare the table.
+        self.assertEqual(
+            attached.splitlines()[2:], download.content.decode().splitlines()[2:]
+        )
+
+    def test_the_old_email_types_still_resolve(self):
+        from django.core import mail
+
+        self._email(email="teacher@example.edu", email_type="points_only")
+        self.assertIn("Participation grades", mail.outbox[0].subject)
+
+    def test_an_address_outside_the_course_staff_is_refused_with_the_reason(self):
+        from django.core import mail
+
+        response = self._email(email="someone@example.com")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("instructor or TA", response.content.decode())
+        self.assertEqual(mail.outbox, [])

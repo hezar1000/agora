@@ -1,0 +1,127 @@
+{% comment %}
+  The participation export: pick a report, the lectures it covers and, for
+  the full record, which lists to break out; then download it or email it.
+  Download and email build the same file (participation_export.build).
+  Opened by End Lecture when the course asks for it. Script:
+  blocks/export-form-script.html.
+{% endcomment %}
+<div class="modal fade" id="emailTempCSvModal" tabindex="-1" aria-labelledby="emailTempCSVModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 class="modal-title" id="emailTempCSVModalLabel">Email &amp; Download CSV Export</h4>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body export-form">
+        <p class="export-form__label" id="export-kind-label">What would you like?</p>
+        <div class="export-choices" role="radiogroup" aria-labelledby="export-kind-label">
+          <label class="export-choice">
+            <input type="radio" name="export-kind" value="grades" checked>
+            <span>
+              <span class="export-choice__title">Participation grades</span>
+              <span class="export-choice__hint">One row per student, ready for the gradebook. Always covers every lecture so far.</span>
+            </span>
+          </label>
+          <label class="export-choice">
+            <input type="radio" name="export-kind" value="lectures">
+            <span>
+              <span class="export-choice__title">Hands raised by lecture</span>
+              <span class="export-choice__hint">One column per lecture, to see how a grade was reached.</span>
+            </span>
+          </label>
+          <label class="export-choice">
+            <input type="radio" name="export-kind" value="full">
+            <span>
+              <span class="export-choice__title">Everything recorded</span>
+              <span class="export-choice__hint">Raises, speaking and points per lecture, for settling a query.</span>
+            </span>
+          </label>
+        </div>
+
+        <div id="export-dates" hidden>
+          <p class="export-form__label">Lectures</p>
+          <div class="btn-group btn-group-sm export-presets" role="group" aria-label="Date range">
+            <button type="button" class="btn btn-outline-secondary" data-export-range="today">Today</button>
+            <button type="button" class="btn btn-outline-secondary" data-export-range="7">Last 7 days</button>
+            <button type="button" class="btn btn-outline-secondary" data-export-range="30">Last 30 days</button>
+            <button type="button" class="btn btn-outline-secondary" data-export-range="all">All lectures</button>
+          </div>
+          <div class="export-dates">
+            <div>
+              <label for="emailTempParticipationStartDate">From</label>
+              <input type="date" class="form-control" id="emailTempParticipationStartDate">
+            </div>
+            <div>
+              <label for="emailTempParticipationEndDate">To</label>
+              <input type="date" class="form-control" id="emailTempParticipationEndDate">
+            </div>
+          </div>
+          <p class="form-text mb-0">Leave both dates empty for every lecture so far.</p>
+        </div>
+
+        <div id="export-lists" hidden>
+          <div class="export-form__row">
+            <p class="export-form__label">Lists to break out</p>
+            <a id="select-all-link" href="#" role="button">Select all</a>
+          </div>
+          <div class="export-lists">
+            <label data-colour="green"><input type="checkbox" class="temp-list-checkbox" value="green" checked> {{ queue_labels.1 }}</label>
+            <label data-colour="blue"><input type="checkbox" class="temp-list-checkbox" value="blue" checked> {{ queue_labels.2 }}</label>
+            <label data-colour="red"><input type="checkbox" class="temp-list-checkbox" value="red" checked> {{ queue_labels.3 }}</label>
+            <label data-colour="yellow"><input type="checkbox" class="temp-list-checkbox" value="yellow" checked> {{ queue_labels.4 }}</label>
+          </div>
+          <p class="form-text mb-0">Adds a "times spoken" column per lecture for each list chosen.</p>
+        </div>
+
+        <hr>
+        <button type="button" class="btn btn-primary" id="export-download">
+          <span class="bi bi-download" aria-hidden="true"></span> Download CSV
+        </button>
+
+        <label for="tempExportEmail" class="export-form__label export-form__label--spaced">Or email it</label>
+        <div class="input-group">
+          <input type="email" class="form-control" id="tempExportEmail" value="{{ request.user.email }}" autocomplete="email">
+          <button type="button" class="btn btn-outline-primary" id="export-email">
+            <span class="bi bi-envelope" aria-hidden="true"></span> Email CSV
+          </button>
+        </div>
+        <p class="form-text mb-0">Exports can only be emailed to an instructor's or TA's address in this course.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        {% if "temp" in course.displayname|lower %}
+          <button type="button" class="btn btn-danger" onclick="window.submitAccountLogout()">
+            Close and Delete Session
+          </button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .export-form__label { margin: 0 0 .4rem; font-weight: 600; }
+  .export-form__label--spaced { display: block; margin-top: 1rem; }
+  .export-form__row { display: flex; justify-content: space-between; align-items: baseline; }
+  .export-choices { display: grid; gap: 8px; margin-bottom: 1rem; }
+  .export-choice {
+    display: flex; gap: .65rem; align-items: flex-start; margin: 0; cursor: pointer;
+    padding: 10px 12px; border: 1px solid var(--agora-border-strong); border-radius: var(--agora-radius);
+  }
+  .export-choice:has(input:checked) { border-color: var(--agora-accent); background: var(--agora-accent-soft); }
+  .export-choice input { margin-top: .3rem; }
+  .export-choice__title { display: block; font-weight: 600; }
+  .export-choice__hint { display: block; font-size: 12px; color: var(--agora-text-2); margin-top: 2px; }
+  #export-dates, #export-lists { margin-bottom: 1rem; }
+  .export-presets { flex-wrap: wrap; margin-bottom: .6rem; }
+  /* The chosen range, marked like the chosen report above it. */
+  .export-presets .btn.active {
+    z-index: 1; font-weight: 600;
+    color: var(--agora-accent-text); background: var(--agora-accent-soft); border-color: var(--agora-accent);
+  }
+  .export-dates { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .export-dates label { font-size: .85rem; color: var(--agora-text-2); margin-bottom: .2rem; }
+  .export-lists { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
+  .export-lists label { display: inline-flex; gap: .35rem; align-items: center; }
+  .export-form [hidden] { display: none !important; }
+</style>

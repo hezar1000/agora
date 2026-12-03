@@ -1368,7 +1368,7 @@ function getTempSelectedLists() {
       <div class="col-12 col-md-4 lecture-panel-col"><div class="lecture-panel lecture-panel--hands">
           <div class="lecture-panel__head">
             <h3>Hands up</h3>
-            <button class="btn btn-secondary btn-sm" onclick="count_hands_up('false');" title="Refresh the queue" aria-label="Refresh the queue"><span
+            <button class="btn btn-secondary btn-sm" onclick="count_hands_up('false');" title="Refresh the queue" aria-label="Refresh the queue" data-hint><span
                 class="bi bi-arrow-clockwise"></span></button>
           </div>
           <h5 id="status"></h5>
@@ -2282,6 +2282,11 @@ function getTempSelectedLists() {
           count_already_spoken();
           lecture_status();
           $('[data-bs-toggle="tooltip"]').tooltip();
+          // Icon-only controls name what they do as soon as the pointer
+          // is on them (their title becomes the tooltip).
+          document.querySelectorAll('[data-hint]').forEach(function (el) {
+            bootstrap.Tooltip.getOrCreateInstance(el, { trigger: 'hover' });
+          });
         });
       </script>
 

@@ -47,57 +47,64 @@
   gap: 1rem;
   align-items: start;
 }
-/* As the console narrows: the four lists fold into two rows of two first,
-   and only then does the called-on student go underneath. Both are
-   measured on the console itself (named "console"), so dropping the panel
-   cannot widen the lists back into one row.
-     >= 876px  one row of four, panel beside
-     >= 696px  two rows of two, panel beside (440px of lists + 16 + 240)
-     <  696px  two rows of two, panel underneath */
+/* The lists and the called-on student share one row (#list-row): the
+   student's panel sits right after the last list shown, so with two lists
+   it is beside Blue rather than across the screen, and with all four it is
+   at the far right. The "everything" row is below both, full width. As the
+   console narrows:
+     >= 1092px  one row: the lists, then the panel
+     >= 696px   two rows of two lists, the panel beside them on the right
+     <  696px   two rows of two, the panel underneath
+   Everything is measured on the console itself (named "console"); the row
+   of lists has no width of its own, since it changes with how many are
+   shown. */
 .agora-console { container: console / inline-size; }
-@container console (min-width: 696px) {
-  #hand-controls { grid-template-columns: minmax(0, 1fr) 240px; }
-}
+#hand-controls { --called-w: 240px; }
 @container console (min-width: 1000px) {
-  #hand-controls { grid-template-columns: minmax(0, 1fr) 280px; }
+  #hand-controls { --called-w: 280px; }
 }
 #hand-controls #control-buttons {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: .75rem;
-  container-type: inline-size;
 }
-/* The "everything" row below the lists always takes its own row. */
-#control-buttons > div { flex: 1 1 0; min-width: 0; }
-/* Each list keeps its own slot -- a quarter of the row, or half when they
-   pair up below -- whether or not the others are shown. When cards grew
-   to fill the row, hiding one widened the rest, "Enable Green" fitted on
-   one line instead of two, and the whole console changed height every
-   time a list was shown or hidden. */
-#control-buttons > div:not(#color-block-black) {
-  flex: 0 0 calc((100% - 3 * .75rem) / 4);
+#control-buttons > div { min-width: 0; }
+/* Under 696px: two lists a row, the panel across the bottom. */
+#list-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  align-items: start;
 }
-/* Four in a row, a list's name may or may not fit beside "Enable" -- at
-   some widths "Enable Yellow" wraps where "Enable Red" does not -- so the
-   row stood a line taller only while the longest name was shown. Every
-   enable button there holds two lines (a one-line label sits centred),
-   so showing or hiding a list never changes the row's height. The content
-   box is sized, so this holds whatever padding the button has. */
-@container (min-width: 796px) {
-  #control-buttons > div:not(#color-block-black) > [id^="enable"] {
+#list-row > #instructor-notification { grid-column: 1 / -1; }
+/* 696px up: two rows of two, the panel on the right beside both. */
+@container console (min-width: 696px) {
+  #list-row { grid-template-columns: repeat(2, minmax(0, 1fr)) var(--called-w); }
+  #list-row > #instructor-notification { grid-column: 3; grid-row: 1 / span 2; }
+}
+/* 1092px up: one row. Each list keeps its own slot -- a quarter of what the
+   panel leaves -- whether or not the others are shown, and the panel
+   follows the last one. When cards grew to fill the row, hiding one
+   widened the rest, "Enable Green" fitted on one line instead of two, and
+   the whole console changed height every time a list was shown or hidden.
+   Four in a row only once each card is about 190px wide: enough for enable
+   with rename and hide beside it. */
+@container console (min-width: 1092px) {
+  #list-row { display: flex; flex-wrap: nowrap; }
+  #list-row > div:not(#instructor-notification) {
+    flex: 0 0 calc((100% - var(--called-w) - 4 * .75rem) / 4);
+  }
+  #list-row > #instructor-notification { flex: 0 0 var(--called-w); }
+  /* A list's name may or may not fit beside "Enable" -- at some widths
+     "Enable Yellow" wraps where "Enable Red" does not -- so the row stood a
+     line taller only while the longest name was shown. Every enable button
+     here holds two lines (a one-line label sits centred), so showing or
+     hiding a list never changes the row's height. The content box is
+     sized, so this holds whatever padding the button has. */
+  #list-row > div:not(#instructor-notification) > [id^="enable"] {
     box-sizing: content-box;
     min-height: 2lh;
   }
-}
-@container console (max-width: 875px) {
-  #control-buttons > div:not(#color-block-black) { flex-basis: calc(50% - .375rem); }
-}
-/* Four in a row only once each card is about 190px wide: enough for enable
-   with rename and hide beside it. Narrower than that, enable was squeezed
-   to a sliver ("Enab Gree"), so the lists stay two rows of two. Measured on
-   the row of lists itself, which wrapping does not change. */
-@container (max-width: 795px) {
-  #control-buttons > div:not(#color-block-black) { flex-basis: calc(50% - .375rem); }
 }
 
 #color-block-green,
@@ -161,47 +168,45 @@
    they take a row each. Rename and hide stay beside enable either way, as
    slim buttons the height of the enable button, so the list's own controls
    sit together at the top of its card. */
-#control-buttons > div:not(#color-block-black) {
+#list-row > div:not(#instructor-notification) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
   grid-template-areas:
     "enable enable rename hide"
     "next   next   clear  clear";
 }
-@container console (min-width: 876px) {
-  /* Four in a row (796px and up, above) but still under 215px a card. */
-  @container (min-width: 796px) and (max-width: 899px) {
-    #control-buttons > div:not(#color-block-black) {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      grid-template-areas:
-        "enable rename hide"
-        "next   next   next"
-        "clear  clear  clear";
-    }
-    #control-buttons > div:not(#color-block-black) > .clickable-icon-bg {
-      width: 32px;
-      height: auto;
-      margin-left: 0 !important; /* the hide icon carries an inline margin */
-    }
-  }
-}
-@container (max-width: 439px) {
-  #control-buttons > div:not(#color-block-black) {
+/* Four in a row but still under 215px a card: a console of 1092-1195px. */
+@container console (min-width: 1092px) and (max-width: 1195px) {
+  #list-row > div:not(#instructor-notification) {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
       "enable rename hide"
       "next   next   next"
       "clear  clear  clear";
   }
-  #control-buttons > div:not(#color-block-black) > .clickable-icon-bg {
+  #list-row > div:not(#instructor-notification) > .clickable-icon-bg {
+    width: 32px;
+    height: auto;
+    margin-left: 0 !important; /* the hide icon carries an inline margin */
+  }
+}
+/* Two in a row on a phone: under 440px of console. */
+@container console (max-width: 439px) {
+  #list-row > div:not(#instructor-notification) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "enable rename hide"
+      "next   next   next"
+      "clear  clear  clear";
+  }
+  #list-row > div:not(#instructor-notification) > .clickable-icon-bg {
     width: 32px;
     height: auto;
     margin-left: 0 !important; /* the hide icon carries an inline margin */
   }
 }
 
-/* The "everything" row spans the grid. */
+/* The "everything" row: below the lists and the called-on panel, full width. */
 #control-buttons > #color-block-black {
-  flex-basis: 100%;
   /* Enable all, clear all, disable all and the lists-shown menu: one row
      of four, or two rows of two -- never three and one. */
   display: grid;
@@ -213,7 +218,7 @@
   border: 1px solid var(--agora-border);
   border-radius: var(--agora-radius-lg);
 }
-@container (min-width: 480px) {
+@container console (min-width: 480px) {
   #control-buttons > #color-block-black { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
 }
 #color-block-black > .btn { min-height: 40px; font-size: .875rem; }

@@ -197,7 +197,11 @@ function applyListConfig(data) {
     const blockEl = document.getElementById("color-block-" + color);
     if (blockEl) blockEl.style.display = isHidden ? "none" : "";
     const handEl = document.getElementById("hand_" + color);
-    if (handEl) handEl.style.display = isHidden ? "none" : "";
+    if (handEl) {
+      handEl.style.display = isHidden ? "none" : "";
+      // Hiding a list clears its hands (the server just did).
+      if (isHidden && typeof paintList === "function" && typeof handIsUp === "function" && handIsUp(color)) paintList(color, !handEl.disabled, false);
+    }
     updateAllButtonLabels(color);
     const dropdownLink = document.querySelector(`.dropdown-menu a[onclick*="'${color}'"]`);
     if (dropdownLink) dropdownLink.parentElement.classList.toggle('list-is-visible', !isHidden);
@@ -273,6 +277,8 @@ function toggleHideList(color) {
             blockEl.style.display = newHiddenStatus ? "none" : "";
           }
           markListShown(color, !newHiddenStatus);
+          // Hiding cleared the list's hands: redraw the queue.
+          if (newHiddenStatus && typeof count_hands_up === "function") count_hands_up("false");
         },
         error: function(err) {
           // Refused (a running poll offers this list) or failed: the list
@@ -668,8 +674,23 @@ function getTempSelectedLists() {
           if (message_board) message_board.location.reload();
           break;
 
+        case 'clear-hands':
+          // An instructor cleared these lists: every hand in them is down.
+          if (is_student) {
+            if (value && Array.isArray(value.lists) && typeof paintList === "function") {
+              value.lists.forEach(color => {
+                const hand = document.getElementById("hand_" + color);
+                if (hand && handIsUp(color)) paintList(color, !hand.disabled, false);
+              });
+            } else if (typeof update === "function") { update(); }
+          }
+          else if (typeof count_hands_up === "function") { count_hands_up("false"); }
+          break;
+
         case 'list-config':
           if (value && typeof applyListConfig === "function") applyListConfig(value);
+          // A hidden list's hands were cleared: staff redraw their queues.
+          if (!is_student && typeof count_hands_up === "function") count_hands_up("false");
           break;
 
         case 'start-poll':

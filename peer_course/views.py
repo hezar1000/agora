@@ -1367,6 +1367,12 @@ class CourseViews:
 
         course.color_config = json.dumps(color_config)
         course.save()
+        if hidden_bool:
+            # A hidden list's raised hands are cleared, as its Clear button
+            # does: no student is left waiting in a list nobody can see.
+            position = {colour: pos for pos, colour in Course.QUEUE_COLOURS.items()}[color]
+            HomeViews._lower_students(course, [position])
+        # Student pages lower the hidden list's hand when this arrives.
         _broadcast_list_config(course, color_config, request.user.pk)
 
         return JsonResponse({"status": "ok", "color": color, "hidden": hidden_bool})

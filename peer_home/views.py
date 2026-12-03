@@ -1063,7 +1063,12 @@ class HomeViews:
             coursemember.time_spoken = timezone.now()
             coursemember.save()
             HomeViews._lower_students(course, list_ids)
-            HomeViews._broadcast(course.id, "clear-hands", request.user.pk)
+            # Which lists were cleared, so each student page lowers those
+            # hands at once and staff pages redraw their queues.
+            HomeViews._broadcast(
+                course.id, "clear-hands", request.user.pk,
+                value={"lists": [Course.QUEUE_COLOURS[lid] for lid in list_ids]},
+            )
 
         return HttpResponse(done_message)
 

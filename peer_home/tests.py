@@ -870,6 +870,13 @@ class ListToggleCarriesStateTests(TestCase):
             [("disable-hand", {"lists": {"green": True, "blue": True, "red": False, "yellow": True}})],
         )
 
+    def test_clearing_says_which_lists_were_cleared(self):
+        self.assertEqual(self.post("home:clear_all_red"), [("clear-hands", {"lists": ["red"]})])
+        self.assertEqual(
+            self.post("home:clear_all_lists"),
+            [("clear-hands", {"lists": ["green", "blue", "red", "yellow"]})],
+        )
+
     def test_a_list_is_open_while_any_instructor_has_it_on(self):
         other = User.objects.create_user("toggle-instructor-2", password="pw")
         CourseMember.objects.create(course=self.course, user=other, role="instructor", hand_up_list_4=True)
@@ -912,6 +919,25 @@ class ListSetupReachesOpenPagesTests(TestCase):
             self.post("peer_course:rename_color", {"color": "blue", "new_name": "Questions"}),
             [("list-config", {"hidden_yellow": True, "blue": "Questions"})],
         )
+
+    def test_hiding_a_list_clears_its_raised_hands_only(self):
+        student = CourseMember.objects.create(
+            course=self.course, user=User.objects.create_user("setup-student"),
+            role="student", hand_up_list_3=True, hand_up_list_2=True,
+        )
+        self.post("peer_course:hide_list", {"color": "red", "hidden": "true"})
+        student.refresh_from_db()
+        self.assertFalse(student.hand_up_list_3)
+        self.assertTrue(student.hand_up_list_2)
+
+    def test_showing_a_list_leaves_hands_alone(self):
+        student = CourseMember.objects.create(
+            course=self.course, user=User.objects.create_user("setup-student-2"),
+            role="student", hand_up_list_3=True,
+        )
+        self.post("peer_course:hide_list", {"color": "red", "hidden": "false"})
+        student.refresh_from_db()
+        self.assertTrue(student.hand_up_list_3)
 
     def test_a_refused_hide_sends_nothing(self):
         layer = _ValueRecordingLayer()

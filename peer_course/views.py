@@ -20,6 +20,8 @@ from django.shortcuts import (
 )
 from django.contrib import messages
 from django.conf import settings
+from django.urls import reverse
+from django.template.loader import render_to_string
 from django.core.mail import EmailMessage
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -30,7 +32,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.messages import get_messages
 from django.http import JsonResponse, HttpResponseNotAllowed, HttpResponse
 from django.db import models
-from django.db.models import Sum
+
 from django.utils import timezone
 from django.utils.timezone import now, make_aware
 from peer_home.wrappers import render
@@ -408,9 +410,44 @@ class CourseViews:
         return render(request, "course-list-users.html", render_dict)
     
     @staticmethod
-    @login_required
-    def user_view(request, cid, uid):
-        "View a participant's Agora activity in one authorized course."
+    def _member_identity(viewer, member):
+        """Who this record belongs to, for the top of their record page.
+
+        The photo is offered only to someone the photo endpoint will serve
+        (the person themselves, or an instructor in one of their courses); a
+        TA, who can read the record but not load the photo, gets initials
+        instead of a broken image.
+        """
+        from peer_account.views import _can_manage_user
+
+        user = member.user
+        name = member.get_user_fullname().strip() or user.username
+        registered = " ".join(
+            part for part in ((user.first_name or "").strip(), (user.last_name or "").strip()) if part
+        )
+        profile = getattr(user, "profile", None)
+        photo_url = ""
+        if profile is not None and profile.photo and _can_manage_user(viewer, user):
+            photo_url = reverse("account:protected_photo", kwargs={"uid": user.id})
+        initials = "".join(word[0] for word in name.split()[:2]).upper() or "?"
+        return {
+            "name": name,
+            # Shown beside the preferred name when it differs, so staff can
+            # match the record to the registrar's roster.
+            "registered_name": registered if registered and registered != name else "",
+            "user_id": member.get_user_id(),
+            "email": user.email,
+            "role": {"ta": "TA"}.get(member.role, member.role.capitalize()),
+            "photo_url": photo_url,
+            "initials": initials,
+        }
+
+    @staticmethod
+    def _record_member(request, cid, uid):
+        """``(course, member, viewing_self)`` for a record page, or 404/403.
+
+        A student reads their own record; anyone else must be course staff.
+        """
         course = get_object_or_404(Course, id=cid)
         coursemember = get_object_or_404(
             CourseMember.objects.select_related("user", "user__profile"),
@@ -421,17 +458,35 @@ class CourseViews:
         viewing_self = request.user.id == coursemember.user_id
         if not viewing_self:
             CoursePermissions.require_course_staff(request.user, cid)
-        participations = CourseParticipation.objects.filter(
-            participant=coursemember,
-            count_in_calculations=True,
-        ).select_related("session")
-        hand_raises = HandRaise.objects.filter(
-            member=coursemember,
-        ).select_related("session")
-        totals = participations.aggregate(
-            points=Sum("participation_points_gained"),
-            bonus=Sum("bonus_points"),
+        return course, coursemember, viewing_self
+
+    #: Rows of the recorded hand raises sent at a time.
+    HAND_RAISE_PAGE = 50
+
+    @staticmethod
+    def _recorded_hand_raises(member):
+        """The queryset behind a record's "Recorded hand raises", newest first,
+        with the name of its time field.
+
+        ``HandRaise`` is the log of every hand that went up. Records from
+        before it existed have only ``CourseParticipation`` rows, which are
+        shown instead when there is no log at all.
+        """
+        raises = HandRaise.objects.filter(member=member)
+        if raises.exists():
+            return raises.select_related("session"), "raised_at"
+        return (
+            CourseParticipation.objects.filter(
+                participant=member, count_in_calculations=True,
+            ).select_related("session"),
+            "time_participated",
         )
+
+    @staticmethod
+    @login_required
+    def user_view(request, cid, uid):
+        "View a participant's Agora activity in one authorized course."
+        course, coursemember, viewing_self = CourseViews._record_member(request, cid, uid)
         standing = (
             participation_standing.standing_for(course, coursemember)
             if course.show_participation_grade
@@ -460,13 +515,11 @@ class CourseViews:
             {
                 "course": course,
                 "coursemember": coursemember,
-                "participations": participations.order_by("-time_participated")[:200],
-                "hand_raises": hand_raises.order_by("-raised_at")[:200],
-                "total_points": (totals["points"] or 0) + (totals["bonus"] or 0),
-                "times_spoken": hand_raises.filter(
-                    resolution=HandRaise.Resolution.SPOKE
-                ).count(),
-                "record_count": hand_raises.count(),
+                "identity": CourseViews._member_identity(request.user, coursemember),
+                # The rows themselves load when the section is opened, a page
+                # at a time (user_hand_raises): a term of hand raises is long,
+                # and most visits never open it.
+                "record_count": CourseViews._recorded_hand_raises(coursemember)[0].count(),
                 "session_grades": session_grades,
                 "standing": standing,
                 # Staff see where the arithmetic stands today; students see
@@ -474,6 +527,50 @@ class CourseViews:
                 "is_staff_view": not viewing_self,
             },
         )
+
+    @staticmethod
+    @login_required
+    def user_hand_raises(request, cid, uid):
+        """One page of a record's "Recorded hand raises", as table rows.
+
+        Newest first, ``HAND_RAISE_PAGE`` at a time. ``before`` is the cursor
+        the previous page returned (its last row's time and id), so each page
+        is an indexed range read however long the record is, and rows added
+        meanwhile never shift a page.
+        """
+        course, coursemember, _viewing_self = CourseViews._record_member(request, cid, uid)
+        rows, field = CourseViews._recorded_hand_raises(coursemember)
+
+        before = request.GET.get("before", "")
+        if before:
+            try:
+                stamp, _, row_id = before.rpartition("|")
+                when = datetime.fromisoformat(stamp)
+                row_id = int(row_id)
+            except ValueError:
+                return HttpResponseBadRequest("Invalid cursor.")
+            rows = rows.filter(
+                models.Q(**{f"{field}__lt": when})
+                | models.Q(**{field: when, "id__lt": row_id})
+            )
+
+        size = CourseViews.HAND_RAISE_PAGE
+        page = list(rows.order_by(f"-{field}", "-id")[: size + 1])
+        more = len(page) > size
+        page = page[:size]
+        next_cursor = (
+            f"{getattr(page[-1], field).isoformat()}|{page[-1].id}" if more else ""
+        )
+        html = render_to_string(
+            "blocks/hand-raise-rows.html",
+            {
+                "rows": page,
+                "is_log": field == "raised_at",
+                "queue_labels": course.queue_labels(),
+            },
+            request=request,
+        )
+        return JsonResponse({"html": html, "next": next_cursor})
 
     @staticmethod
     @login_required

@@ -2,10 +2,35 @@
 {% load queue_names %}
 {% load participation_charts %}
 
+{% block content_class %}app-content--flush{% endblock %}
+
 {% block extra_style %}
 <style>
-  .grade-header { margin-bottom: 24px; }
-  .grade-header h1 { margin-bottom: 4px; }
+  /* As the lecture tab's info box (.lecture-standing). */
+  .student-card {
+    display: flex; align-items: center; gap: 18px; margin-bottom: 24px; padding: 14px 16px;
+    background: var(--agora-surface); border: 1px solid var(--agora-border);
+    border-radius: var(--agora-radius-lg); box-shadow: var(--agora-shadow-sm);
+  }
+  .student-card__photo {
+    flex: none; width: 84px; height: 84px; border-radius: 50%; overflow: hidden;
+    border: 1px solid var(--agora-border); background: var(--agora-surface-sunken);
+  }
+  .student-card__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .student-card__photo--initials {
+    display: grid; place-items: center;
+    font-size: 30px; font-weight: 650; color: var(--agora-text-2); letter-spacing: -.02em;
+  }
+  .student-card__text { min-width: 0; }
+  .student-card__name { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 1.25; }
+  .student-card__registered { margin: 2px 0 0; color: var(--agora-text-3); font-size: 14px; }
+  .student-card__facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 12px 0 0; }
+  .student-card__facts dt { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--agora-text-3); }
+  .student-card__facts dd { margin: 2px 0 0; font-size: 17px; font-weight: 600; color: var(--agora-text); word-break: break-all; }
+  @media (max-width: 575px) {
+    .student-card { flex-direction: column; align-items: flex-start; padding: 16px; }
+    .student-card__photo { width: 80px; height: 80px; }
+  }
   .grade-section { margin-top: 28px; }
   .standing { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-start; margin-top: 8px; }
   .standing__figures { display: flex; flex-direction: column; gap: 14px; flex: 0 0 260px; }
@@ -31,11 +56,51 @@
 {% endblock %}
 
 {% block content %}
-<main class="container" id="main-content">
-  <header class="grade-header">
-    <h1>Participation</h1>
-    <p class="text-muted">{{ course.displayname }} &middot; {{ coursemember.get_user_fullname }}</p>
-  </header>
+<div class="container-fluid" id="main-content">
+ <div class="row">
+  <div class="col-12">
+  {% comment %}
+    The header every course tab has (see #agora-header-with-btn in
+    agora-ui.css): the label line, then the course's name. Below it, whose
+    record this is -- photo (or initials), name, user ID and email -- in the
+    same kind of box as the lecture tab's attendance line. The photo opens
+    full size.
+  {% endcomment %}
+  <div id="agora-header-with-btn">
+    <div>
+      <div class="lecture-eyebrow">
+        <span class="text-3">Participation record</span>
+        {% if identity.role != "Student" %}<span class="chip">{{ identity.role }}</span>{% endif %}
+      </div>
+      <h2>{{ course.displayname }}</h2>
+    </div>
+  </div>
+
+  <section class="student-card" aria-label="Student">
+    {% if identity.photo_url %}
+      <a class="student-card__photo" href="{{ identity.photo_url }}" target="_blank" rel="noopener" title="Open the photo full size">
+        <img src="{{ identity.photo_url }}" alt="Photo of {{ identity.name }}">
+      </a>
+    {% else %}
+      <span class="student-card__photo student-card__photo--initials" aria-hidden="true">{{ identity.initials }}</span>
+    {% endif %}
+    <div class="student-card__text">
+      <h1 class="student-card__name">{{ identity.name }}</h1>
+      {% if identity.registered_name %}
+        <p class="student-card__registered">Registered as {{ identity.registered_name }}</p>
+      {% endif %}
+      <dl class="student-card__facts">
+        <div>
+          <dt>User ID</dt>
+          <dd class="font-monospace">{{ identity.user_id }}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd>{% if identity.email %}<a href="mailto:{{ identity.email }}">{{ identity.email }}</a>{% else %}<span class="text-3">None on file</span>{% endif %}</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
 
   {% if standing %}
     {% comment %}
@@ -206,44 +271,87 @@
     <p class="text-muted">Participation grades are not available for this course.</p>
   {% endif %}
 
-  <details class="grade-section">
-    <summary id="recent-heading">Recorded hand raises (every time your hand went up and came down)</summary>
+  {% comment %}
+    Loaded when opened, a page of rows at a time (user_hand_raises):
+    a term of hand raises can run to thousands of rows, and most visits
+    never open this section.
+  {% endcomment %}
+  <details class="grade-section" id="hand-raise-record"
+           data-url="{% url 'course:user_hand_raises' course.id coursemember.user_id %}">
+    <summary id="recent-heading">Recorded hand raises (every time your hand went up and came down){% if record_count %} <span class="text-muted">&middot; {{ record_count }}</span>{% endif %}</summary>
     <p class="text-muted">
       For the record only. This is not
       the count that is graded: a hand raise is counted above only when the
       instructor called on someone while it was up.
     </p>
-    <div class="table-responsive">
-      <table class="table table-bordered">
-        <thead>
-          <tr><th>Date and time</th><th>Lecture</th><th>List</th><th>Result</th></tr>
-        </thead>
-        <tbody>
-          {% for item in hand_raises %}
-            <tr>
-              <td>{{ item.raised_at }}</td>
-              <td>{% if item.session %}{{ item.session.display_name }}{% else %}&mdash;{% endif %}</td>
-              <td>{{ course.queue_labels|queue_name:item.participation_list }}</td>
-              <td>{% if item.resolution %}{{ item.get_resolution_display }}{% else %}Raised{% endif %}</td>
-            </tr>
-          {% empty %}
-            {% for item in participations %}
-              <tr>
-                <td>{{ item.time_participated }}</td>
-                <td>{% if item.session %}{{ item.session.display_name }}{% else %}&mdash;{% endif %}</td>
-                <td>{{ course.queue_labels|queue_name:item.participation_list }}</td>
-                <td>{% if item.spoke_upon_participation %}Chosen to speak{% else %}Recorded{% endif %}</td>
-              </tr>
-            {% empty %}
-              <tr><td colspan="4">No hand raises recorded yet.</td></tr>
-            {% endfor %}
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    {% if record_count %}
+      <div class="table-responsive">
+        <table class="table table-bordered">
+          <thead>
+            <tr><th>Date and time</th><th>Lecture</th><th>List</th><th>Result</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="hand-raise-status text-muted" role="status" aria-live="polite">Loading&hellip;</p>
+      <button type="button" class="btn btn-outline-secondary btn-sm hand-raise-more" hidden>Show older</button>
+    {% else %}
+      <p>No hand raises recorded yet.</p>
+    {% endif %}
   </details>
-</main>
+  </div>
+ </div>
+</div>
 <script>
+  // "Recorded hand raises": fetch a page when the section first opens, and
+  // another each time "Show older" is pressed.
+  (function () {
+    var section = document.getElementById("hand-raise-record");
+    if (!section) return;
+    var body = section.querySelector("tbody");
+    var status = section.querySelector(".hand-raise-status");
+    var more = section.querySelector(".hand-raise-more");
+    if (!body) return;
+    var next = null, loading = false, started = false;
+
+    function load() {
+      if (loading) return;
+      loading = true;
+      more.disabled = true;
+      status.hidden = false;
+      status.textContent = "Loading\u2026";
+      var url = section.dataset.url + (next ? "?before=" + encodeURIComponent(next) : "");
+      fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (response) {
+          if (!response.ok) throw new Error(response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          body.insertAdjacentHTML("beforeend", data.html);
+          next = data.next || null;
+          more.hidden = !next;
+          status.hidden = true;
+        })
+        .catch(function () {
+          // A failed first page retries when the section is reopened; a
+          // failed later page, with "Show older" again.
+          started = !!body.children.length;
+          status.textContent = started
+            ? "Older hand raises couldn't be loaded. Press \u201cShow older\u201d to try again."
+            : "The hand raises couldn't be loaded. Close and reopen this section to try again.";
+        })
+        .finally(function () {
+          loading = false;
+          more.disabled = false;
+        });
+    }
+
+    section.addEventListener("toggle", function () {
+      if (section.open && !started) { started = true; load(); }
+    });
+    more.addEventListener("click", load);
+  })();
+
   // Hover a bar for its lecture; click it to jump to that lecture's row.
   (function () {
     var tip = document.createElement("div");

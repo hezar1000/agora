@@ -1,0 +1,18 @@
+{% load queue_names %}{% comment %}
+  One page of a record's "Recorded hand raises" (CourseViews.user_hand_raises).
+  ``is_log``: HandRaise rows; otherwise older CourseParticipation rows.
+{% endcomment %}{% for item in rows %}
+<tr>
+  {% if is_log %}
+  <td>{{ item.raised_at }}</td>
+  <td>{% if item.session %}{{ item.session.display_name }}{% else %}&mdash;{% endif %}</td>
+  <td>{{ queue_labels|queue_name:item.participation_list }}</td>
+  <td>{% if item.resolution %}{{ item.get_resolution_display }}{% else %}Raised{% endif %}</td>
+  {% else %}
+  <td>{{ item.time_participated }}</td>
+  <td>{% if item.session %}{{ item.session.display_name }}{% else %}&mdash;{% endif %}</td>
+  <td>{{ queue_labels|queue_name:item.participation_list }}</td>
+  <td>{% if item.spoke_upon_participation %}Chosen to speak{% else %}Recorded{% endif %}</td>
+  {% endif %}
+</tr>
+{% endfor %}

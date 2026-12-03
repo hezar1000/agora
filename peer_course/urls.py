@@ -19,7 +19,8 @@ urlpatterns = [
     re_path(r"^([0-9]+)/update_session_cancel/$", CourseViews.update_session_cancel, name="update_session_cancel"),
     re_path(r"^([0-9]+)/delete_session/$", CourseViews.delete_session, name="delete_session"),
     re_path(r"^([0-9]+)/remove_user/([0-9]+)/$", CourseViews.remove_user),  
-    re_path(r"^([0-9]+)/([0-9]+)/$", CourseViews.user_view),  
+    re_path(r"^([0-9]+)/([0-9]+)/$", CourseViews.user_view),
+    re_path(r"^([0-9]+)/([0-9]+)/hand_raises/$", CourseViews.user_hand_raises, name="user_hand_raises"),  
     re_path(r"^enroll/$", CourseViews.enroll, name="enroll"),  
     # Demonstration classes. `join` is the only one a signed-out person can
     # reach, and it does nothing without a live six-digit code.

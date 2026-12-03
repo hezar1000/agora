@@ -274,6 +274,13 @@ class Poll(models.Model):
         default='iclicker',
         help_text="The type of poll, which determines the default answer options.",
     )
+    #: A screenshot the instructor captured for this poll, shown to students
+    #: between the question and the choices. A file, not part of poll_data:
+    #: embedded in the question's HTML, a full-screen capture ran past the
+    #: sanitizer's length cap and reached students cut off. Served only to
+    #: the course's members (PollViews.screenshot).
+    screenshot = models.ImageField(upload_to="poll_screenshots/", null=True, blank=True)
+
     #: For a poll whose answers are anonymous (dont_save_answer), the running
     #: count per option ({"A": 12, "B": 3}). Who took part is a PollResult
     #: with no answer; what they chose is only ever added here, so no stored

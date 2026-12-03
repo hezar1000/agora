@@ -1,8 +1,16 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block content_class %}app-content--flush{% endblock %}
+
 {% block extra_style %}
 <link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}">
+<style>
+  /* A running poll's screenshot and live chart should fit one screen: the
+     page around them is kept tight. */
+  .polls-page .page-header { margin-bottom: .6rem; }
+  .polls-page .page-header__title { font-size: 1.5rem; }
+</style>
 {% endblock %}
 
 {% block extra_js %}
@@ -59,14 +67,15 @@
     socket.onerror = (err) => { console.error('Polls WebSocket error:', err); };
 </script>
 {% endif %}
-<div class="page page--form">
+<div class="page page--form polls-page">
     <div>
         <div>
             <header class="page-header">
               <div>
-                <div class="page-header__eyebrow"><span class="bi bi-bar-chart" aria-hidden="true"></span> {{ course.displayname }}</div>
+                {% comment %} Just the title: the course is named in the sidebar already,
+                   and every line here pushes a running poll's screenshot and
+                   live chart further down. {% endcomment %}
                 <h1 class="page-header__title">Polls</h1>
-                <p class="page-header__lede">{% if is_instructor or is_ta or request.user.is_superuser %}Write a question, run it live in the lecture, and see the answers come in.{% else %}Answer the question your instructor is running, and look back at past results.{% endif %}</p>
               </div>
             </header>
             <div class="panel p-2 p-md-3">

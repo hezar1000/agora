@@ -4,7 +4,7 @@ import json
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template import loader
 from django.utils import timezone
@@ -202,6 +202,17 @@ def _submit_anonymous_answer(request, course_id, auth_id, poll, answer):
     return JsonResponse({"status": "ok", "answered": True, "anonymous": True})
 
 
+def _polls_home(data, course):
+    """What the instructor's Polls page opens on: saved polls, or the editor."""
+    polls = Poll.getSavedPolls(course.pk)
+    if len(polls) > 0:
+        data['saved_polls'] = polls
+        data['view_saved_polls'] = True
+    else:
+        data['create_poll'] = True
+        data['list_choices'] = _list_choices(course)
+
+
 def _set_lecture_running(course, auth_id, start):
     """Start (``start=True``) or end the course's lecture.
 
@@ -292,6 +303,70 @@ def _set_lecture_running(course, auth_id, start):
 
     _broadcast(course.pk, auth_id, event_key)
     return JsonResponse({"begin": began, "lecture_id": lecture.pk})
+
+
+SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024
+SCREENSHOT_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+
+
+def _read_screenshot(request):
+    """The screenshot uploaded with a poll form, checked; or None.
+
+    Raises ValueError for a file that is too large or not an image.
+    """
+    upload = request.FILES.get("poll-screenshot")
+    if not upload:
+        return None
+    if upload.size > SCREENSHOT_MAX_BYTES:
+        raise ValueError("The screenshot is too large (5 MB at most).")
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        image = Image.open(upload)
+        image.verify()
+        upload.seek(0)
+        image = Image.open(upload)
+        if image.format not in SCREENSHOT_FORMATS:
+            raise ValueError("The screenshot must be a JPEG, PNG or WebP image.")
+        if image.width > 8192 or image.height > 8192:
+            raise ValueError("The screenshot is too large (8192 pixels at most).")
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError):
+        raise ValueError("The screenshot is not a valid image.")
+    finally:
+        upload.seek(0)
+    upload.agora_extension = SCREENSHOT_FORMATS[image.format]
+    return upload
+
+
+def _apply_screenshot(request, poll, course_id):
+    """Attach, keep, copy or remove ``poll``'s screenshot, as the form says.
+
+    A new upload replaces it; "remove-screenshot" clears it; a duplicate
+    names its source in "screenshot-from" and shares that file. Old files
+    are not deleted: earlier runs of the poll still show them.
+
+    A screenshot is the question, in place of written text, so a poll with
+    one keeps no question text.
+    """
+    import uuid as _uuid
+
+    upload = _read_screenshot(request)
+    if upload is not None:
+        poll.screenshot.save(f"{_uuid.uuid4().hex}.{upload.agora_extension}", upload, save=False)
+    elif request.POST.get("remove-screenshot") == "1":
+        poll.screenshot = None
+    elif request.POST.get("screenshot-from"):
+        try:
+            source = _poll_for_course(course_id, int(request.POST["screenshot-from"]))
+        except (TypeError, ValueError, Http404):
+            source = None
+        if source is not None and source.screenshot:
+            poll.screenshot = source.screenshot.name
+    updates = {"screenshot": poll.screenshot.name if poll.screenshot else None}
+    if poll.screenshot:
+        poll.poll_data = None
+        updates["poll_data"] = None
+    Poll.objects.filter(pk=poll.pk).update(**updates)
 
 
 class ListsHidden(Exception):
@@ -385,6 +460,8 @@ def _start_poll_for_course(
             list_colors=source_poll.list_colours_used() or None,
             # An anonymous run counts its answers here, from nothing.
             anonymous_tally={} if source_poll.dont_save_answer else None,
+            # The same screenshot file as the poll it runs.
+            screenshot=source_poll.screenshot.name if source_poll.screenshot else None,
             poll_data=source_poll.safe_poll_data or None,
             start_time=timezone.now(),
         )
@@ -759,6 +836,29 @@ class PollViews:
     @staticmethod
     @login_required
     @require_GET
+    def screenshot(request, poll_id):
+        """A poll's screenshot, for the course's staff and its students.
+
+        Students get it while the poll runs and afterwards where they may see
+        the poll; staff always. Browsers keep it privately for a day, so a
+        room starting a poll asks for it once each.
+        """
+        course, course_member = _selected_course(request)
+        poll = _poll_for_course(course.pk, poll_id)
+        if not poll.screenshot:
+            raise Http404("This poll has no screenshot.")
+        staff = request.user.is_superuser or (
+            course_member is not None and course_member.role in {"instructor", "ta"}
+        )
+        if not staff and not _student_may_view_poll(poll, allow_active=True):
+            raise PermissionDenied("This screenshot is not available.")
+        response = FileResponse(poll.screenshot.open("rb"))
+        response["Cache-Control"] = "private, max-age=86400"
+        return response
+
+    @staticmethod
+    @login_required
+    @require_GET
     def get_poll_results_json(request, poll_id):
         course, course_member = _selected_course(request)
         poll = _poll_for_course(course.pk, poll_id)
@@ -806,14 +906,7 @@ class PollViews:
 
         if request.method == 'POST':
             if 'enable-polling' in request.POST:
-                polls = Poll.getSavedPolls(course_id)
-                if len(polls) > 0:
-                    data['saved_polls'] = polls
-                    data['view_saved_polls'] = True
-                else:
-                    data['create_poll'] = True
-                    data['list_choices'] = _list_choices(course)
-
+                _polls_home(data, course)
                 return render(request, 'instructor-poll.html', data)
             
             elif 'move-hands' in request.POST:
@@ -1015,6 +1108,10 @@ class PollViews:
                 # The lists a participation poll offers; none for other types.
                 poll.list_colors = list_colours or None
                 Poll.objects.filter(pk=poll.pk).update(list_colors=poll.list_colors)
+                try:
+                    _apply_screenshot(request, poll, course_id)
+                except ValueError as exc:
+                    return JsonResponse({"error": str(exc)}, status=400)
 
                 # Back to the saved polls, where the poll just saved is,
                 # rather than to the empty Polling screen.
@@ -1051,6 +1148,7 @@ class PollViews:
                 try:
                     saved_id, title, poll_data, answer, options, no_answers, p_type, poll_enforcement, min_word_count, max_word_count, list_colours = get_poll_input(request)
                     lecture_id = int(request.POST.get('id'))
+                    _read_screenshot(request)  # refuse a bad file before starting
                 except (TypeError, ValueError) as exc:
                     return JsonResponse({"error": str(exc) or "Invalid lecture."}, status=400)
                 try:
@@ -1094,6 +1192,19 @@ class PollViews:
                     return JsonResponse(
                         {"error": "A poll is already running for this lecture."},
                         status=409,
+                    )
+
+                if not saved_id:
+                    # Started straight from the editor: the screenshot goes on
+                    # the poll just created, and on this run of it.
+                    source = running_poll.duplicate_of
+                    _apply_screenshot(request, source, course_id)
+                    running_poll.screenshot = source.screenshot.name if source.screenshot else None
+                    if running_poll.screenshot:
+                        running_poll.poll_data = None
+                    Poll.objects.filter(pk=running_poll.pk).update(
+                        screenshot=running_poll.screenshot or None,
+                        poll_data=running_poll.poll_data,
                     )
 
                 _broadcast(course_id, auth_id, "start-poll", running_poll.pk)
@@ -1150,6 +1261,9 @@ class PollViews:
                     "enforce_one_answer": poll.enforce_one_answer,
                     "min_word_count": poll.min_word_count if poll.poll_type == 'text' else 1,
                     "max_word_count": poll.max_word_count if poll.poll_type == 'text' else 50,
+                    # The editor shows, and keeps unless told otherwise, the
+                    # screenshot of the poll being edited or duplicated.
+                    "screenshot_source_id": poll.pk if poll.screenshot else None,
                 }
                 data['create_poll'] = True
                 data['list_choices'] = _list_choices(
@@ -1186,6 +1300,9 @@ class PollViews:
                     "enforce_one_answer": poll.enforce_one_answer,
                     "min_word_count": poll.min_word_count if poll.poll_type == 'text' else 1,
                     "max_word_count": poll.max_word_count if poll.poll_type == 'text' else 50,
+                    # The editor shows, and keeps unless told otherwise, the
+                    # screenshot of the poll being edited or duplicated.
+                    "screenshot_source_id": poll.pk if poll.screenshot else None,
                 }
 
                 data['create_poll'] = True
@@ -1224,6 +1341,11 @@ class PollViews:
             return JsonResponse(_results_payload(poll, course), safe=False)
 
         else:
+            # Opening the Polls page goes straight to the saved polls (or the
+            # editor, for a course with none yet), rather than a page whose
+            # only button was "Start a New Poll". A running poll shows itself.
+            if not data.get("poll"):
+                _polls_home(data, course)
             return render(request, 'instructor-poll.html', data)
         
     

@@ -1,19 +1,26 @@
 <div id="poll-timeout">
-    <h3>Poll Running</h3>
-
-    <h4 style="text-align: right; font-size: 24px;">Submissions: <span id="submission-counter">0</span></h4>
-
-    <form method="post">
+    {% comment %} One compact row: what is running, how many answered, and Stop.
+       It was three stacked rows (a heading, a 24px count on its own line, and
+       Stop under the question), which pushed the live chart off the screen. {% endcomment %}
+    <form method="post" class="poll-running-bar">
         {% csrf_token %}
-
-        {% if poll.poll_data %}
-        <div id="view-poll-data"></div>
-        {% endif %}
-
-        <fieldset>
-            <button type="submit" class="btn btn-danger" name="stop-poll">Stop Poll</button>
-        </fieldset>
+        <div class="poll-running-bar__status">
+            <h3 class="poll-running-bar__title">Poll running</h3>
+            <span class="poll-running-bar__count">Submissions: <strong id="submission-counter">0</strong></span>
+        </div>
+        <button type="submit" class="btn btn-danger btn-sm" name="stop-poll">Stop Poll</button>
     </form>
+
+    {% if poll.poll_data %}
+    <div id="view-poll-data"></div>
+    {% endif %}
+    {% if poll.screenshot %}
+    <figure class="poll-screenshot poll-screenshot--instructor">
+        <a href="{% url 'home:poll_screenshot' poll.pk %}" target="_blank" rel="noopener" title="Open full size">
+            <img src="{% url 'home:poll_screenshot' poll.pk %}" alt="The question students see">
+        </a>
+    </figure>
+    {% endif %}
 </div>
 
 {{ poll.safe_poll_data | json_script:"poll-data_json" }}

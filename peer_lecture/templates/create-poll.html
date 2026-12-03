@@ -13,13 +13,15 @@
     border-color: var(--agora-accent);
 }
 
-.ql-toolbar .ql-pick-window-button {
-        width: auto !important;
-        padding: 3px 6px !important;
-        vertical-align: middle;
-        font-size: 13px;
-        margin-left: 4px;
-    }
+.poll-screenshot-field { margin-top: .75rem; }
+.poll-screenshot-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+/* polls.css sets every fieldset span to 12px; these buttons keep their size. */
+.poll-screenshot-actions .btn span { font-size: inherit; }
+.poll-screenshot-preview { margin: 0 0 .6rem; width: fit-content; max-width: 100%; border: 1px solid var(--agora-border); border-radius: var(--agora-radius); overflow: hidden; background: var(--agora-surface-2); }
+.poll-screenshot-preview img { display: block; max-width: 100%; max-height: 260px; width: auto; height: auto; }
+/* A screenshot question: the text editor steps aside. */
+.question-is-screenshot .ql-toolbar,
+.question-is-screenshot #poll-editor { display: none; }
 
 </style>
 {% comment %} Inside the instructor poll page, whose shared head (base-lecture.html)
@@ -34,7 +36,7 @@
             crossorigin="anonymous"></script>
 
     <div class="container">
-        <form method="post" onsubmit="return checkCreatePollForm(event)">
+        <form method="post" enctype="multipart/form-data" onsubmit="return checkCreatePollForm(event)">
             {% csrf_token %}
 
             <fieldset>
@@ -55,6 +57,32 @@
                 <legend>Poll Display</legend>
                 <div id="poll-editor"></div>
                 <input type="hidden" id="poll-data" name="poll-data">
+
+                {% comment %} The question is written above, or is a screenshot instead:
+                   choosing a screenshot hides the text editor, and "Use text
+                   instead" brings it back (the text is kept until then). Sent as
+                   a file (see _apply_screenshot), never embedded in the question's
+                   HTML, where a full-screen capture ran past the length cap. {% endcomment %}
+                <div class="poll-screenshot-field">
+                    <figure class="poll-screenshot-preview" id="screenshot-preview"{% if not edit_poll.screenshot_source_id %} hidden{% endif %}>
+                        <img id="screenshot-image" alt="Screenshot students will see"{% if edit_poll.screenshot_source_id %} src="{% url 'home:poll_screenshot' edit_poll.screenshot_source_id %}"{% endif %}>
+                    </figure>
+                    <div class="poll-screenshot-actions">
+                        <button type="button" class="btn btn-primary" id="screenshot-capture">
+                            <span class="bi bi-camera" aria-hidden="true"></span>
+                            <span id="screenshot-capture-label">{% if edit_poll.screenshot_source_id %}Retake screenshot{% else %}Use a screenshot instead{% endif %}</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="screenshot-remove"{% if not edit_poll.screenshot_source_id %} hidden{% endif %}>
+                            <span class="bi bi-fonts" aria-hidden="true"></span> Use text instead
+                        </button>
+                    </div>
+                    <p class="form-text mb-0" id="screenshot-help">{% if edit_poll.screenshot_source_id %}Students see this screenshot as the question, with the options below.{% else %}Show students a window or your screen as the question, instead of writing it.{% endif %}</p>
+                    <input type="file" name="poll-screenshot" id="screenshot-file" accept="image/jpeg,image/png,image/webp" hidden>
+                    <input type="hidden" name="remove-screenshot" id="screenshot-removed" value="0">
+                    {% if edit_poll.screenshot_source_id %}
+                    <input type="hidden" name="screenshot-from" id="screenshot-from" value="{{ edit_poll.screenshot_source_id }}">
+                    {% endif %}
+                </div>
             </fieldset>
 
             <fieldset>
@@ -354,7 +382,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const data = quill.root.innerHTML;
-            document.getElementById('poll-data').value = (data === '<p><br></p>') ? '' : data;
+            const screenshotQuestion = !document.getElementById('screenshot-preview').hidden;
+            document.getElementById('poll-data').value =
+                (screenshotQuestion || data === '<p><br></p>') ? '' : data;
             return true;
         };
 
@@ -381,38 +411,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     'align': []
                 }],
                 ['clean'],
-                ['formula'],
-                ['pick-window-button']
+                ['formula']
             ];
 
-            const BlockEmbed = Quill.import('blots/block/embed');
-            class PickWindowButton extends BlockEmbed {
-                static create() {
-                    let node = super.create();
-                    node.setAttribute('class', 'ql-pick-window-button');
-                    node.setAttribute('type', 'button');
-                    return node;
-                }
-            }
-            PickWindowButton.blotName = 'pick-window-button';
-            PickWindowButton.tagName = 'button';
-            Quill.register(PickWindowButton, true);
             Quill.register('modules/QuillMarkdown', window.QuillMarkdown, true);
             window.quill = new Quill('#poll-editor', {
                 theme: 'snow',
                 placeholder: 'Write the question students will see (optional)',
                 modules: {
                     toolbar: {
-                        container: toolbarOptions,
-                        handlers: {
-                            'pick-window-button': function() {
-                                if (canIRun()) {
-                                    getWindow();
-                                } else {
-                                    agoraAlert("Screen capture is not supported in this browser.", { title: "Not supported" });
-                                }
-                            }
-                        }
+                        container: toolbarOptions
                     },
                     imageResize: {
                         displaySize: true
@@ -439,46 +447,142 @@ document.addEventListener('DOMContentLoaded', function () {
             togglePollMode();
         });
 
-        function canIRun() {
-            return navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia;
+        // ---- Screenshot ----------------------------------------------------
+        //
+        // Capture one frame of a window or screen the instructor picks, show it
+        // here, and send it with the form. The browser stays on this page:
+        // Chrome otherwise jumps to the window being captured, so the editor
+        // was left behind just when the screenshot was taken.
+        // Small and light: students see it about 260px tall (click opens it
+        // full size), so 1280x800 at modest quality is plenty, and a room of
+        // 200 downloads a fraction of what a full-resolution PNG would cost.
+        const SHOT_MAX_WIDTH = 1280;
+        const SHOT_MAX_HEIGHT = 800;
+        const SHOT_QUALITY = 0.72;
+
+        function screenCaptureSupported() {
+            return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
         }
 
-        async function getWindow() {
-            try {
-                const stream = await navigator.mediaDevices.getDisplayMedia({
-                    video: {
-                        mediaSource: 'screen'
-                    },
-                });
-                const track = stream.getVideoTracks()[0];
-                const imageCapture = new ImageCapture(track);
-                const bitmap = await imageCapture.grabFrame();
-                track.stop();
+        async function grabFrame(stream) {
+            const video = document.createElement('video');
+            video.muted = true;
+            video.playsInline = true;
+            video.srcObject = stream;
+            await video.play();
+            if (!video.videoWidth) {
+                await new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true }));
+            }
+            // One painted frame, so the first grab is not black.
+            await new Promise(resolve => (video.requestVideoFrameCallback
+                ? video.requestVideoFrameCallback(() => resolve())
+                : requestAnimationFrame(() => resolve())));
+            const scale = Math.min(1, SHOT_MAX_WIDTH / video.videoWidth, SHOT_MAX_HEIGHT / video.videoHeight);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            video.srcObject = null;
+            // WebP is a third smaller; a browser that cannot encode it hands
+            // back PNG instead, which is larger, so fall back to JPEG.
+            const encode = type => new Promise(resolve => canvas.toBlob(resolve, type, SHOT_QUALITY));
+            let blob = await encode('image/webp');
+            if (!blob || blob.type !== 'image/webp') blob = await encode('image/jpeg');
+            if (!blob) throw new Error('No image');
+            return blob;
+        }
 
-                const dataURL = await createDataURLFromBitmap(bitmap);
-                const imgTag = `<img src="${dataURL}" alt="Screen Capture"/>`;
-                quill.clipboard.dangerouslyPasteHTML(quill.getLength(), imgTag);
+        function questionText() {
+            const text = (window.quill ? quill.getText() : '').trim();
+            const hasImage = window.quill && quill.root.querySelector('img');
+            return text || hasImage;
+        }
+
+        async function captureScreenshot() {
+            const replacing = document.getElementById('screenshot-preview').hidden && questionText();
+            if (replacing) {
+                const ok = await agoraConfirm(
+                    'The screenshot replaces the question you wrote. Your text is kept until you save, so "Use text instead" brings it back.',
+                    { title: 'Use a screenshot instead?', confirmLabel: 'Choose a screen' });
+                if (!ok) return;
+            }
+            if (!screenCaptureSupported()) {
+                agoraAlert("This browser can't capture the screen. Try Chrome, Edge, Firefox or Safari on a computer.", { title: 'Not supported' });
+                return;
+            }
+            const options = { video: true, audio: false, selfBrowserSurface: 'exclude' };
+            let controller = null;
+            if (window.CaptureController) {
+                controller = new CaptureController();
+                options.controller = controller;
+            }
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getDisplayMedia(options);
             } catch (error) {
-                console.error('Error capturing screen:', error);
-                agoraAlert('Failed to capture screen. Please try again.', { title: 'Something went wrong' });
+                if (error && error.name === 'NotAllowedError') return; // cancelled
+                agoraAlert('The screen could not be captured. Please try again.', { title: 'Something went wrong' });
+                return;
+            }
+            // Must follow the capture at once: keep this page in front.
+            if (controller && controller.setFocusBehavior) {
+                try { controller.setFocusBehavior('no-focus-change'); } catch (error) {}
+            }
+            try {
+                const blob = await grabFrame(stream);
+                const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
+                setScreenshot(new File([blob], `screenshot.${extension}`, { type: blob.type }));
+            } catch (error) {
+                agoraAlert('The screen could not be captured. Please try again.', { title: 'Something went wrong' });
+            } finally {
+                stream.getTracks().forEach(track => track.stop());
             }
         }
 
-        function createDataURLFromBitmap(bitmap) {
-            return new Promise((resolve, reject) => {
-                try {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = bitmap.width;
-                    canvas.height = bitmap.height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height);
-                    const dataUrl = canvas.toDataURL('image/jpeg');
-                    resolve(dataUrl);
-                } catch (err) {
-                    reject(err);
-                }
-            });
+        function setScreenshot(file) {
+            const input = document.getElementById('screenshot-file');
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            input.files = transfer.files;
+            const image = document.getElementById('screenshot-image');
+            if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+            image.dataset.objectUrl = URL.createObjectURL(file);
+            image.src = image.dataset.objectUrl;
+            document.getElementById('screenshot-preview').hidden = false;
+            document.getElementById('screenshot-remove').hidden = false;
+            document.getElementById('screenshot-removed').value = '0';
+            document.getElementById('screenshot-capture-label').textContent = 'Retake screenshot';
+            showScreenshotQuestion(true);
         }
+
+        // The question is the screenshot (text editor hidden) or the text.
+        function showScreenshotQuestion(on) {
+            const fieldset = document.getElementById('poll-editor').closest('fieldset');
+            fieldset.classList.toggle('question-is-screenshot', on);
+            document.getElementById('screenshot-help').textContent = on
+                ? 'Students see this screenshot as the question, with the options below.'
+                : 'Show students a window or your screen as the question, instead of writing it.';
+        }
+
+        function removeScreenshot() {
+            const input = document.getElementById('screenshot-file');
+            input.value = '';
+            const image = document.getElementById('screenshot-image');
+            if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+            delete image.dataset.objectUrl;
+            image.removeAttribute('src');
+            document.getElementById('screenshot-preview').hidden = true;
+            document.getElementById('screenshot-remove').hidden = true;
+            document.getElementById('screenshot-removed').value = '1';
+            const from = document.getElementById('screenshot-from');
+            if (from) from.value = '';
+            document.getElementById('screenshot-capture-label').textContent = 'Use a screenshot instead';
+            showScreenshotQuestion(false);
+        }
+
+        document.getElementById('screenshot-capture').addEventListener('click', captureScreenshot);
+        if (!document.getElementById('screenshot-preview').hidden) showScreenshotQuestion(true);
+        document.getElementById('screenshot-remove').addEventListener('click', removeScreenshot);
     </script>
     
     <script>

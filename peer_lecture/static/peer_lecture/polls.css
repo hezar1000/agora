@@ -218,9 +218,29 @@ input:checked + .slider:before { transform: translateX(18px); }
 .poll-chart canvas { margin: 0 !important; }
 .poll-chart__note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 1rem; text-align: center; color: var(--agora-text-2); border: 1px dashed var(--agora-border-strong); border-radius: var(--agora-radius); }
 .poll-chart__note[hidden] { display: none; }
-.poll-anon-note { margin: .5rem 0; padding: .5rem .75rem; font-size: .875rem; color: var(--agora-text-2); background: var(--agora-surface-2); border: 1px solid var(--agora-border); border-radius: var(--agora-radius); }
+.poll-anon-note { margin: .3rem 0; padding: .25rem .6rem; font-size: .8rem; color: var(--agora-text-2); background: var(--agora-surface-2); border: 1px solid var(--agora-border); border-radius: var(--agora-radius); }
 /* The results pages give these containers their own sizes by id; the chart
    box needs its fixed height there too, or the "results appear once" note
    has nothing to fill. */
 #instructor-canvas-container.poll-chart, #student-canvas-container.poll-chart { height: 300px; }
 @media (max-width: 576px) { #instructor-canvas-container.poll-chart, #student-canvas-container.poll-chart { height: 240px; } }
+
+/* A poll's screenshot (Poll.screenshot), between the question and the choices. */
+/* Sized so the screenshot, the choices and Submit fit together in the
+   lecture screen's poll frame (420px) without scrolling; click for full size. */
+.poll-screenshot { margin: .25rem auto .4rem; width: fit-content; max-width: 100%; }
+.poll-screenshot a { display: block; cursor: zoom-in; }
+.poll-screenshot img { display: block; max-width: 100%; max-height: 170px; width: auto; height: auto; margin: 0 auto; border: 1px solid var(--agora-border); border-radius: var(--agora-radius); background: var(--agora-surface-2); }
+/* The instructor's running poll has room to spare: 20% larger than students'. */
+.poll-screenshot--instructor img { max-height: 204px; }
+
+/* The instructor's running poll: status, count and Stop in one row, and
+   little space between it, the screenshot and the live chart. */
+.poll-running-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .4rem; }
+.poll-running-bar__status { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.poll-running-bar__title { font-size: 1rem; font-weight: 650; margin: 0; }
+.poll-running-bar__count { font-size: .9rem; color: var(--agora-text-2); }
+.poll-running-bar__count strong { color: var(--agora-text); font-size: 1rem; }
+.poll-screenshot--instructor { margin: .2rem auto .2rem; }
+#instructor-canvas-container.poll-chart { margin: .25rem auto 0 !important; }
+.poll-views { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .75rem; }

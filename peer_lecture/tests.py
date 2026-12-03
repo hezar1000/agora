@@ -1375,3 +1375,133 @@ class AnonymousPollStorageTests(TransactionTestCase):
                 self.client.post(reverse("home:polling_student"),
                                  {"poll_id": self.poll.pk, "poll-answer": "B"})
         self.assertEqual(list(seen["sensitive"]), ["poll-answer"])
+
+
+def _png_bytes(width=40, height=20):
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), (20, 90, 200)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+class PollScreenshotTests(PollFixtures):
+    """A screenshot the instructor captures goes with the poll to students."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        super().setUp()
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        override = override_settings(MEDIA_ROOT=media)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def upload(self, name="shot.png", content=None):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        return SimpleUploadedFile(name, content or _png_bytes(), content_type="image/png")
+
+    def save_poll(self, **extra):
+        self.select_course(self.instructor)
+        data = {"save-poll": "", "poll-title": "With a picture", "pollMode": "iclicker",
+                "answer-option": ["A", "B"]}
+        data.update(extra)
+        return self.client.post(reverse("home:polling_instructor"), data)
+
+    def test_a_saved_poll_keeps_its_screenshot(self):
+        self.save_poll(**{"poll-screenshot": self.upload()})
+        poll = Poll.objects.get(title="With a picture")
+        self.assertTrue(poll.screenshot)
+        self.assertTrue(poll.screenshot.name.startswith("poll_screenshots/"))
+
+    def test_a_file_that_is_not_an_image_is_refused(self):
+        response = self.save_poll(**{"poll-screenshot": self.upload(content=b"not an image")})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("not a valid image", response.json()["error"])
+
+    def test_removing_clears_it(self):
+        self.save_poll(**{"poll-screenshot": self.upload()})
+        poll = Poll.objects.get(title="With a picture")
+        self.save_poll(**{"saved-poll-id": poll.pk, "remove-screenshot": "1"})
+        poll.refresh_from_db()
+        self.assertFalse(poll.screenshot)
+
+    def test_a_duplicate_shares_the_screenshot(self):
+        self.save_poll(**{"poll-screenshot": self.upload()})
+        source = Poll.objects.get(title="With a picture")
+        self.save_poll(**{"poll-title": "Copy", "screenshot-from": source.pk})
+        self.assertEqual(Poll.objects.get(title="Copy").screenshot.name, source.screenshot.name)
+
+    def test_starting_a_new_poll_takes_the_screenshot_to_students(self):
+        self.select_course(self.instructor)
+        self.client.post(reverse("home:polling_instructor"), {
+            "start-poll": "", "poll-title": "Live picture", "pollMode": "iclicker",
+            "answer-option": ["A", "B"], "id": self.lecture.pk,
+            "poll-screenshot": self.upload(),
+        })
+        running = Poll.objects.get(title="Live picture", lecture=self.lecture)
+        self.assertTrue(running.screenshot)
+        self.assertEqual(running.screenshot.name, running.duplicate_of.screenshot.name)
+        self.select_course(self.student)
+        page = self.client.get(reverse("home:polling_student") + "?start-poll=true").content.decode()
+        url = reverse("home:poll_screenshot", kwargs={"poll_id": running.pk})
+        # The screenshot is the question, above the choices; no written text.
+        self.assertIn(url, page)
+        self.assertNotIn('id="poll-html"', page)
+        self.assertLess(page.index(url), page.index('class="radio-container'))
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_a_screenshot_replaces_the_written_question(self):
+        self.save_poll(**{"poll-screenshot": self.upload(), "poll-data": "<p>Old words</p>"})
+        poll = Poll.objects.get(title="With a picture")
+        self.assertTrue(poll.screenshot)
+        self.assertIsNone(poll.poll_data)
+
+    def test_only_the_course_may_load_it(self):
+        self.save_poll(**{"poll-screenshot": self.upload()})
+        saved = Poll.objects.get(title="With a picture")
+        url = reverse("home:poll_screenshot", kwargs={"poll_id": saved.pk})
+        self.select_course(self.instructor)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("private", response["Cache-Control"])
+        # A student cannot read a saved poll's screenshot before it runs.
+        self.select_course(self.student)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        # Nor can someone outside the course.
+        outsider = User.objects.create_user("outsider-shot", password="pw")
+        self.client.force_login(outsider)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+
+class PollsPageOpensOnSavedPollsTests(PollFixtures):
+    """The Polls page opens on the saved polls, not a "Start a New Poll" page."""
+
+    def test_opening_the_page_lists_the_saved_polls(self):
+        self.select_course(self.instructor)
+        page = self.client.get(reverse("home:polling_instructor")).content.decode()
+        self.assertIn(self.template.title, page)
+        self.assertNotIn('name="enable-polling"', page)
+        self.assertNotIn("<h3>Polling</h3>", page)
+
+    def test_a_course_with_no_saved_polls_opens_the_editor(self):
+        self.template.archived = True
+        self.template.save(update_fields=["archived"])
+        self.select_course(self.instructor)
+        page = self.client.get(reverse("home:polling_instructor")).content.decode()
+        self.assertIn('id="poll-editor"', page)
+
+    def test_a_running_poll_shows_itself(self):
+        self.run_poll()
+        self.select_course(self.instructor)
+        page = self.client.get(reverse("home:polling_instructor")).content.decode()
+        self.assertIn("Poll running", page)
+        self.assertNotIn('name="view-saved-polls"', page)

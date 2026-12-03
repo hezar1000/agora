@@ -49,9 +49,18 @@
         {% if poll %}
         <h3 class="poll-title">{{ poll.title }}</h3>         
 
+        {# The question: a screenshot, or written text. #}
+        {% if poll.screenshot %}
+        <figure class="poll-screenshot">
+            <a href="{% url 'home:poll_screenshot' poll.pk %}" target="_blank" rel="noopener" title="Open full size">
+                <img src="{% url 'home:poll_screenshot' poll.pk %}" alt="The question, as a screenshot from your instructor">
+            </a>
+        </figure>
+        {% else %}
         <div id="poll-html" class="poll-display">
             {{ poll.safe_poll_data|safe }}
         </div>
+        {% endif %}
         {{ poll.answer_options|json_script:"poll-answer-options-json" }}
         {{ poll.list_colours_used|json_script:"poll-list-colours" }}
         {% endif %}

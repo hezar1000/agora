@@ -19,7 +19,8 @@
 
   {# 1) The running poll: on the lecture screen (?start-poll=true) and the Polls page #}
   {% if poll and show_live_poll %}
-    <h3>Polling</h3>
+    {% comment %} No "Polling" heading: the Polls page is titled already, and in the
+       lecture screen's poll frame every line counts. {% endcomment %}
     {% include "view-poll-student.html" %}
   {% endif %}
 
@@ -49,7 +50,40 @@
 </div>
 
 <script>
-  parent.resizeIframe(this.frameElement);
+  // Fit the lecture screen's poll frame to this page. Once, at the end of the
+  // page, was too early: a screenshot question's image had not loaded, so
+  // the frame was sized without it and cut the poll off until choosing an
+  // option re-fitted it. Fit again whenever the content changes size (an
+  // image loading, a status line appearing), and only when it differs, so
+  // fitting cannot set off another fit.
+  (function () {
+    const frame = window.frameElement;
+    if (!frame || !parent || typeof parent.resizeIframe !== 'function') return;
+    let pending = false;
+    function fit() {
+      if (pending) return;
+      pending = true;
+      setTimeout(function () {
+        pending = false;
+        const wanted = document.documentElement.scrollHeight;
+        if (Math.abs(frame.getBoundingClientRect().height - wanted) > 1) parent.resizeIframe(frame);
+      }, 30);
+    }
+    parent.resizeIframe(frame);
+    window.addEventListener('load', fit);
+    // Any image finishing (the screenshot, a picture in the question),
+    // whenever it started: load does not bubble, so listen while it travels
+    // down to the image.
+    document.addEventListener('load', fit, true);
+    // The page's own content, not <body>: the shared styles size body to
+    // the frame, so its box does not change when the poll grows inside it.
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(fit);
+      Array.prototype.forEach.call(document.body.children, function (el) {
+        if (el.tagName !== 'SCRIPT') observer.observe(el);
+      });
+    }
+  })();
 </script>
 
 {% endblock %}

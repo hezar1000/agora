@@ -94,6 +94,13 @@
         <div class="collapsible-content" style="display: none;">
             <div id="poll-container">
             <div id="poll-data" class="poll-data">{{ poll.safe_poll_data|safe }}</div>
+            {% if poll.screenshot %}
+            <figure class="poll-screenshot">
+            <a href="{% url 'home:poll_screenshot' poll.pk %}" target="_blank" rel="noopener" title="Open full size">
+                <img src="{% url 'home:poll_screenshot' poll.pk %}" alt="The question students see" loading="lazy">
+            </a>
+        </figure>
+            {% endif %}
                 <hr style="border-width: 2px;">
                 <div>
                     {% for answer in poll.answer_options %}

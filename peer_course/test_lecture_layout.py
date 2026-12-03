@@ -122,7 +122,7 @@ class PinchToZoomTests(SimpleTestCase):
 
 
 class ConsoleWidthTests(TestCase):
-    """Who gets the whole window and who gets a reading column."""
+    """Everyone gets the whole window; nobody gets a centred column."""
 
     def setUp(self):
         self.course = Course.objects.create(
@@ -157,9 +157,10 @@ class ConsoleWidthTests(TestCase):
     def test_a_ta_running_the_lecture_gets_it_too(self):
         self.assertNotIn("col-md-8 col-lg-8 offset-md-2", self._page_as("ta"))
 
-    def test_a_student_keeps_the_reading_width_column(self):
-        # Nothing on the student's page is three panels wide.
-        self.assertIn("col-md-8 col-lg-8 offset-md-2", self._page_as("student"))
+    def test_a_student_gets_the_whole_window_too(self):
+        # As on their Course tab, so the header sits in the same place on
+        # every tab; the centred column put it somewhere else.
+        self.assertNotIn("col-md-8 col-lg-8 offset-md-2", self._page_as("student"))
 
     def test_the_offset_that_was_never_a_class_is_gone(self):
         # col-sm-offset-2.5: Bootstrap has no fractional offsets.

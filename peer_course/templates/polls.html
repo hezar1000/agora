@@ -108,12 +108,11 @@
 {% comment %}
   Laid out as the lecture page is: its header (the "Lecture" line with the
   Live and Poll running chips, then the course's name) in the same place,
-  the instructor's work across the whole window and a student's in the same
-  centred column as their lecture screen.
+  across the whole window for everyone, as on the Course tab.
 {% endcomment %}
 <div class="container-fluid{% if is_instructor %} agora-instructor{% endif %}">
   <div class="row">
-    <div class="{% if is_instructor or is_ta %}col-12{% else %}col-12 col-sm-10 col-md-8 col-lg-8 offset-md-2 offset-sm-1{% endif %}">
+    <div class="col-12">
       <div id="agora-header-with-btn">
         <div>
           <div class="lecture-eyebrow">

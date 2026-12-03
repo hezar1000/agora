@@ -667,13 +667,13 @@ function toggleColorListVisibility(color, hidden) {
   {% endif %}
   <div class="row">
     {% comment %}
-      Students read down a narrow column. The instructor's console is three
-      panels side by side, and inside this eight-of-twelve cage a 1024pt
-      tablet gave each panel 209px -- narrower than the table inside it, so
-      the queue's colour column was cut off the right-hand edge.
-      (col-sm-offset-2.5 was never a Bootstrap class and did nothing.)
+      Everyone gets the full width, as on the Course and Polls tabs, so the
+      header sits in the same place on all three. Students used to read down
+      a centred eight-of-twelve column; for the instructor's console that
+      cage gave each panel 209px on a 1024pt tablet -- narrower than the
+      table inside it.
     {% endcomment %}
-    <div class="{% if is_instructor or is_ta %}col-12{% else %}col-12 col-sm-10 col-md-8 col-lg-8 offset-md-2 offset-sm-1{% endif %}">
+    <div class="col-12">
       <div id="agora-header-with-btn">
         <div>
           <div class="lecture-eyebrow">

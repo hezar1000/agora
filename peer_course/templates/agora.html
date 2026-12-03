@@ -708,10 +708,17 @@ function getTempSelectedLists() {
     <div class="{% if is_instructor or is_ta %}col-xs-12{% else %}col-xs-12 col-sm-10 col-md-8 col-lg-8 col-md-offset-2 col-sm-offset-1{% endif %}">
       <div id="agora-header-with-btn">
         <div>
-          {% if "temp" not in course.displayname|lower %}
-          <h2>{{ course.displayname }}</h2>
-        {% else %}
+          {% comment %}
+            The retired one-time sessions were named "temp..." and showed
+            their join code here. The test is a substring of the course
+            name, so "Contemporary Art" matched too, and every member's
+            page printed the course's permanent student join code. Only the
+            instructor's page shows it now.
+          {% endcomment %}
+          {% if "temp" in course.displayname|lower and is_instructor %}
           <h2>Student Join: {{ course.stucode }}</h2>
+        {% else %}
+          <h2>{{ course.displayname }}</h2>
         {% endif %}
         </div>
 

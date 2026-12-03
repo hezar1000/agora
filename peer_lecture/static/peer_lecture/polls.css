@@ -225,14 +225,12 @@ input:checked + .slider:before { transform: translateX(18px); }
 #instructor-canvas-container.poll-chart, #student-canvas-container.poll-chart { height: 300px; }
 @media (max-width: 576px) { #instructor-canvas-container.poll-chart, #student-canvas-container.poll-chart { height: 240px; } }
 
-/* A poll's screenshot (Poll.screenshot), between the question and the choices. */
-/* Sized so the screenshot, the choices and Submit fit together in the
-   lecture screen's poll frame (420px) without scrolling; click for full size. */
-.poll-screenshot { margin: .25rem auto .4rem; width: fit-content; max-width: 100%; }
+/* A poll's screenshot (Poll.screenshot), between the question and the choices.
+   As wide as the poll's block, so its text reads at the size it was taken;
+   click for full size. The lecture screen's poll frame grows to fit it. */
+.poll-screenshot { margin: .25rem 0 .4rem; width: 100%; }
 .poll-screenshot a { display: block; cursor: zoom-in; }
-.poll-screenshot img { display: block; max-width: 100%; max-height: 170px; width: auto; height: auto; margin: 0 auto; border: 1px solid var(--agora-border); border-radius: var(--agora-radius); background: var(--agora-surface-2); }
-/* The instructor's running poll has room to spare: 20% larger than students'. */
-.poll-screenshot--instructor img { max-height: 204px; }
+.poll-screenshot img { display: block; width: 100%; height: auto; border: 1px solid var(--agora-border); border-radius: var(--agora-radius); background: var(--agora-surface-2); }
 
 /* The instructor's running poll: status, count and Stop in one row, and
    little space between it, the screenshot and the live chart. */
@@ -241,6 +239,6 @@ input:checked + .slider:before { transform: translateX(18px); }
 .poll-running-bar__title { font-size: 1rem; font-weight: 650; margin: 0; }
 .poll-running-bar__count { font-size: .9rem; color: var(--agora-text-2); }
 .poll-running-bar__count strong { color: var(--agora-text); font-size: 1rem; }
-.poll-screenshot--instructor { margin: .2rem auto .2rem; }
+.poll-screenshot--instructor { margin: .2rem 0 .2rem; }
 #instructor-canvas-container.poll-chart { margin: .25rem auto 0 !important; }
 .poll-views { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .75rem; }

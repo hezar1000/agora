@@ -1,11 +1,19 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'peer_lecture/instructor-results.css' %}">
+<link rel="stylesheet" href="{% static 'peer_lecture/instructor-results.css' %}?v=4">
 {% if results %}
 {{ results|json_script:"poll-results-data" }}
 {% endif %}
 
 <script>
     function closeResults() {
+    // On a student's lecture screen the results sit in the poll frame, which
+    // keeps its height once emptied: a blank gap until the next poll. Hide
+    // the whole poll area there instead; the next poll opens it again.
+    const frame = window.frameElement;
+    if (frame && frame.id === 'poll-inline-iframe' && typeof parent.pollResults === 'function') {
+      parent.pollResults(null);
+      return;
+    }
     const panel = document.getElementById('poll-results-container');
     if (panel) panel.style.display = 'none';
     const instr = document.getElementById('instructor-canvas-container');

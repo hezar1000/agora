@@ -62,9 +62,9 @@ text-align: center;
 
 .results-container span {
   cursor: pointer;
-  line-height: 70px;
-  margin-right: 20px;
-  font-size: 20px;
+  line-height: 1;
+  margin-right: 12px;
+  font-size: 23px;
 }
 
 .results-container span:hover {
@@ -76,7 +76,7 @@ text-align: center;
 
 #poll-results-container {
 position: relative;
-padding: 20px 15px;
+padding: 4px 8px 0;
 }
 
 .results-container {
@@ -95,14 +95,15 @@ width: 100%;
 
 .results-container h3 {
 text-align: center;
-margin-top: 20px;
+margin-top: 0;
+margin-bottom: 4px;
 }
 
 .results-container span.bi-x-circle {
 position: absolute;
-top: 15px;
-right: 15px;
-font-size: 24px;
+top: 4px;
+right: 8px;
+font-size: 23px;
 }
 }
 
@@ -110,7 +111,7 @@ font-size: 24px;
 #student-canvas-container {
   width: 95%;
   height: auto; 
-  margin: 20px auto; 
+  margin: 8px auto; 
 }
 
 /* Text poll results table styling */

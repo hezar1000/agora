@@ -174,7 +174,10 @@ class AuthViews:
         render_dict["user_form"] = u
 
         if u.is_valid():
-            new_user = u.save()
+            # The form's password field holds what was typed. Hash it before
+            # the first save, so the typed password never reaches the
+            # database, its logs or its backups.
+            new_user = u.save(commit=False)
             new_user.set_password(u.cleaned_data["password"])
             new_user.save()
             # Straight into enrolment. A password account cannot reach

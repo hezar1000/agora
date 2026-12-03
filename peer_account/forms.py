@@ -39,10 +39,24 @@ class UserForm(ModelForm):
             raise forms.ValidationError("A user with that username already exists.")
         return data
 
-    def clean_password(self):
-        password = self.cleaned_data["password"]
-        validate_password(password)
-        return password
+    def clean(self):
+        cleaned = super().clean()
+        password = cleaned.get("password")
+        if password:
+            # Checked here, not in clean_password, so the validators can
+            # compare the password with the rest of what was typed: a
+            # password equal to the username used to be accepted.
+            candidate = User(
+                username=cleaned.get("username", ""),
+                email=cleaned.get("email", ""),
+                first_name=cleaned.get("first_name", ""),
+                last_name=cleaned.get("last_name", ""),
+            )
+            try:
+                validate_password(password, user=candidate)
+            except forms.ValidationError as error:
+                self.add_error("password", error)
+        return cleaned
 
 
 class UserEditForm(ModelForm):

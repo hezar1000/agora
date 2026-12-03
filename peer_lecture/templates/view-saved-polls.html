@@ -18,15 +18,17 @@
 
 {% if saved_polls %}
 <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
-    <div id="search" style="width: 70%;">
+    {# Search takes what the sort menu leaves, so the row fills the panel. #}
+    <div id="search" style="flex: 1 1 auto;">
         <input aria-label="Search polls by title..." type="text" class="form-control" id="search-poll" placeholder="Search polls by title...">
     </div>
-    <div id="sort">
+    <div id="sort" style="flex: 0 0 auto; width: 220px;">
         <select aria-label="Sort polls select" id="sort-polls-select" class="form-control">
-            <option value="default" selected disabled>Sort by...</option>
+            <option value="default" disabled>Sort by...</option>
             <option value="alpha-asc">Alphabetical (A-Z)</option>
             <option value="alpha-desc">Alphabetical (Z-A)</option>
-            <option value="date-desc">Most Recently Used</option>
+            {# The order the list arrives in. #}
+            <option value="date-desc" selected>Most Recently Used</option>
             <option value="date-asc">Least Recently Used</option>
         </select>
     </div>

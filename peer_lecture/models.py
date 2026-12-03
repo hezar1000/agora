@@ -370,7 +370,14 @@ class Poll(models.Model):
             archived=False,
         ).annotate(
             most_recent_start_time=models.Max('poll__start_time'),
-        ).order_by('title')
+        ).order_by(
+            # Most recent first, for instructors and students alike: a poll
+            # never run yet (usually one just made) at the top, newest made
+            # first, then the rest by when each last ran -- as the page's
+            # "Most Recently Used" sort orders them.
+            models.F('most_recent_start_time').desc(nulls_first=True),
+            '-poll_id',
+        )
         if is_student:
             polls_orig = polls_orig.filter(is_visible_to_students=True)
         annotated_polls = []

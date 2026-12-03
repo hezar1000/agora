@@ -1000,6 +1000,13 @@ class HomeViews:
         context['is_student'] = coursemember.role in LEARNER_ROLES
         context['is_ta'] = coursemember.role == 'ta'
         context['is_instructor'] = coursemember.is_instructor() or request.user.is_superuser
+        # The header's "Live" and "Poll running" chips, as the lecture page
+        # paints them.
+        lecture = Lecture.currentLecture(course.id)
+        context['lecture'] = lecture
+        context['poll_running'] = bool(
+            lecture and Poll.objects.filter(lecture=lecture, end_time__isnull=True).exists()
+        )
 
         return render(request, 'polls.html', context)
 

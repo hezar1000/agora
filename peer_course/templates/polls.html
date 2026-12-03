@@ -4,12 +4,14 @@
 {% block content_class %}app-content--flush{% endblock %}
 
 {% block extra_style %}
-<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}">
+{# The lecture page's styles: its header, chips and columns. #}
+<link rel="stylesheet" href="{% static 'css/course-view-redesign.css' %}?v=21">
 <style>
-  /* A running poll's screenshot and live chart should fit one screen: the
-     page around them is kept tight. */
-  .polls-page .page-header { margin-bottom: .6rem; }
-  .polls-page .page-header__title { font-size: 1.5rem; }
+  /* The polls sit in one panel like the lecture page's, below the header. */
+  .polls-panel { padding: .75rem 1rem; height: auto; }
+  /* As tall as the polls inside it (iFrameResize sets it). The lecture
+     page's panels stretch their frame to fill them instead. */
+  .polls-panel iframe { display: block; border: 0; flex: none; }
 </style>
 {% endblock %}
 
@@ -28,7 +30,28 @@
         obj.style.height = obj.contentWindow.document.documentElement.scrollHeight + 'px';
     }
 
+    // The header's chips, from the same status check the lecture page uses.
+    // A poll's start and stop messages are not sent back to whoever started
+    // or stopped it, and that is usually this page: its frame reloads on
+    // every Start and Stop, so the chips are checked whenever it loads, and
+    // when the tab comes back into view.
+    function refreshChips() {
+        fetch('/check_status/', { credentials: 'same-origin' })
+            .then(r => r.ok ? r.json() : Promise.reject(r.status))
+            .then(data => {
+                const live = document.getElementById('lecture-live-chip');
+                const poll = document.getElementById('poll-running-chip');
+                if (live) live.hidden = !data.lecture_running;
+                if (poll) poll.hidden = !(data.session_active && data.poll_active);
+            })
+            .catch(() => {});
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshChips();
+    });
+
     function iframeLoaded() {
+        refreshChips();
         if (is_instructor) {
             poll_board = document.getElementById('polling-instructor').contentWindow;
         } else {
@@ -43,15 +66,30 @@
     const url = `${ws_scheme}://${window.location.host}/ws/{{ course.id }}/`;
     var socket = new WebSocket(url);
 
+    // The header's chips follow the lecture and its poll, as on the lecture page.
+    function setChip(id, on) {
+        const chip = document.getElementById(id);
+        if (chip) chip.hidden = !on;
+    }
+
     socket.onmessage = (e) => {
         let message = JSON.parse(e.data);
         let key = message.key;
         switch(key) {
             case 'start-poll':
+                setChip('poll-running-chip', true);
                 if (poll_board) poll_board.location.reload();
                 break;
             case 'stop-poll':
+                setChip('poll-running-chip', false);
                 if (poll_board) poll_board.location.href += '?stop-poll=true';
+                break;
+            case 'begin-lecture':
+                setChip('lecture-live-chip', true);
+                break;
+            case 'end-lecture':
+                setChip('lecture-live-chip', false);
+                setChip('poll-running-chip', false);
                 break;
             case 'poll-updated':
                 // A student answered: refresh the live results now.
@@ -67,38 +105,45 @@
     socket.onerror = (err) => { console.error('Polls WebSocket error:', err); };
 </script>
 {% endif %}
-<div class="page page--form polls-page">
-    <div>
+{% comment %}
+  Laid out as the lecture page is: its header (the "Lecture" line with the
+  Live and Poll running chips, then the course's name) in the same place,
+  the instructor's work across the whole window and a student's in the same
+  centred column as their lecture screen.
+{% endcomment %}
+<div class="container-fluid{% if is_instructor %} agora-instructor{% endif %}">
+  <div class="row">
+    <div class="{% if is_instructor or is_ta %}col-12{% else %}col-12 col-sm-10 col-md-8 col-lg-8 offset-md-2 offset-sm-1{% endif %}">
+      <div id="agora-header-with-btn">
         <div>
-            <header class="page-header">
-              <div>
-                {% comment %} Just the title: the course is named in the sidebar already,
-                   and every line here pushes a running poll's screenshot and
-                   live chart further down. {% endcomment %}
-                <h1 class="page-header__title">Polls</h1>
-              </div>
-            </header>
-            <div class="panel p-2 p-md-3">
-
-            {% if is_instructor or is_ta or request.user.is_superuser%}
-            <div>
-                <iframe id="polling-instructor" scrolling="no" onload="resizeIframe(this); iframeLoaded()"
-                    src="/polling/instructor/" width="100%" frameborder="0"></iframe>
-            </div>
-            <script>
-                iFrameResize({ heightCalculationMethod: 'documentElementOffset' }, '#polling-instructor');
-            </script>
-            {% else %}
-            <div>
-                <iframe id="polling-student" scrolling="no" onload="resizeIframe(this); iframeLoaded()"
-                    src="/polling/student/" width="100%" frameborder="0"></iframe>
-            </div>
-            <script>
-                iFrameResize({ heightCalculationMethod: 'documentElementOffset' }, '#polling-student');
-            </script>
-            {% endif %}
-            </div>
+          <div class="lecture-eyebrow">
+            <span class="text-3">Lecture</span>
+            <span id="lecture-live-chip" class="chip chip--success chip--live"{% if not lecture %} hidden{% endif %}>Live</span>
+            <span id="poll-running-chip" class="chip chip--danger chip--live"{% if not poll_running %} hidden{% endif %}>Poll running</span>
+          </div>
+          {% if "temp" not in course.displayname|lower %}
+          <h2>{{ course.displayname }}</h2>
+          {% else %}
+          <h2>Student Join: {{ course.stucode }}</h2>
+          {% endif %}
         </div>
+      </div>
+      <section class="lecture-panel polls-panel">
+        {% if is_instructor or is_ta or request.user.is_superuser %}
+        <iframe id="polling-instructor" scrolling="no" onload="resizeIframe(this); iframeLoaded()"
+            src="/polling/instructor/" width="100%" frameborder="0" title="Polls"></iframe>
+        <script>
+            iFrameResize({ heightCalculationMethod: 'documentElementOffset' }, '#polling-instructor');
+        </script>
+        {% else %}
+        <iframe id="polling-student" scrolling="no" onload="resizeIframe(this); iframeLoaded()"
+            src="/polling/student/" width="100%" frameborder="0" title="Polls"></iframe>
+        <script>
+            iFrameResize({ heightCalculationMethod: 'documentElementOffset' }, '#polling-student');
+        </script>
+        {% endif %}
+      </section>
     </div>
+  </div>
 </div>
 {% endblock %}

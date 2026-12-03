@@ -1299,3 +1299,41 @@ class PollRunningChipTests(TestCase):
         self.assertLess(
             page.index(">Lecture</span>", start), page.index('id="lecture-live-chip"', start)
         )
+
+
+class PollsPageHeaderTests(PollRunningChipTests):
+    """The Polls page has the lecture page's header: the "Lecture" line with
+    its Live and Poll running chips, then the course's name."""
+
+    def polls_page_for(self, user):
+        self.page_for(user)
+        return self.client.get(reverse("peer_home:polls")).content.decode()
+
+    def tag(self, page, chip_id):
+        import re
+
+        match = re.search(rf'<span id="{chip_id}"[^>]*>', page)
+        return match.group(0) if match else None
+
+    def test_both_roles_see_the_course_and_live_lecture(self):
+        for user in (self.instructor, self.student):
+            with self.subTest(user=user.username):
+                page = self.polls_page_for(user)
+                self.assertIn("<h2>Chip</h2>", page)
+                self.assertNotIn("hidden", self.tag(page, "lecture-live-chip"))
+                self.assertIn("hidden", self.tag(page, "poll-running-chip"))
+
+    def test_the_chips_follow_the_lecture_and_its_poll(self):
+        self.run_poll()
+        self.assertNotIn("hidden", self.tag(self.polls_page_for(self.student), "poll-running-chip"))
+        self.lecture.end_time = self.lecture.start_time
+        self.lecture.save()
+        page = self.polls_page_for(self.student)
+        self.assertIn("hidden", self.tag(page, "lecture-live-chip"))
+        self.assertIn("hidden", self.tag(page, "poll-running-chip"))
+
+
+# Only the Polls page's own tests: the inherited ones run under
+# PollRunningChipTests already.
+for _name in [n for n in dir(PollRunningChipTests) if n.startswith("test_")]:
+    setattr(PollsPageHeaderTests, _name, None)

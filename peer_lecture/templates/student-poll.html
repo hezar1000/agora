@@ -34,7 +34,7 @@
 
   {# 3) Hide the “View Past Poll Results” button when embedded inside Agora #}
   {% if not embedded %}
-    <form method="post" style="margin-top:1rem;">
+    <form method="post" style="margin-top:1rem; margin-bottom:.625rem;">
       {% csrf_token %}
       <button type="submit"
               name="view-saved-polls"

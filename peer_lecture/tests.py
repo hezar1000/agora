@@ -1503,5 +1503,47 @@ class PollsPageOpensOnSavedPollsTests(PollFixtures):
         self.run_poll()
         self.select_course(self.instructor)
         page = self.client.get(reverse("home:polling_instructor")).content.decode()
-        self.assertIn("Poll running", page)
+        # The running poll's row: its submission count and Stop ("Poll
+        # running" itself is the page header's chip).
+        self.assertIn('id="submission-counter"', page)
+        self.assertIn('name="stop-poll"', page)
         self.assertNotIn('name="view-saved-polls"', page)
+
+
+class SavedPollsMostRecentFirstTests(TestCase):
+    """Saved polls, and students' past results, list the most recent first: a
+    poll never run yet (newest made first), then by when each last ran."""
+
+    def setUp(self):
+        self.course = Course.objects.create(
+            displayname="Recent", browsable=False, archived=False, auto_start=False,
+            course_timezone="UTC",
+        )
+        self.lecture = Lecture.objects.create(course=self.course)
+
+    def saved(self, title):
+        return Poll.objects.create(
+            course=self.course, title=title, answer=[], answer_options="[]",
+            dont_save_answer=False,
+        )
+
+    def ran(self, poll, days_ago):
+        Poll.objects.create(
+            course=self.course, lecture=self.lecture, title=poll.title, answer=[],
+            answer_options="[]", dont_save_answer=False, duplicate_of=poll,
+            start_time=timezone.now() - timedelta(days=days_ago),
+            end_time=timezone.now() - timedelta(days=days_ago),
+        )
+
+    def test_the_order(self):
+        old = self.saved("A ran last week")
+        recent = self.saved("Z ran yesterday")
+        never_old = self.saved("M never run, older")
+        never_new = self.saved("B never run, newest")
+        self.ran(old, 7)
+        self.ran(recent, 1)
+        expected = [never_new.title, never_old.title, recent.title, old.title]
+        for is_student in (False, True):
+            with self.subTest(is_student=is_student):
+                titles = [p.title for p in Poll.getSavedPolls(self.course.pk, is_student=is_student)]
+                self.assertEqual(titles, expected)

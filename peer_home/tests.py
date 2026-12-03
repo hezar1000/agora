@@ -874,13 +874,16 @@ class SelectionCostTests(TestCase):
         from django.test.utils import CaptureQueriesContext
         from django.utils import timezone
 
+        # A fixed midday: built from the wall clock, the session ran from ten
+        # minutes before now, which just after midnight UTC was yesterday.
+        fixed = datetime(2026, 9, 15, 18, 0, tzinfo=dt_timezone.utc)
         instructor = User.objects.create_user(f"cost-inst-{hands_up}-{bonus_after_speaking}")
         course = Course.objects.create(
             displayname="Cost", browsable=False, archived=False, auto_start=False,
             course_timezone="UTC", allow_bonus=bonus_after_speaking,
         )
         CourseMember.objects.create(course=course, user=instructor, role="instructor", hand_up=True)
-        now = timezone.now()
+        now = fixed
         session = CourseSession.objects.create(
             course=course, session_date=now.date(),
             start_time_pst=(now - timedelta(minutes=10)).time(),
@@ -908,7 +911,11 @@ class SelectionCostTests(TestCase):
         browser_session = self.client.session
         browser_session["course_id"] = course.pk
         browser_session.save()
-        with CaptureQueriesContext(connection) as queries:
+        with (
+            patch("peer_home.views.timezone.now", return_value=fixed),
+            patch("peer_course.sessions.timezone.now", return_value=fixed),
+            CaptureQueriesContext(connection) as queries,
+        ):
             response = self.client.post(
                 reverse("home:random_student"), {"selection_version": version}
             )
@@ -948,7 +955,8 @@ class ChooseNextMatchesRandomPickTests(TestCase):
         CourseMember.objects.create(
             course=self.course, user=self.instructor, role="instructor", hand_up=True,
         )
-        now = timezone.now()
+        # A fixed midday (see SelectionCostTests): not the wall clock.
+        now = self.fixed = datetime(2026, 9, 15, 18, 0, tzinfo=dt_timezone.utc)
         self.session = CourseSession.objects.create(
             course=self.course, session_date=now.date(),
             start_time_pst=(now - timedelta(minutes=10)).time(),
@@ -1028,6 +1036,8 @@ class ChooseNextMatchesRandomPickTests(TestCase):
             with (
                 patch("peer_home.views.get_channel_layer", return_value=Layer()),
                 patch("peer_home.views.np.random.choice", side_effect=draw),
+                patch("peer_home.views.timezone.now", return_value=self.fixed),
+                patch("peer_course.sessions.timezone.now", return_value=self.fixed),
             ):
                 # The version the page holds: the latest selection so far.
                 version = CourseParticipation.objects.filter(

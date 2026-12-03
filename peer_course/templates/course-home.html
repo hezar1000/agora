@@ -1,37 +1,47 @@
 {% extends "base.html" %}
 
+{% block content_class %}app-content--flush{% endblock %}
+
 {% block content %}
 {% include "blocks/course-admin-style.html" %}
-<div class="page" id="main-content">
-  <header class="page-header">
+{% comment %}
+  Laid out as the Lecture and Polls tabs are: edge to edge, with the same
+  header in the same place -- the label line ("Course", or the Live chip
+  while a lecture runs), the course's name, and the button on the right.
+{% endcomment %}
+<div class="container-fluid" id="main-content">
+ <div class="row">
+  <div class="col-12">
+  <header id="agora-header-with-btn">
     <div>
-      <div class="page-header__eyebrow">
-        {% if session_in_progress %}<span class="chip chip--success chip--live">Lecture running</span>{% else %}<span class="bi bi-journal-bookmark" aria-hidden="true"></span> Course{% endif %}
+      <div class="lecture-eyebrow">
+        <span class="text-3">Course</span>
+        {% if session_in_progress %}<span class="chip chip--success chip--live">Lecture running</span>{% endif %}
       </div>
-      <h1 class="page-header__title">{{ course.displayname }}</h1>
-      <p class="page-header__lede course-admin__lead">
-        {% if next_session %}
-          <span class="course-admin__when">
-            {% if session_in_progress %}
-              <strong>A lecture is running now</strong>
-            {% else %}
-              Next lecture: <strong>{{ next_session.display_name }}</strong>
-            {% endif %}
-            &mdash; {{ next_session.session_date|date:"l j F" }},
-            {{ next_session.start_time_pst|time:"H:i" }}&ndash;{{ next_session.end_time_pst|time:"H:i" }}
-          </span>
-        {% else %}
-          <span class="course-admin__when text-muted">No lecture scheduled.</span>
-        {% endif %}
-      </p>
+      <h1>{{ course.displayname }}</h1>
     </div>
-    <div class="page-header__actions">
-      <a class="btn btn-primary btn-lg" href="{% url 'peer_home:agora_dash' %}">
+    <div>
+      <a class="btn btn-primary" href="{% url 'peer_home:agora_dash' %}">
         <span class="bi bi-broadcast" aria-hidden="true"></span>
         {% if is_staff %}Open the lecture screen{% else %}Join the lecture{% endif %}
       </a>
     </div>
   </header>
+  <p class="course-admin__when-line">
+    {% if next_session %}
+      <span class="course-admin__when">
+        {% if session_in_progress %}
+          <strong>A lecture is running now</strong>
+        {% else %}
+          Next lecture: <strong>{{ next_session.display_name }}</strong>
+        {% endif %}
+        &mdash; {{ next_session.session_date|date:"l j F" }},
+        {{ next_session.start_time_pst|time:"H:i" }}&ndash;{{ next_session.end_time_pst|time:"H:i" }}
+      </span>
+    {% else %}
+      <span class="course-admin__when text-muted">No lecture scheduled.</span>
+    {% endif %}
+  </p>
 
   {% if is_staff %}
     <div class="stat-grid course-admin mb-4">
@@ -192,5 +202,7 @@
       </div>
     </section>
   {% endif %}
+  </div>
+ </div>
 </div>
 {% endblock %}

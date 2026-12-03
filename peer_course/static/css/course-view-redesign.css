@@ -7,24 +7,8 @@
 
 /* --- header ---------------------------------------------------------------- */
 
-#agora-header-with-btn {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: .75rem 1rem;
-  margin-bottom: 1rem;
-}
-#agora-header-with-btn h2 {
-  margin: 0;
-  font-size: clamp(1.35rem, 1.1rem + .8vw, 1.75rem);
-  letter-spacing: -.025em;
-}
-#agora-header-with-btn > div:nth-child(2) { display: flex; flex-wrap: wrap; gap: .5rem; }
-/* min-height holds a chip's height (about 25px) whether or not the Live or
-   Poll running chip shows, so starting or ending a lecture moves nothing. */
-.lecture-eyebrow { display: flex; align-items: center; gap: .5rem; min-height: 1.6rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .3rem; }
-.lecture-eyebrow .chip { text-transform: none; letter-spacing: 0; }
+/* The header (#agora-header-with-btn, .lecture-eyebrow) is shared with the
+   course page, so it lives in agora-ui.css. */
 
 .lecture-guests {
   display: flex;
@@ -508,8 +492,6 @@ input[type="date"] { color-scheme: light dark; }
 /* --- small screens ----------------------------------------------------------- */
 
 @media (max-width: 575px) {
-  #agora-header-with-btn > div:nth-child(2) { width: 100%; }
-  #agora-header-with-btn > div:nth-child(2) .btn { flex: 1; }
   #color-buttons { gap: .6rem; }
   .btn-hand { min-height: 96px; font-size: 1.05rem; }
   #color-block-green, #color-block-blue, #color-block-red, #color-block-yellow {

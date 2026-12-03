@@ -688,6 +688,33 @@ img { max-width: 100%; }
 @media (min-width: 768px) { .app-messages { padding: 1.25rem 2rem 0; } }
 .app-messages .alert { margin: 0; box-shadow: var(--agora-shadow-sm); }
 
+/* The course's own header, the same on its Course, Lecture and Polls tabs:
+   a small label line ("Course", "Lecture", with the Live and Poll running
+   chips), the course's name, and the page's buttons on the right. Those
+   pages sit in .app-content--flush, edge to edge. */
+#agora-header-with-btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  margin-bottom: 1rem;
+}
+#agora-header-with-btn :is(h1, h2) {
+  margin: 0;
+  font-size: clamp(1.35rem, 1.1rem + .8vw, 1.75rem);
+  letter-spacing: -.025em;
+}
+#agora-header-with-btn > div:nth-child(2) { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* min-height holds a chip's height (about 25px) whether or not the Live or
+   Poll running chip shows, so starting or ending a lecture moves nothing. */
+.lecture-eyebrow { display: flex; align-items: center; gap: .5rem; min-height: 1.6rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .3rem; }
+.lecture-eyebrow .chip { text-transform: none; letter-spacing: 0; }
+@media (max-width: 575px) {
+  #agora-header-with-btn > div:nth-child(2) { width: 100%; }
+  #agora-header-with-btn > div:nth-child(2) .btn { flex: 1; }
+}
+
 /* A page's width: comfortable reading for forms and text, full for data. */
 .page { max-width: 1180px; margin: 0 auto; }
 .page--narrow { max-width: 760px; }

@@ -606,6 +606,9 @@ class PollViews:
             if poll: data["poll"] = poll
                     
         if request.method == 'POST' and 'toggle-lecture' in request.POST:
+            # The lecture page offers Start and End Lecture to instructors
+            # only; a TA has the rest of this console but not these.
+            _selected_course(request, instructor=True)
             action = request.POST['toggle-lecture']
             if action not in ('start', 'end'):
                 return HttpResponseBadRequest(

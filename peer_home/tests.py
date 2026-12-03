@@ -879,6 +879,50 @@ class ListToggleCarriesStateTests(TestCase):
         )
 
 
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class ListSetupReachesOpenPagesTests(TestCase):
+    """Showing, hiding or renaming a list tells the open lecture pages, which
+    otherwise read the lists' setup only when they load."""
+
+    def setUp(self):
+        self.instructor = User.objects.create_user("setup-instructor", password="pw")
+        self.course = Course.objects.create(
+            displayname="Setup", browsable=False, archived=False, auto_start=False,
+            course_timezone="UTC", allow_bonus=False,
+        )
+        CourseMember.objects.create(course=self.course, user=self.instructor, role="instructor")
+        self.client.force_login(self.instructor)
+        session = self.client.session
+        session["course_id"] = self.course.pk
+        session.save()
+
+    def post(self, name, data):
+        layer = _ValueRecordingLayer()
+        with patch("peer_home.views.get_channel_layer", return_value=layer):
+            response = self.client.post(reverse(name, args=[self.course.pk]), data)
+        self.assertEqual(response.status_code, 200)
+        return [(key, value) for group, key, value in layer.sent if group == f"course_{self.course.pk}"]
+
+    def test_hiding_then_renaming_sends_the_whole_setup(self):
+        self.assertEqual(
+            self.post("peer_course:hide_list", {"color": "yellow", "hidden": "true"}),
+            [("list-config", {"hidden_yellow": True})],
+        )
+        self.assertEqual(
+            self.post("peer_course:rename_color", {"color": "blue", "new_name": "Questions"}),
+            [("list-config", {"hidden_yellow": True, "blue": "Questions"})],
+        )
+
+    def test_a_refused_hide_sends_nothing(self):
+        layer = _ValueRecordingLayer()
+        with patch("peer_home.views.get_channel_layer", return_value=layer):
+            response = self.client.post(
+                reverse("peer_course:hide_list", args=[self.course.pk]), {"color": "purple"}
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(layer.sent, [])
+
+
 def timezone_now():
     from django.utils import timezone
 

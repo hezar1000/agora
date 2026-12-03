@@ -94,6 +94,16 @@ def _csv_writer(target):
     return _FormulaSafeCSVWriter(target)
 
 
+def _broadcast_list_config(course, color_config, sender_pk):
+    """A list was shown, hidden or renamed: tell the open lecture pages, which
+    read the lists' names and visibility only when they load. The message
+    carries the new setup, so no page has to ask for it."""
+    colours = Course.QUEUE_COLOURS.values()
+    value = {key: color_config[key] for colour in colours
+             for key in (colour, f"hidden_{colour}") if key in color_config}
+    HomeViews._broadcast(course.id, "list-config", sender_pk, value=value)
+
+
 class CourseViews:
     @staticmethod
     @login_required
@@ -1183,7 +1193,7 @@ class CourseViews:
         color_config[color] = new_name
         course.color_config = json.dumps(color_config)
         course.save()
-        channel_layer = get_channel_layer()
+        _broadcast_list_config(course, color_config, request.user.pk)
         return JsonResponse({"status": "ok", "color": color, "new_name": new_name})
     
     @staticmethod
@@ -1357,5 +1367,6 @@ class CourseViews:
 
         course.color_config = json.dumps(color_config)
         course.save()
+        _broadcast_list_config(course, color_config, request.user.pk)
 
         return JsonResponse({"status": "ok", "color": color, "hidden": hidden_bool})

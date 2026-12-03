@@ -140,8 +140,7 @@ fieldset span { font-size: 12px; }
 
 input[type="date"] { color-scheme: light dark; }
 
-input[name="poll-title"] { width: 50%; }
-@media screen and (max-width: 800px) { input[name="poll-title"] { width: 100%; } }
+input[name="poll-title"] { width: 100%; }
 
 .edit-label-input { width: 100px; display: inline; }
 .edit-pencil { cursor: pointer; margin-right: 15px; color: var(--agora-text-3); }
@@ -149,7 +148,10 @@ input[name="poll-title"] { width: 50%; }
 .list-button-group .list-text { font-size: 14px; }
 .list-label { display: inline-flex; align-items: center; }
 .list-label .edit-pencil { margin-left: 4px; font-size: .9em; }
-#poll-editor { height: 35vh; max-height: 300px; min-height: 180px; }
+/* The question editor starts short and grows with what is typed; past 60vh
+   it scrolls rather than pushing the rest of the form off screen. */
+#poll-editor { height: auto; }
+#poll-editor .ql-editor { height: auto; min-height: 84px; max-height: 60vh; overflow-y: auto; }
 .list-button-group { display: inline-flex; align-items: center; margin-right: 20px; margin-bottom: 10px; }
 .list-button-group .edit-pencil { margin-left: 5px; cursor: pointer; }
 .list-button-group input[type="radio"]:checked + label { box-shadow: inset 0 3px 5px rgba(0, 0, 0, .125); }

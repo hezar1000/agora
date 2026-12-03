@@ -13,15 +13,46 @@
     border-color: var(--agora-accent);
 }
 
-.poll-screenshot-field { margin-top: .75rem; }
-.poll-screenshot-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
-/* polls.css sets every fieldset span to 12px; these buttons keep their size. */
-.poll-screenshot-actions .btn span { font-size: inherit; }
+/* polls.css pads every fieldset 1em; this form's sections sit 10% closer. */
+.create-poll fieldset { padding: .9em !important; }
+/* Section titles at 90% of Bootstrap's legend size (calc(1.275rem + .3vw), 1.5rem from 1200px). */
+.create-poll legend { font-size: calc(1.1475rem + .27vw); }
+@media (min-width: 1200px) { .create-poll legend { font-size: 1.35rem; } }
+.create-poll [hidden] { display: none !important; }
+/* polls.css sets every fieldset span to 12px; the question controls keep theirs. */
+.create-poll .question-source span,
+.create-poll .question-panel span { font-size: inherit; }
+
+/* ---- Question: choose text or a screenshot first. ---- */
+.question-source { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+@media (max-width: 576px) { .question-source { grid-template-columns: 1fr; } }
+.question-source__option {
+    display: flex; align-items: center; gap: .85rem; width: 100%;
+    padding: .85rem 1rem; text-align: left;
+    background: var(--agora-surface); color: var(--agora-text);
+    border: 1px solid var(--agora-border-strong); border-radius: var(--agora-radius);
+    transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.question-source__option:hover { border-color: var(--agora-accent); }
+.question-source__option:focus-visible { outline: 2px solid var(--agora-accent); outline-offset: 2px; }
+.question-source__option[aria-pressed="true"] {
+    border-color: var(--agora-accent); background: var(--agora-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--agora-accent);
+}
+.question-source__icon {
+    flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem;
+    border-radius: 50%; background: var(--agora-surface-2); color: var(--agora-accent-text);
+    font-size: 1.15rem !important;
+}
+.question-source__option[aria-pressed="true"] .question-source__icon { background: var(--agora-surface); }
+.question-source__title { display: block; font-weight: 600; font-size: .95rem !important; }
+.question-source__hint { display: block; font-size: .82rem !important; color: var(--agora-text-2); }
+
+.question-panel { margin-top: .9rem; }
 .poll-screenshot-preview { margin: 0 0 .6rem; width: fit-content; max-width: 100%; border: 1px solid var(--agora-border); border-radius: var(--agora-radius); overflow: hidden; background: var(--agora-surface-2); }
 .poll-screenshot-preview img { display: block; max-width: 100%; max-height: 260px; width: auto; height: auto; }
-/* A screenshot question: the text editor steps aside. */
-.question-is-screenshot .ql-toolbar,
-.question-is-screenshot #poll-editor { display: none; }
+.poll-screenshot-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.poll-screenshot-actions .form-text { margin: 0; }
 
 </style>
 {% comment %} Inside the instructor poll page, whose shared head (base-lecture.html)
@@ -35,7 +66,7 @@
             integrity="sha384-Gwb0guszzhAeyFznj9ZI3TrjLu+Vqm7Usa0UnW92Hw7itY50ubixEIzcYsEFkE9G"
             crossorigin="anonymous"></script>
 
-    <div class="container">
+    <div class="create-poll">
         <form method="post" enctype="multipart/form-data" onsubmit="return checkCreatePollForm(event)">
             {% csrf_token %}
 
@@ -51,76 +82,72 @@
                 {% endif %}
             </fieldset>
 
-            <fieldset>
+            {% comment %} The question: the instructor first picks how to show it,
+               written text or a screenshot, and only then sees that one's
+               controls. A screenshot is sent as a file (see _apply_screenshot),
+               never embedded in the question's HTML, where a full-screen capture
+               ran past the length cap. Text written before switching to a
+               screenshot is kept until the poll is saved. {% endcomment %}
+            <fieldset id="question-section"
+                      data-initial="{% if edit_poll.screenshot_source_id %}screenshot{% elif edit_poll.poll_data %}text{% else %}none{% endif %}">
                 <input name="id" type="hidden" value="{{ lecture.lecture_id }}">
                 <input name="saved-poll-id" type="hidden" value="{{ edit_poll.poll_id|default_if_none:'' }}">
-                <legend>Poll Display</legend>
-                <div id="poll-editor"></div>
+                <legend>Question Mode</legend>
+                <div class="question-source" role="group" aria-label="How to show the question">
+                    <button type="button" class="question-source__option" id="question-use-screenshot" aria-pressed="false" aria-controls="question-screenshot">
+                        <span class="question-source__icon bi bi-camera" aria-hidden="true"></span>
+                        <span>
+                            <span class="question-source__title">Take a screenshot</span>
+                            <span class="question-source__hint">Show students a window or your screen</span>
+                        </span>
+                    </button>
+                    <button type="button" class="question-source__option" id="question-use-text" aria-pressed="false" aria-controls="question-text">
+                        <span class="question-source__icon bi bi-fonts" aria-hidden="true"></span>
+                        <span>
+                            <span class="question-source__title">Write text</span>
+                            <span class="question-source__hint">Type the question, with formatting and formulas</span>
+                        </span>
+                    </button>
+                </div>
+
+                <div class="question-panel" id="question-text" hidden>
+                    <div id="poll-editor"></div>
+                </div>
                 <input type="hidden" id="poll-data" name="poll-data">
 
-                {% comment %} The question is written above, or is a screenshot instead:
-                   choosing a screenshot hides the text editor, and "Use text
-                   instead" brings it back (the text is kept until then). Sent as
-                   a file (see _apply_screenshot), never embedded in the question's
-                   HTML, where a full-screen capture ran past the length cap. {% endcomment %}
-                <div class="poll-screenshot-field">
+                <div class="question-panel" id="question-screenshot" hidden>
                     <figure class="poll-screenshot-preview" id="screenshot-preview"{% if not edit_poll.screenshot_source_id %} hidden{% endif %}>
                         <img id="screenshot-image" alt="Screenshot students will see"{% if edit_poll.screenshot_source_id %} src="{% url 'home:poll_screenshot' edit_poll.screenshot_source_id %}"{% endif %}>
                     </figure>
                     <div class="poll-screenshot-actions">
-                        <button type="button" class="btn btn-primary" id="screenshot-capture">
-                            <span class="bi bi-camera" aria-hidden="true"></span>
-                            <span id="screenshot-capture-label">{% if edit_poll.screenshot_source_id %}Retake screenshot{% else %}Use a screenshot instead{% endif %}</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="screenshot-capture">
+                            <span class="bi bi-arrow-repeat" aria-hidden="true"></span> Retake screenshot
                         </button>
-                        <button type="button" class="btn btn-outline-secondary" id="screenshot-remove"{% if not edit_poll.screenshot_source_id %} hidden{% endif %}>
-                            <span class="bi bi-fonts" aria-hidden="true"></span> Use text instead
-                        </button>
+                        <p class="form-text">Students see this screenshot as the question, with the options below.</p>
                     </div>
-                    <p class="form-text mb-0" id="screenshot-help">{% if edit_poll.screenshot_source_id %}Students see this screenshot as the question, with the options below.{% else %}Show students a window or your screen as the question, instead of writing it.{% endif %}</p>
-                    <input type="file" name="poll-screenshot" id="screenshot-file" accept="image/jpeg,image/png,image/webp" hidden>
-                    <input type="hidden" name="remove-screenshot" id="screenshot-removed" value="0">
-                    {% if edit_poll.screenshot_source_id %}
-                    <input type="hidden" name="screenshot-from" id="screenshot-from" value="{{ edit_poll.screenshot_source_id }}">
-                    {% endif %}
                 </div>
+                <input type="file" name="poll-screenshot" id="screenshot-file" accept="image/jpeg,image/png,image/webp" hidden>
+                <input type="hidden" name="remove-screenshot" id="screenshot-removed" value="0">
+                {% if edit_poll.screenshot_source_id %}
+                <input type="hidden" name="screenshot-from" id="screenshot-from" value="{{ edit_poll.screenshot_source_id }}">
+                {% endif %}
             </fieldset>
 
             <fieldset>
-                <legend>Options</legend>
-                <div class="options-container">
-                    {% if not edit_poll %}
-                    <input type="radio" id="optionNotAnom" name="options-anonymity" value="true">
-                    <label class="btn btn-outline-secondary" for="optionNotAnom">Anonymous answers</label>
-
-                    <input type="radio" id="optionAnom" name="options-anonymity" value="false" checked>
-                    <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
-                    {% else %}
-                    <input type="radio" id="optionNotAnom" name="options-anonymity" value="true" {% if edit_poll.dont_save_answer %} checked {% endif %}>
-                    <label class="btn btn-outline-secondary" for="optionNotAnom">Anonymous answers</label>
-
-                    <input type="radio" id="optionAnom" name="options-anonymity" value="false" {% if not edit_poll.dont_save_answer %} checked {% endif %}>
-                    <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
-                    {% endif %}
+                <legend>Poll Mode</legend>
+                <div class="btn-group" role="group" aria-label="Poll mode">
+                    <input type="radio" class="btn-check" name="pollMode" id="poll-mode-iclicker" value="iclicker" onchange="togglePollMode(true)" autocomplete="off" {% if not edit_poll or edit_poll.poll_type == 'iclicker' %}checked{% endif %}>
+                    <label class="btn btn-outline-secondary" for="poll-mode-iclicker">Multiple choice</label>
+                    <input type="radio" class="btn-check" name="pollMode" id="poll-mode-standard" value="standard" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'standard' %}checked{% endif %}>
+                    <label class="btn btn-outline-secondary" for="poll-mode-standard">Likert</label>
+                    <input type="radio" class="btn-check" name="pollMode" id="poll-mode-numerical" value="numerical" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'numerical' %}checked{% endif %}>
+                    <label class="btn btn-outline-secondary" for="poll-mode-numerical">Numerical</label>
+                    <input type="radio" class="btn-check" name="pollMode" id="poll-mode-list" value="list" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'list' %}checked{% endif %}>
+                    <label class="btn btn-outline-secondary participation-btn" for="poll-mode-list">Participation</label>
+                    <input type="radio" class="btn-check" name="pollMode" id="poll-mode-text" value="text" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'text' %}checked{% endif %}>
+                    <label class="btn btn-outline-secondary" for="poll-mode-text">Text Response</label>
                 </div>
-                <p class="text-2 small mt-2 mb-0" id="anonymity-help">Anonymous answers: Agora records who took part and adds each answer to a running total, but never stores which student chose what. Results show once 3 students have answered, and students can't change an answer after submitting.</p>
-                <p class="text-2 small mt-1 mb-0" id="anonymity-list-note" hidden>Participation polls always save answers: moving hands needs to know which list each student chose.</p>
             </fieldset>
-
-            <fieldset>
-            <legend>Poll Mode</legend>
-            <div class="btn-group" role="group" aria-label="Poll mode">
-                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-iclicker" value="iclicker" onchange="togglePollMode(true)" autocomplete="off" {% if not edit_poll or edit_poll.poll_type == 'iclicker' %}checked{% endif %}>
-                <label class="btn btn-outline-secondary" for="poll-mode-iclicker">Multiple choice</label>
-                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-standard" value="standard" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'standard' %}checked{% endif %}>
-                <label class="btn btn-outline-secondary" for="poll-mode-standard">Likert</label>
-                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-numerical" value="numerical" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'numerical' %}checked{% endif %}>
-                <label class="btn btn-outline-secondary" for="poll-mode-numerical">Numerical</label>
-                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-list" value="list" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'list' %}checked{% endif %}>
-                <label class="btn btn-outline-secondary participation-btn" for="poll-mode-list">Participation</label>
-                <input type="radio" class="btn-check" name="pollMode" id="poll-mode-text" value="text" onchange="togglePollMode(true)" autocomplete="off" {% if edit_poll.poll_type == 'text' %}checked{% endif %}>
-                <label class="btn btn-outline-secondary" for="poll-mode-text">Text Response</label>
-            </div>
-        </fieldset>
 
             <fieldset id="text-section" style="display: none;">
     <p>Open-ended text response poll. Students can type a response within the specified word count range. The text input will automatically trigger the keyboard on mobile devices.</p>
@@ -237,6 +264,27 @@
     </div>
 </fieldset>
 
+            <fieldset>
+                <legend>Options</legend>
+                <div class="options-container">
+                    {% if not edit_poll %}
+                    <input type="radio" id="optionAnom" name="options-anonymity" value="false" checked>
+                    <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
+
+                    <input type="radio" id="optionNotAnom" name="options-anonymity" value="true">
+                    <label class="btn btn-outline-secondary" for="optionNotAnom">Anonymous answers</label>
+                    {% else %}
+                    <input type="radio" id="optionAnom" name="options-anonymity" value="false" {% if not edit_poll.dont_save_answer %} checked {% endif %}>
+                    <label class="btn btn-outline-secondary" for="optionAnom">Save Participation and Answer</label>
+
+                    <input type="radio" id="optionNotAnom" name="options-anonymity" value="true" {% if edit_poll.dont_save_answer %} checked {% endif %}>
+                    <label class="btn btn-outline-secondary" for="optionNotAnom">Anonymous answers</label>
+                    {% endif %}
+                </div>
+                <p class="text-2 small mt-2 mb-0" id="anonymity-help">Anonymous answers: Agora records who took part and adds each answer to a running total, but never stores which student chose what. Results show once 3 students have answered, and students can't change an answer after submitting.</p>
+                <p class="text-2 small mt-1 mb-0" id="anonymity-list-note" hidden>Participation polls always save answers: moving hands needs to know which list each student chose.</p>
+            </fieldset>
+
             {% if lecture and not edit_poll %}
             <button type="submit" class="btn btn-primary" name="start-poll">Start</button>
             {% endif %}
@@ -248,7 +296,7 @@
 
     <script>
         function cancelCreatePoll() {
-            const pollContainer = document.querySelector('.container');
+            const pollContainer = document.querySelector('.create-poll');
             if (pollContainer) {
                 pollContainer.parentNode.removeChild(pollContainer);
             }
@@ -382,9 +430,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const data = quill.root.innerHTML;
-            const screenshotQuestion = !document.getElementById('screenshot-preview').hidden;
+            // Only a question shown as text sends the editor's contents.
             document.getElementById('poll-data').value =
-                (screenshotQuestion || data === '<p><br></p>') ? '' : data;
+                (questionMode !== 'text' || data === '<p><br></p>') ? '' : data;
             return true;
         };
 
@@ -498,11 +546,33 @@ document.addEventListener('DOMContentLoaded', function () {
             return text || hasImage;
         }
 
+        // How the question is shown: 'none' until the instructor picks,
+        // then 'text' (the editor) or 'screenshot' (the captured image).
+        let questionMode = 'none';
+
+        function setQuestionMode(mode) {
+            questionMode = mode;
+            document.getElementById('question-use-text').setAttribute('aria-pressed', mode === 'text');
+            document.getElementById('question-use-screenshot').setAttribute('aria-pressed', mode === 'screenshot');
+            document.getElementById('question-text').hidden = mode !== 'text';
+            document.getElementById('question-screenshot').hidden = mode !== 'screenshot';
+        }
+
+        function hasScreenshot() {
+            return !document.getElementById('screenshot-preview').hidden;
+        }
+
+        function useText() {
+            if (questionMode === 'text') return;
+            if (hasScreenshot()) removeScreenshot();
+            setQuestionMode('text');
+            if (window.quill) quill.focus();
+        }
+
         async function captureScreenshot() {
-            const replacing = document.getElementById('screenshot-preview').hidden && questionText();
-            if (replacing) {
+            if (questionMode === 'text' && questionText()) {
                 const ok = await agoraConfirm(
-                    'The screenshot replaces the question you wrote. Your text is kept until you save, so "Use text instead" brings it back.',
+                    'The screenshot replaces the question you wrote. Your text is kept until you save, so "Write text" brings it back.',
                     { title: 'Use a screenshot instead?', confirmLabel: 'Choose a screen' });
                 if (!ok) return;
             }
@@ -549,19 +619,8 @@ document.addEventListener('DOMContentLoaded', function () {
             image.dataset.objectUrl = URL.createObjectURL(file);
             image.src = image.dataset.objectUrl;
             document.getElementById('screenshot-preview').hidden = false;
-            document.getElementById('screenshot-remove').hidden = false;
             document.getElementById('screenshot-removed').value = '0';
-            document.getElementById('screenshot-capture-label').textContent = 'Retake screenshot';
-            showScreenshotQuestion(true);
-        }
-
-        // The question is the screenshot (text editor hidden) or the text.
-        function showScreenshotQuestion(on) {
-            const fieldset = document.getElementById('poll-editor').closest('fieldset');
-            fieldset.classList.toggle('question-is-screenshot', on);
-            document.getElementById('screenshot-help').textContent = on
-                ? 'Students see this screenshot as the question, with the options below.'
-                : 'Show students a window or your screen as the question, instead of writing it.';
+            setQuestionMode('screenshot');
         }
 
         function removeScreenshot() {
@@ -572,17 +631,16 @@ document.addEventListener('DOMContentLoaded', function () {
             delete image.dataset.objectUrl;
             image.removeAttribute('src');
             document.getElementById('screenshot-preview').hidden = true;
-            document.getElementById('screenshot-remove').hidden = true;
             document.getElementById('screenshot-removed').value = '1';
             const from = document.getElementById('screenshot-from');
             if (from) from.value = '';
-            document.getElementById('screenshot-capture-label').textContent = 'Use a screenshot instead';
-            showScreenshotQuestion(false);
         }
 
+        document.getElementById('question-use-text').addEventListener('click', useText);
+        // Picking "Take a screenshot" again (or "Retake") captures a new one.
+        document.getElementById('question-use-screenshot').addEventListener('click', captureScreenshot);
         document.getElementById('screenshot-capture').addEventListener('click', captureScreenshot);
-        if (!document.getElementById('screenshot-preview').hidden) showScreenshotQuestion(true);
-        document.getElementById('screenshot-remove').addEventListener('click', removeScreenshot);
+        setQuestionMode(document.getElementById('question-section').dataset.initial);
     </script>
     
     <script>

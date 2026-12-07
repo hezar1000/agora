@@ -19,8 +19,8 @@ class Profile(models.Model):
         "Preferred last name", max_length=60, blank=True, default=""
     )
 
-    # Written only by CAS sign-in (peer_account.cas), from the attribute
-    # named by CAS_STUDENT_ID_ATTRIBUTE. No form lets anybody edit it: it is
+    # The institution's student number, blank for anyone without one. Only
+    # the institution's sign-in sets it; no form lets anybody edit it: it is
     # the institution's record of who this is, not the person's own.
     student_number = models.CharField(
         "Student number", max_length=32, blank=True, default=""
@@ -35,6 +35,15 @@ class Profile(models.Model):
             )
         ]
 
+    def display_name(self):
+        """What to call this person, falling back to the registrar's name."""
+        first = (self.preferred_first_name or self.user.first_name or "").strip()
+        last = (self.preferred_last_name or self.user.last_name or "").strip()
+        return " ".join(part for part in (first, last) if part)
+
+    def __str__(self):
+        return f"{self.user.username}'s profile"
+
     @property
     def computing_id(self):
         """The CAS identifier this account signs in with, or "" if none."""
@@ -44,15 +53,6 @@ class Profile(models.Model):
             .first()
             or ""
         )
-
-    def display_name(self):
-        """What to call this person, falling back to the registrar's name."""
-        first = (self.preferred_first_name or self.user.first_name or "").strip()
-        last = (self.preferred_last_name or self.user.last_name or "").strip()
-        return " ".join(part for part in (first, last) if part)
-
-    def __str__(self):
-        return f"{self.user.username}'s profile"
 
 
 class FederatedIdentity(models.Model):

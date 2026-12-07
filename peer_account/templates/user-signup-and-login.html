@@ -51,8 +51,9 @@
       <a id="cas-sign-in" class="btn btn-primary btn-lg w-100" href="{% url 'account:cas_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
         <span class="bi bi-mortarboard" aria-hidden="true"></span> {{ CAS_LOGIN_LABEL }}
       </a>
+      <div class="auth-divider m-0">or, if you don't have one</div>
       <a id="password-sign-in" class="btn btn-secondary btn-lg w-100" href="{% url 'account:login' %}?with=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}">
-        <span class="bi bi-person" aria-hidden="true"></span> Sign in or create an account with a username and password
+        <span class="bi bi-person" aria-hidden="true"></span> Use an Agora account
       </a>
     </div>
   {% elif is_login %}

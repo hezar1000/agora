@@ -8,7 +8,7 @@
     <div>
       <div class="page-header__eyebrow"><span class="bi bi-collection" aria-hidden="true"></span> Courses</div>
       <h1 class="page-header__title">{% if has_visible_course %}Choose a course{% else %}Get started{% endif %}</h1>
-      <p class="page-header__lede">{% if user.first_name %}Welcome back, {{ user.first_name }}. {% endif %}Pick up where you left off, or join a new course with its enrollment code.</p>
+      <p class="page-header__lede">{% if user.first_name %}Welcome, {{ user.first_name }}. {% endif %}Pick up where you left off, or join a new course with its enrollment code.</p>
     </div>
   </header>
 

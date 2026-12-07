@@ -1561,6 +1561,41 @@ class PollsPageOpensOnSavedPollsTests(PollFixtures):
         self.assertNotIn('name="view-saved-polls"', page)
 
 
+class SavedPollStartWithoutALectureTests(PollFixtures):
+    """Start stays on each saved poll, greyed out until a lecture is running."""
+
+    def page(self):
+        self.select_course(self.instructor)
+        return self.client.get(reverse("home:polling_instructor")).content.decode()
+
+    def test_with_a_lecture_running_start_starts_the_poll(self):
+        page = self.page()
+        self.assertIn('name="start-poll"', page)
+        self.assertNotIn("Start the lecture first", page)
+
+    def test_without_a_lecture_start_is_shown_disabled_with_the_reason(self):
+        self.lecture.end_time = timezone.now()
+        self.lecture.save(update_fields=["end_time"])
+        page = self.page()
+        self.assertNotIn('name="start-poll"', page)
+        self.assertRegex(
+            page,
+            r'<span class="poll-start-waiting"[^>]*title="Start the lecture first"[^>]*>\s*'
+            r'<button type="button" class="btn" disabled',
+        )
+
+    def test_the_instructor_list_asks_to_be_reloaded_when_the_lecture_changes(self):
+        self.assertIn("window.showingSavedPolls = true;", self.page())
+
+    def test_the_student_list_is_not_reloaded(self):
+        self.select_course(self.student)
+        page = self.client.post(
+            reverse("home:polling_student"), {"view-saved-polls": ""}
+        ).content.decode()
+        self.assertIn('id="view-saved-polls"', page)
+        self.assertIn("window.showingSavedPolls = false;", page)
+
+
 class SavedPollsMostRecentFirstTests(TestCase):
     """Saved polls, and students' past results, list the most recent first: a
     poll never run yet (newest made first), then by when each last ran."""

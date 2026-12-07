@@ -344,21 +344,22 @@ def attendance_csv(request, cid, sid):
     response["Content-Disposition"] = f'attachment; filename="attendance-{course.pk}-{stamp}.csv"'
     writer = csv.writer(response)
     writer.writerow([
-        "Roll call", "Announced list", "Student name", "Student ID", "Email",
-        "Attended", "Outcome", "Lists raised",
+        "Roll call", "Announced list", "Student name", "Student ID", "Student number",
+        "Email", "Attended", "Outcome", "Lists raised",
     ])
     for number, check in enumerate(session.attendance_checks.order_by("started_at", "pk"), 1):
         rows = []
         for record in check.records.select_related("member__user", "member__user__profile"):
             rows.append((
-                _name(record.member), record.member.get_user_id(), record.member.user.email,
+                _name(record.member), record.member.get_user_id(),
+                record.member.get_student_number(), record.member.user.email,
                 "yes" if record.attended else "no", record.get_status_display(),
                 " / ".join(labels.get(p, str(p)) for p in record.lists_raised),
             ))
         for member in attendance.absent_students(check):
             rows.append((
-                _name(member), member.get_user_id(), member.user.email,
-                "no", "No hand raised", "",
+                _name(member), member.get_user_id(), member.get_student_number(),
+                member.user.email, "no", "No hand raised", "",
             ))
         for row in sorted(rows, key=lambda r: r[0].lower()):
             writer.writerow(

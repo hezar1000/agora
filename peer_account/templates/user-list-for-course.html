@@ -119,19 +119,21 @@
           
           <thead> 
             <tr> 
-              <th class="col-md-3">User ID</th>
-              <th class="col-md-4">Name</th> 
+              <th class="col-md-2">User ID</th>
+              <th class="col-md-2">Student number</th>
+              <th class="col-md-3">Name</th>
               <th class="col-md-3">Email</th>
               {% if is_instructor %}
                 <th class="col-md-2">Options</th>
               {% endif %}
-            </tr> 
+            </tr>
           </thead>
 
-          <tbody> 
+          <tbody>
             {% for user in groups.student %}
-              <tr> 
-                <td><a href="/course/{{course.id}}/{{user.id}}/" target="">{{ user.username }}</a></td> 
+              <tr>
+                <td><a href="/course/{{course.id}}/{{user.id}}/" target="">{{ user.username }}</a></td>
+                <td class="font-monospace">{{ user.profile.student_number|default:"—" }}</td>
                 <td><a href="/course/{{course.id}}/{{user.id}}/" target="">{{ user.first_name }} {{ user.last_name }}</a></td> 
                 <td>{{ user.email }}</td>
                 {% if is_instructor %}

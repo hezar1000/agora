@@ -42,6 +42,10 @@ def _open_paths():
         reverse("account:mfa_verify"),
         reverse("account:logout"),
         reverse("account:login"),
+        # Someone half-way through a password sign-in can still switch to
+        # CAS instead of being held at the token page.
+        reverse("account:cas_login"),
+        reverse("account:cas_callback"),
     }
 
 

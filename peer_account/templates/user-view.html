@@ -24,7 +24,12 @@
 
   <section class="panel">
     <dl class="kv m-0">
-      <dt>User ID</dt><dd class="font-monospace">{{ user.username }}</dd>
+      {% if computing_id %}
+        <dt>Computing ID</dt><dd class="font-monospace">{{ computing_id }}</dd>
+        <dt>Student number</dt><dd class="font-monospace">{{ user.profile.student_number|default:"—" }}</dd>
+      {% else %}
+        <dt>User ID</dt><dd class="font-monospace">{{ user.username }}</dd>
+      {% endif %}
       <dt>Email</dt><dd>{{ user.email|default:"—" }}</dd>
       <dt>First Name</dt><dd>{{ user.first_name|default:"—" }}</dd>
       <dt>Last Name</dt><dd>{{ user.last_name|default:"—" }}</dd>

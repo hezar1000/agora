@@ -7,6 +7,8 @@ from .views import AuthViews, MFAViews, PasswordChangeView
 urlpatterns = [
     re_path(r"^signup/$", AuthViews.user_signup, name="signup"),
     re_path(r"^login/$", AuthViews.user_login, name="login"),
+    re_path(r"^cas/login/$", AuthViews.cas_login, name="cas_login"),
+    re_path(r"^cas/callback/$", AuthViews.cas_callback, name="cas_callback"),
     re_path(r"^update_name/$", AuthViews.update_name, name="update_name"),
     re_path(r"^logout/$", AuthViews.user_logout, name="logout"),
     re_path(r"^mfa/setup/$", MFAViews.setup, name="mfa_setup"),

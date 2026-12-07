@@ -19,6 +19,32 @@ class Profile(models.Model):
         "Preferred last name", max_length=60, blank=True, default=""
     )
 
+    # Written only by CAS sign-in (peer_account.cas), from the attribute
+    # named by CAS_STUDENT_ID_ATTRIBUTE. No form lets anybody edit it: it is
+    # the institution's record of who this is, not the person's own.
+    student_number = models.CharField(
+        "Student number", max_length=32, blank=True, default=""
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("student_number",),
+                condition=~models.Q(student_number=""),
+                name="unique_profile_student_number",
+            )
+        ]
+
+    @property
+    def computing_id(self):
+        """The CAS identifier this account signs in with, or "" if none."""
+        return (
+            FederatedIdentity.objects.filter(user_id=self.user_id)
+            .values_list("subject", flat=True)
+            .first()
+            or ""
+        )
+
     def display_name(self):
         """What to call this person, falling back to the registrar's name."""
         first = (self.preferred_first_name or self.user.first_name or "").strip()
@@ -27,6 +53,39 @@ class Profile(models.Model):
 
     def __str__(self):
         return f"{self.user.username}'s profile"
+
+
+class FederatedIdentity(models.Model):
+    """The account a central sign-in (CAS) identity belongs to.
+
+    Bound once, when that identity first signs in, and looked up by
+    (issuer, subject) from then on -- never by username or email. Both of
+    those can be chosen by whoever signs up first, so matching on them would
+    hand somebody's computing ID to an account a stranger registered with
+    that name.
+    """
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="federated_identity",
+    )
+    # The CAS server's URL, so identities from two servers never collide.
+    issuer = models.CharField(max_length=255)
+    # The identifier the server vouches for (an SFU computing ID), casefolded.
+    subject = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("issuer", "subject"),
+                name="unique_federated_issuer_subject",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.subject} at {self.issuer}"
 
 
 @receiver(post_save, sender=User)

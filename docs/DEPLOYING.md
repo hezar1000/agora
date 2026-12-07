@@ -98,9 +98,44 @@ Replace every placeholder. The ones that matter most:
 
 Sign-in options:
 
-- Everyone signs in with an Agora account: a username or email and a
-  password. With `MFA_ENFORCED=true` (the default) each account must enrol an
-  authenticator app.
+- Without CAS, everyone signs in with an Agora account: a username or email
+  and a password. With `MFA_ENFORCED=true` (the default) each account must
+  enrol an authenticator app.
+- With `CAS_SERVER_URL` set, the sign-in page offers two buttons: one
+  (labelled by `CAS_LOGIN_LABEL`) goes to the CAS server, the other to the
+  username and password form, where accounts are also created. For SFU:
+  - `CAS_SERVER_URL=https://cas.sfu.ca/cas`,
+    `CAS_LOGIN_LABEL=Sign in with your SFU Computing ID`,
+    `CAS_EMAIL_DOMAIN=sfu.ca`.
+  - Register Agora with SFU IT Services through the CAS Service Application
+    form, giving `https://<your host>/account/cas/callback/` as the service
+    URL. It must match exactly, including the trailing slash. Ask that
+    names and email be released as attributes. Without them a new account
+    is asked for its name on its first visit, and its email becomes
+    `<computing id>@sfu.ca`.
+  - A CAS account's username (its User ID, also the Student ID column in
+    exports) is its computing ID. To record student numbers too, ask SFU to
+    release them as an attribute and set `CAS_STUDENT_ID_ATTRIBUTE` to the
+    attribute's name. The number is stored on the profile and is shown to
+    the person and their course staff on the profile page, the course
+    roster, the student record, and in a "Student number" column in the
+    exports. It is refreshed at every sign-in. A number already on another
+    account is not moved, and a warning is logged.
+  - Neither the computing ID nor the student number can be edited on the
+    profile page, by the person or by a superuser. Everything else on the
+    profile can be edited as for any other account.
+  - The server must be able to make outbound HTTPS requests to
+    `cas.sfu.ca`, because it checks each sign-in ticket directly with it.
+  - A person's first CAS sign-in creates a new account with no password,
+    and they land on the course page with the enrollment code box. Later
+    sign-ins reuse that account. A CAS account is never joined to an
+    existing password account, even one with the same username or email,
+    because nothing proved that account belongs to the same person. A
+    computing ID that a password account already uses as its username
+    gets `<id>-2`.
+  - CAS accounts skip Agora's authenticator step (the CAS server asks for
+    its own second factor). "Forgot your password?" ignores them, and
+    signing out also signs them out of CAS.
 - An account with no password yet (one an administrator created without
   one) gets in through "Forgot your password?", which sets one by email.
 - `SIGNUP_ENABLED` (on unless set to false) puts a "Create an Agora

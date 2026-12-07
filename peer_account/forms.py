@@ -7,7 +7,7 @@ from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.password_validation import validate_password
 from PIL import Image, UnidentifiedImageError
 import re
-from .models import Profile
+from .models import FederatedIdentity, Profile
 
 class UserForm(ModelForm):
     class Meta:
@@ -57,7 +57,43 @@ class UserEditForm(ModelForm):
         for field in self.fields:
             self.fields[field].widget.attrs.update({"class": "form-control"})
 
-        if self.instance.is_staff:
+        identity = (
+            FederatedIdentity.objects.filter(user_id=self.instance.pk).first()
+            if self.instance.pk
+            else None
+        )
+        self.is_cas_account = identity is not None
+
+        if self.is_cas_account:
+            # A CAS account is identified by its computing ID and student
+            # number, which come from the institution's sign-in. Nobody edits
+            # them here, superusers included: CAS would only put them back.
+            # Disabled fields are shown but never read from the request, so
+            # a hand-crafted POST cannot change them either. The username is
+            # removed outright, because it is the computing ID.
+            del self.fields["username"]
+            profile = Profile.objects.filter(user_id=self.instance.pk).first()
+            help_text = "From your institution's sign-in. It can't be changed here."
+            self.fields = {
+                "computing_id": forms.CharField(
+                    label="Computing ID",
+                    initial=identity.subject,
+                    disabled=True,
+                    required=False,
+                    help_text=help_text,
+                ),
+                "student_number": forms.CharField(
+                    label="Student number",
+                    initial=(profile.student_number if profile else "") or "Not provided",
+                    disabled=True,
+                    required=False,
+                    help_text=help_text,
+                ),
+                **self.fields,
+            }
+            for name in ("computing_id", "student_number"):
+                self.fields[name].widget.attrs.update({"class": "form-control"})
+        elif self.instance.is_staff:
             self.fields["username"].label = "User ID"
             self.fields["username"].help_text = ""
         else:
@@ -139,8 +175,13 @@ class HostPasswordResetForm(PasswordResetForm):
         email. Demonstration guests have no address, so they never match.
         """
         email_field = get_user_model().get_email_field_name()
+        # Except CAS accounts: they sign in through CAS, and a password set
+        # here would only add a second way in that CAS's own factor does not
+        # guard. Leaving them out also keeps one reset link per address when
+        # a CAS account shares its address with an older password account.
         users = get_user_model()._default_manager.filter(
-            **{f"{email_field}__iexact": email, "is_active": True}
+            **{f"{email_field}__iexact": email, "is_active": True},
+            federated_identity__isnull=True,
         )
         return (
             user for user in users

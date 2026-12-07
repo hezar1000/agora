@@ -518,8 +518,18 @@ class CourseMember(models.Model):
         )
 
     def get_user_id(self):
-        # FIXME: if we change how we store student ID
+        # The username: a CAS account's computing ID, or whatever a password
+        # account signed up with.
         return self.user.username
+
+    def get_student_number(self):
+        """The student number CAS reported, or "" for anyone without one.
+
+        Staff-facing only (rosters, records, exports): it is never shown
+        anywhere other students can see it.
+        """
+        profile = getattr(self.user, "profile", None)
+        return getattr(profile, "student_number", "") or ""
 
 class CourseSession(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="sessions")

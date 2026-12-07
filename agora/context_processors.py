@@ -12,6 +12,8 @@ def global_settings(request):
         "SIGNUP_ENABLED": settings.SIGNUP_ENABLED,
         "GUEST_SESSIONS_ENABLED": settings.GUEST_SESSIONS_ENABLED,
         "OPEN_COURSE_CREATION": settings.OPEN_COURSE_CREATION,
+        "CAS_ENABLED": bool(settings.CAS_SERVER_URL),
+        "CAS_LOGIN_LABEL": settings.CAS_LOGIN_LABEL,
         # Read only by the pages that name the institution.
         "institution": SimpleLazyObject(Institution.current),
     }

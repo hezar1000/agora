@@ -473,13 +473,41 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 # remains blocked. Dependencies used by the authenticated live UI are served
 # locally where present, and the few remaining exact-version CDN assets are
 # restricted to these origins.
+# Sign-in through a CAS server (SFU: https://cas.sfu.ca/cas). Empty turns it
+# off and the sign-in page shows only the username and password form.
+CAS_SERVER_URL = os.environ.get("CAS_SERVER_URL", "").strip().rstrip("/")
+if CAS_SERVER_URL:
+    _cas_parts = urlsplit(CAS_SERVER_URL)
+    if not _cas_parts.hostname or (
+        _cas_parts.scheme != "https" and not ALLOW_INSECURE_LOCAL_DEFAULTS
+    ):
+        raise ImproperlyConfigured("CAS_SERVER_URL must be an https:// URL.")
+    _CAS_ORIGIN = f"{_cas_parts.scheme}://{_cas_parts.netloc}"
+else:
+    _CAS_ORIGIN = ""
+# The text on the CAS button, e.g. "Sign in with your SFU Computing ID".
+CAS_LOGIN_LABEL = (
+    os.environ.get("CAS_LOGIN_LABEL", "").strip()
+    or "Sign in with your institution account"
+)
+# New CAS accounts get <id>@<this domain> as their email when the server
+# releases no email attribute. Empty leaves the address blank.
+CAS_EMAIL_DOMAIN = os.environ.get("CAS_EMAIL_DOMAIN", "").strip().lstrip("@")
+# The CAS attribute that carries the student number. When the server releases
+# it, it is stored on the profile (the username stays the computing ID).
+# Empty: no student number is recorded.
+CAS_STUDENT_ID_ATTRIBUTE = os.environ.get("CAS_STUDENT_ID_ATTRIBUTE", "").strip()
+
 _CSP_DIRECTIVES = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'self'",
     "frame-src 'self'",
-    "form-action 'self'",
+    # Signing out is a form post that a CAS session answers with a redirect
+    # to the CAS server's logout page, and browsers apply form-action to
+    # that redirect too.
+    f"form-action 'self'{' ' + _CAS_ORIGIN if _CAS_ORIGIN else ''}",
     "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
     "font-src 'self' data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",

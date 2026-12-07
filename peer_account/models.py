@@ -19,9 +19,9 @@ class Profile(models.Model):
         "Preferred last name", max_length=60, blank=True, default=""
     )
 
-    # The institution's student number, blank for anyone without one. No form
-    # lets anybody edit it: it is the institution's record of who this is,
-    # not the person's own.
+    # The institution's student number, blank for anyone without one. Only
+    # the institution's sign-in sets it; no form lets anybody edit it: it is
+    # the institution's record of who this is, not the person's own.
     student_number = models.CharField(
         "Student number", max_length=32, blank=True, default=""
     )

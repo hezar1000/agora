@@ -250,3 +250,18 @@ input:checked + .slider:before { transform: translateX(18px); }
 .poll-screenshot--instructor { margin: .2rem auto .2rem; width: 60%; }
 #instructor-canvas-container.poll-chart { margin: .25rem auto 0 !important; }
 .poll-views { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .75rem; }
+
+/* A saved poll's Start button while no lecture is running: grey, and the
+   wrapper (not the disabled button, which takes no pointer events) carries
+   the "Start the lecture first" tooltip. */
+.poll-start-waiting { display: inline-block; cursor: not-allowed; border-radius: var(--bs-btn-border-radius, .375rem); }
+.poll-start-waiting:focus-visible { outline: 2px solid var(--agora-accent); outline-offset: 2px; }
+/* Grey with white text, like the coloured buttons beside it (the grey
+   agora-ui.css gives other disabled buttons), and faded so it reads as
+   unavailable rather than as one more grey button. */
+.poll-start-waiting .btn:disabled {
+    background-color: var(--agora-text-3);
+    border-color: var(--agora-text-3);
+    color: #fff;
+    opacity: .45;
+}

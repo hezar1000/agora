@@ -74,6 +74,18 @@
                     {% if lecture %}
                     <input name="id" type="hidden" value="{{ lecture.lecture_id }}">
                     <button type="submit" class="btn btn-success" name="start-poll">Start</button>
+                    {% else %}
+                    {% comment %}
+                      Shown but unusable until a lecture is running, so the
+                      button is where the instructor expects it. A disabled
+                      button takes no pointer events, so the explanation
+                      hangs on the wrapper, which keyboard focus reaches too.
+                    {% endcomment %}
+                    <span class="poll-start-waiting" tabindex="0"
+                          data-bs-toggle="tooltip" data-bs-placement="top"
+                          title="Start the lecture first">
+                        <button type="button" class="btn" disabled aria-disabled="true">Start</button>
+                    </span>
                     {% endif %}
 
                     <button type="submit" class="btn btn-success" name="toggle-visibility"
@@ -136,6 +148,18 @@
     {% endfor %}
 
 <script>
+// The Polls page reloads this frame when a lecture starts or ends while the
+// saved polls are showing, so each Start button matches the lecture's state.
+// Only this view: reloading the editor would throw away a poll being written.
+// Students see no Start button, so their copy of this list is left alone.
+window.showingSavedPolls = {% if is_student %}false{% else %}true{% endif %};
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.poll-start-waiting[data-bs-toggle="tooltip"]').forEach(function (el) {
+        bootstrap.Tooltip.getOrCreateInstance(el);
+    });
+});
+
 document.addEventListener('DOMContentLoaded', function() {
         function getCookie(name) {
         let cookieValue = null;

@@ -72,6 +72,15 @@
         if (chip) chip.hidden = !on;
     }
 
+    // A saved poll can only start inside a running lecture, so its Start
+    // button is greyed out without one. Reload the saved polls when that
+    // changes, so the buttons follow. Never the editor: it would lose work.
+    function refreshSavedPolls() {
+        if (poll_board && poll_board.showingSavedPolls) {
+            poll_board.location.href = '/polling/instructor/';
+        }
+    }
+
     socket.onmessage = (e) => {
         let message = JSON.parse(e.data);
         let key = message.key;
@@ -86,10 +95,12 @@
                 break;
             case 'begin-lecture':
                 setChip('lecture-live-chip', true);
+                refreshSavedPolls();
                 break;
             case 'end-lecture':
                 setChip('lecture-live-chip', false);
                 setChip('poll-running-chip', false);
+                refreshSavedPolls();
                 break;
             case 'poll-updated':
                 // A student answered: refresh the live results now.

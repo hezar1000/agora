@@ -153,16 +153,25 @@ The ones that matter most:
 update:
 
 1. pulls the branch in `/home/agora/agora`;
-2. backs up with `agora-backup` (migrations are not undone by switching back
+2. stops, changing nothing, if that version's `.env.example` has a setting
+   `/etc/agora/agora.env` lacks, and prints the lines to add
+   ([deploy/server/README.md](../deploy/server/README.md#adding-a-new-setting));
+3. backs up with `agora-backup` (migrations are not undone by switching back
    to an older release, so this backup is the way back);
-3. `git archive`s that exact commit and unpacks it with
+4. `git archive`s that exact commit and unpacks it with
    `deploy/build-release.sh`, which keeps the live release and two older
    ones;
-4. installs `requirements_new.txt` into the shared virtualenv;
-5. runs `deploy/activate-release.sh`, which migrates, collects static files,
+5. installs `requirements_new.txt` into the shared virtualenv;
+6. brings the server's copies of `deploy/nginx.conf` (with the hostname
+   filled in), the systemd units and the two helpers up to date with that
+   release, replacing only those that differ, then reloads systemd (and
+   restarts changed timers) and nginx. A site that fails `nginx -t` is put
+   back and the deploy stops. Edit these files in the repository: a copy
+   edited on the server is replaced at the next deploy;
+7. runs `deploy/activate-release.sh`, which migrates, collects static files,
    switches `/srv/agora/current`, restarts the workers, and prints the
    command that switches back to the previous release;
-6. checks `/health/ready/`.
+8. checks `/health/ready/`.
 
 To do it by hand, run those steps in that order; the scripts are short and
 commented.

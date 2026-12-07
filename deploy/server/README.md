@@ -28,6 +28,8 @@ Contents:
 - [8. Finish: institution settings, checks, HSTS](#8-finish-institution-settings-checks-hsts)
 - [When SFU approves Agora's registration](#when-sfu-approves-agoras-registration)
 - [Updating Agora](#updating-agora)
+  ([adding a new setting](#adding-a-new-setting),
+  [changing a setting](#changing-a-setting))
 - [Backups and restoring](#backups-and-restoring)
 - [How the server is secured](#how-the-server-is-secured)
 - [Day to day](#day-to-day)
@@ -339,16 +341,99 @@ When new code is pushed to the branch:
 sudo bash /home/agora/agora/deploy/server/3-deploy.sh
 ```
 
-It backs up first, then deploys, and at the end prints the one command that
-switches back to the previous release if something is wrong. Switching back
-does not undo database changes; to undo those, restore the backup it took
-(see below).
+In order, it:
+
+1. **pulls the new code** from GitHub;
+2. **checks your settings.** If the new version uses a setting that
+   `/etc/agora/agora.env` does not have yet, it stops before changing
+   anything and shows the lines to add
+   ([Adding a new setting](#adding-a-new-setting));
+3. **backs up** the database, uploads and settings;
+4. **builds** the new version and installs any new Python packages;
+5. **updates the server's config files** to match the new version: the nginx
+   site, the systemd units (the four workers, the lecture timer, the backup)
+   and the `agora-backup` and `agora-manage` helpers. It replaces only the
+   ones that changed, reloads nginx or systemd as needed, and lists what it
+   updated. A new nginx site that fails nginx's own check is not used: the
+   old one stays and the deploy stops;
+6. **migrates** the database, **switches** to the new version and restarts
+   the workers;
+7. **checks** that Agora answers, and prints the one command that switches
+   back to the previous version if something is wrong.
+
+Switching back changes only the code: database changes stay (to undo those,
+restore the backup it took, see below), and so do the updated config files.
 
 To deploy a different branch, for example after `sfu-login` is merged into
 `main`: `sudo bash /home/agora/agora/deploy/server/3-deploy.sh main`.
 
 Deploy between classes if you can: the workers restart, which drops open
 lecture pages for a few seconds (they reconnect by themselves).
+
+**Change config in the repository, not on the server.** The server's copies
+of `deploy/nginx.conf`, `deploy/systemd/*` and the helpers are replaced by
+the repository's versions whenever they differ, so an edit made directly on
+the server lasts only until the next deploy. Make the change in the
+repository, push it, and deploy. (The one exception is
+`/etc/agora/agora.env`, which deploys never change.)
+
+### Adding a new setting
+
+Sometimes a new version of Agora adds a setting. Your
+`/etc/agora/agora.env` was copied from `.env.example` when you installed, so
+it does not have the new line, and the deploy stops at its settings check
+with something like:
+
+```text
+== settings ==
+  This version adds settings that /etc/agora/agora.env does not have yet.
+  Add these lines to it (sudo nano /etc/agora/agora.env), changing the value
+  if you need to, then run this again. Nothing has been changed.
+
+      # Let people create their own accounts from the sign-in page (false: only
+      # administrators create them).
+      SIGNUP_ENABLED=true
+```
+
+Nothing has gone live and nothing has changed, so there is no hurry. To add
+it:
+
+1. Open the settings file:
+
+   ```sh
+   sudo nano /etc/agora/agora.env
+   ```
+
+2. Paste the lines it showed, comment included, near the end of the file.
+   Keep the value shown unless you want something else. A value with spaces
+   goes in double quotes, like `CAS_LOGIN_LABEL="Sign in with your SFU Computing ID"`.
+   Save with **Ctrl+O**, Enter; quit with **Ctrl+X**.
+3. Run the deploy again:
+
+   ```sh
+   sudo bash /home/agora/agora/deploy/server/3-deploy.sh
+   ```
+
+The new version's `.env.example`, with every setting and what it does, is
+at `/home/agora/agora/.env.example` once the deploy has pulled it. Keep a
+setting even if you leave it empty (`CAS_STUDENT_ID_ATTRIBUTE=`): the check
+looks for the name, and a deleted line counts as missing.
+
+**If you are the one adding a setting to Agora's code,** add it to
+`.env.example`, with a comment saying what it does and a sensible default.
+That is the only place: new servers get it at install, and every existing
+server is asked for it at its next deploy.
+
+### Changing a setting
+
+Edit the value in `/etc/agora/agora.env`, then restart the workers:
+
+```sh
+sudo nano /etc/agora/agora.env
+sudo systemctl restart agora-web.target
+```
+
+No deploy is needed.
 
 ## Backups and restoring
 

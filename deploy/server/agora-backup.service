@@ -1,0 +1,14 @@
+[Unit]
+Description=Back up Agora's database, uploads and settings
+Documentation=file:/home/agora/agora/deploy/server/README.md
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/agora-backup
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=agora-backup

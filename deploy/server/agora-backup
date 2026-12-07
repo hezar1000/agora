@@ -1,0 +1,40 @@
+#!/bin/bash
+# Back up Agora's database, uploads and settings to /var/backups/agora.
+#
+# Installed by deploy/server/2-install-agora.sh as /usr/local/sbin/agora-backup
+# (root-owned, so the agora account cannot change what root runs). Runs
+# nightly from agora-backup.timer and before every deploy (3-deploy.sh).
+# By hand: sudo agora-backup
+#
+# These copies sit on the same disk as what they protect. Copy them off the
+# server regularly (README.md, "Backups").
+set -euo pipefail
+
+DEST="${AGORA_BACKUP_DIR:-/var/backups/agora}"
+KEEP_DAYS="${AGORA_BACKUP_KEEP_DAYS:-14}"
+DATA=/home/agora/agora-data
+STAMP=$(date +%Y%m%d-%H%M%S)
+
+[ "$(id -u)" -eq 0 ] || { echo "run as root: sudo agora-backup" >&2; exit 1; }
+umask 077
+install -d -m 0700 "$DEST"
+# Root only, even if the folder already existed with other permissions: the
+# backups hold the passwords.
+chown root:root "$DEST"
+chmod 0700 "$DEST"
+cd /
+
+db="$DEST/agora-db-$STAMP.dump"
+runuser -u postgres -- pg_dump --format=custom agora > "$db"
+# A dump that cannot be listed cannot be restored; fail loudly now, not on
+# the day it is needed.
+pg_restore --list "$db" > /dev/null
+
+tar -C "$DATA" -czf "$DEST/agora-media-$STAMP.tar.gz" media
+# The settings hold the secret key and passwords: a restore needs them, and
+# this directory is root-only for that reason.
+cp /etc/agora/agora.env "$DEST/agora-env-$STAMP"
+
+find "$DEST" -maxdepth 1 -type f -name 'agora-*' -mtime +"$KEEP_DAYS" -delete
+
+echo "backed up to $DEST: $(basename "$db") ($(du -h "$db" | cut -f1)), media, settings"

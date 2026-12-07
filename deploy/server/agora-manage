@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run a Django management command against the live release, as the agora
+# account, with the production settings.
+#
+#   sudo agora-manage createsuperuser
+#   sudo agora-manage shell
+#
+# Installed by deploy/server/2-install-agora.sh as /usr/local/sbin/agora-manage
+# (root-owned, like everything root runs).
+set -euo pipefail
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+cd /srv/agora/current
+set -a; . /etc/agora/agora.env; set +a
+export DJANGO_SETTINGS_MODULE=agora.settings
+exec runuser -u agora -- .venv/bin/python manage.py "$@"

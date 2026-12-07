@@ -1,115 +1,118 @@
 # Deploying Agora
 
-This is how to run Agora in production for your institution. Everything here assumes one Ubuntu
-server; adjust paths if you like, but the files in `deploy/` assume the layout
-below.
+> **Setting up a new server?** Follow
+> [deploy/server/README.md](../deploy/server/README.md). Three scripts take a
+> fresh Ubuntu 24.04 server to a secured, running Agora with SFU sign-in, and
+> the same guide covers updates, backups and troubleshooting.
+
+This page is the reference underneath that guide: what runs, where it lives,
+what every setting means, and how releases and day-to-day operations work.
+Everything assumes one Ubuntu server with the layout below, which is what the
+scripts create and what the files in `deploy/` expect.
 
 ## What runs
 
 - **nginx** terminates HTTPS, serves static files, and proxies HTTP and
   WebSocket traffic to the workers. Config: `deploy/nginx.conf`.
-- **Four Daphne (ASGI) workers** on ports 8090–8093, managed by systemd
-  (`deploy/systemd/agora-web@.service`, grouped by `agora-web.target`). Each
-  runs `deploy/preflight.sh` first and refuses to start on unsafe settings.
+- **Four Daphne (ASGI) workers** on ports 8090–8093, listening on the server
+  only and managed by systemd (`deploy/systemd/agora-web@.service`, grouped by
+  `agora-web.target`). Each runs `deploy/preflight.sh` first and refuses to
+  start on unsafe settings. They run sandboxed: the system is read-only to
+  them except uploads and `/var/log/agora`.
 - **A one-minute timer** (`agora-live-sessions.timer`) that opens and closes
   scheduled lectures.
+- **A nightly backup** (`agora-backup.timer`, from `deploy/server/`) of the
+  database, uploads and settings.
 - **PostgreSQL** (14 or newer) for data, **Redis** for WebSocket fan-out and
-  shared rate-limit counters.
-- **SMTP** for password resets and exports.
+  shared rate-limit counters. Both listen on the server only, with
+  passwords.
+- **SMTP** for password resets and exports, and **SFU's CAS server** for
+  sign-in when it is configured. Both are reached over outbound connections.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `/home/agora/agora` | git checkout of this repository, used to make release tarballs |
+| `/home/agora/agora` | the `agora` account's git checkout, used to make release tarballs |
 | `/home/agora/agora-releases/release-<commit>` | one directory per deployed commit |
 | `/srv/agora/current` | symlink to the live release |
 | `/home/agora/venv` | virtualenv shared by every release (linked as `.venv`) |
 | `/home/agora/agora-data/staticfiles` | collected static files, served by nginx |
 | `/home/agora/agora-data/media` | uploads (profile photos), served only through Django |
-| `/etc/agora/agora.env` | settings and secrets, root-owned |
+| `/etc/agora/agora.env` | settings and secrets, `root:agora 0640` |
 | `/var/log/agora/` | application logs |
+| `/var/backups/agora/` | backups, root only |
+| `/usr/local/sbin/agora-backup`, `agora-manage` | root-owned helper copies (see below) |
 
-## 1. Prepare the host
+## Setting up
 
-Install nginx, Redis, PostgreSQL, Python 3.11 or newer with `venv`, git and
-curl.
+[deploy/server/README.md](../deploy/server/README.md) walks through it. In
+outline, the scripts in `deploy/server/` do this:
 
-```sh
-sudo adduser --system --group --home /home/agora agora
-sudo chmod 0711 /home/agora            # nginx must traverse to the static root
-sudo -u agora mkdir -p /home/agora/agora-releases \
-    /home/agora/agora-data/staticfiles /home/agora/agora-data/media
-sudo chmod 0755 /home/agora/agora-data /home/agora/agora-data/staticfiles
-sudo chmod 0750 /home/agora/agora-data/media
-sudo mkdir -p /srv/agora /var/log/agora /etc/agora
-sudo chown agora:agora /srv/agora /var/log/agora
-sudo chown root:agora /etc/agora
-sudo chmod 0750 /etc/agora
-```
+- **`1-secure-host.sh`** installs updates and turns on automatic security
+  updates. It also turns on the firewall (SSH, HTTP and HTTPS only), installs
+  fail2ban, and makes SSH accept keys only, with no root login.
+- **`2-install-agora.sh`** installs the packages and creates the `agora`
+  system account (no password, no shell, no sudo) and the directories above.
+  It creates the PostgreSQL role (not a superuser, owns only its database)
+  and gives Redis a password. It writes `/etc/agora/agora.env` with a
+  generated secret key and passwords, clones the code and installs the
+  Python packages, and gets a Let's Encrypt certificate with webroot
+  renewal. Finally it installs the nginx site and the systemd units,
+  including the backup, and the root-owned `agora-backup` and `agora-manage`.
+- **`3-deploy.sh`** builds and activates a release (below), taking a backup
+  first when Agora is already running.
 
-Database and Redis:
+## Settings
 
-```sh
-sudo -u postgres createuser --pwprompt agora
-sudo -u postgres createdb --owner agora agora
-```
+All settings live in `/etc/agora/agora.env`. It starts as a copy of
+[`.env.example`](../.env.example), the one list of every setting, which
+`2-install-agora.sh` makes and fills in with generated secrets and the
+hostname. To add a setting, add it to `.env.example`. After changing it:
+`sudo systemctl restart agora-web.target`.
 
-Keep Redis bound to localhost (the Ubuntu default).
+The file is read by systemd and also by bash (`deploy/activate-release.sh`,
+`agora-manage`), so write `NAME=value` with no `export`, and put a value that
+contains spaces in double quotes.
 
-## 2. Get the code and the virtualenv
+The ones that matter most:
 
-```sh
-sudo -u agora git clone https://github.com/hezar1000/agora.git /home/agora/agora
-sudo -u agora python3 -m venv /home/agora/venv
-sudo -u agora /home/agora/venv/bin/pip install -r /home/agora/agora/requirements_new.txt
-```
-
-Every release shares this virtualenv. When `requirements_new.txt` changes,
-run the same `pip install` against the new release's copy before activating
-it; `deploy/activate-release.sh` refuses to switch while packages are missing.
-
-## 3. Configure
-
-```sh
-sudo cp /home/agora/agora/.env.example /etc/agora/agora.env
-sudo chown root:agora /etc/agora/agora.env
-sudo chmod 0640 /etc/agora/agora.env
-sudoedit /etc/agora/agora.env
-```
-
-Replace every placeholder. The ones that matter most:
-
-- `DJANGO_SECRET_KEY`: 50+ random characters, e.g.
-  `python3 -c 'import secrets; print(secrets.token_urlsafe(64))'`.
-- `DATABASE_URL`, `REDIS_URL`.
+- `DJANGO_SECRET_KEY`: 50+ random characters. Generated by the install script.
+- `DATABASE_URL`, `REDIS_URL`, with their passwords: typed at the install
+  script's prompts or generated at random, `%`-encoded inside the URL.
 - `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` (`https://` + the same
   hosts), `AGORA_PROBE_HOST` (one of those hosts; the health probes use it).
 - `DJANGO_STATIC_ROOT` and `DJANGO_MEDIA_ROOT` as in the layout above. Media
   must not be inside the static root.
 - SMTP: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS=true`, `EMAIL_HOST_USER`,
-  `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`.
+  `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`. These are the only ones you
+  fill in by hand; `3-deploy.sh` refuses to run while they are placeholders.
 - `DATABASE_CONN_MAX_AGE=0`. Persistent connections leak under Daphne and
   exhausted PostgreSQL's connection slots during a lecture; connections are
   pooled by psycopg instead (`DATABASE_POOL_MAX_SIZE`, default 18 per worker,
   keeps four workers under PostgreSQL's default `max_connections=100`).
-- Leave `DJANGO_HSTS_SECONDS=0` until HTTPS is confirmed working, then raise
-  it.
+- `DJANGO_HSTS_SECONDS` stays `0` until HTTPS is confirmed working, then
+  `31536000`.
 
-Sign-in options:
+### Sign-in options
 
 - Without CAS, everyone signs in with an Agora account: a username or email
   and a password. With `MFA_ENFORCED=true` (the default) each account must
   enrol an authenticator app.
 - With `CAS_SERVER_URL` set, the sign-in page offers two buttons: one
   (labelled by `CAS_LOGIN_LABEL`) goes to the CAS server, the other to the
-  username and password form, where accounts are also created. For SFU:
+  username and password form, where accounts are also created. For SFU (the
+  install script presets these):
   - `CAS_SERVER_URL=https://cas.sfu.ca/cas`,
-    `CAS_LOGIN_LABEL=Sign in with your SFU Computing ID`,
+    `CAS_LOGIN_LABEL="Sign in with your SFU Computing ID"` (quoted: the deploy scripts read this file with bash),
     `CAS_EMAIL_DOMAIN=sfu.ca`.
-  - Register Agora with SFU IT Services through the CAS Service Application
-    form, giving `https://<your host>/account/cas/callback/` as the service
-    URL. It must match exactly, including the trailing slash. Ask that
+  - Sign-in works before SFU registers Agora; SFU's page shows a "not
+    registered" notice meanwhile. Register Agora with SFU IT Services
+    through the CAS Service Application form, giving
+    `https://<your host>/account/cas/callback/` as the service URL. It must
+    match exactly, including the trailing slash. Once registered, nothing
+    in Agora changes except, if SFU releases student numbers,
+    `CAS_STUDENT_ID_ATTRIBUTE`. Ask that
     names and email be released as attributes. Without them a new account
     is asked for its name on its first visit, and its email becomes
     `<computing id>@sfu.ca`.
@@ -144,78 +147,25 @@ Sign-in options:
   sign-in page, and `OPEN_COURSE_CREATION` lets any account create a course
   (otherwise only superusers and existing instructors can).
 
-## 4. First release
+## Releases and updates
 
-Releases are built from a commit of the checkout:
+`sudo bash /home/agora/agora/deploy/server/3-deploy.sh [branch]` does a whole
+update:
 
-```sh
-cd /home/agora/agora
-sudo -u agora git pull
-SHA=$(git rev-parse --short=8 HEAD)
-sudo -u agora git archive -o /home/agora/agora-releases/agora-$SHA.tar $SHA
-sudo bash deploy/build-release.sh $SHA /home/agora/agora-releases/agora-$SHA.tar
-```
+1. pulls the branch in `/home/agora/agora`;
+2. backs up with `agora-backup` (migrations are not undone by switching back
+   to an older release, so this backup is the way back);
+3. `git archive`s that exact commit and unpacks it with
+   `deploy/build-release.sh`, which keeps the live release and two older
+   ones;
+4. installs `requirements_new.txt` into the shared virtualenv;
+5. runs `deploy/activate-release.sh`, which migrates, collects static files,
+   switches `/srv/agora/current`, restarts the workers, and prints the
+   command that switches back to the previous release;
+6. checks `/health/ready/`.
 
-Install the services and the site (once):
-
-```sh
-R=/home/agora/agora-releases/release-$SHA
-sudo cp $R/deploy/systemd/agora-web@.service $R/deploy/systemd/agora-web.target \
-        $R/deploy/systemd/agora-live-sessions.service \
-        $R/deploy/systemd/agora-live-sessions.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable agora-web.target agora-live-sessions.timer
-
-sudo cp $R/deploy/nginx.conf /etc/nginx/sites-available/agora.conf
-sudoedit /etc/nginx/sites-available/agora.conf     # your hostname
-sudo ln -s /etc/nginx/sites-available/agora.conf /etc/nginx/sites-enabled/
-sudo rm -f /etc/nginx/sites-enabled/default
-```
-
-The config expects a Let's Encrypt certificate, and nginx will not load it
-until the certificate exists. Get one first with nginx stopped, then let
-renewals use the webroot the config serves:
-
-```sh
-sudo systemctl stop nginx
-sudo certbot certonly --standalone -d <host>
-sudo mkdir -p /var/www/letsencrypt
-sudo nginx -t && sudo systemctl start nginx
-sudo certbot reconfigure --cert-name <host> --webroot -w /var/www/letsencrypt
-```
-
-Activate the release, which migrates, collects static files, switches
-`/srv/agora/current`, and starts the workers:
-
-```sh
-sudo bash $R/deploy/activate-release.sh $R
-sudo systemctl start agora-live-sessions.timer
-```
-
-Create the first administrator:
-
-```sh
-cd /srv/agora/current
-sudo bash -c 'set -a; . /etc/agora/agora.env; set +a;
-  runuser -u agora -- .venv/bin/python manage.py createsuperuser'
-```
-
-Sign in as that account and create a course. Its settings page shows an
-instructor enrolment code; an instructor who enters it on the course list
-joins as an instructor, and from then on can create courses of their own.
-
-## Updating
-
-1. Back up the database (`pg_dump`) and confirm the backup is readable.
-   Migrations are not undone by switching back to an older release.
-2. Build the new commit as in step 4 (`git pull`, `git archive`,
-   `build-release.sh`).
-3. If `requirements_new.txt` changed, `pip install` it into the shared
-   virtualenv.
-4. `sudo bash $R/deploy/activate-release.sh $R`. It prints the command that
-   switches back to the previous release.
-
-`build-release.sh` keeps the live release and two older ones.
+To do it by hand, run those steps in that order; the scripts are short and
+commented.
 
 ## Operations
 
@@ -229,12 +179,18 @@ joins as an instructor, and from then on can create courses of their own.
 - Worker logs: `journalctl -u 'agora-web@*'`. Application logs:
   `/var/log/agora/`. Access log: `/var/log/nginx/agora.access.log`, which
   records paths without query strings, which can carry tokens.
+- Management commands: `sudo agora-manage <command>` runs one against the
+  live release, as the `agora` account, with the production settings (for
+  example `createsuperuser`, `shell`).
+- Backups: nightly and before each deploy, to `/var/backups/agora/`, kept 14
+  days. Copy them off the server; restoring is described in
+  [deploy/server/README.md](../deploy/server/README.md#backups-and-restoring).
 - Do not add a `/media/` location to nginx: photos are served by Django,
   which checks who is asking.
 - Sessions are cached in Redis and written through to PostgreSQL. Deleting
   rows from `django_session` alone does not sign anyone out until the cached
   copy expires; to end every session, also run
-  `python manage.py shell -c "from django.core.cache import cache; cache.clear()"`.
+  `sudo agora-manage shell -c "from django.core.cache import cache; cache.clear()"`.
 - Static files are collected with a content hash in each name, and nginx lets
   browsers cache those for a year. A release always produces new names for
   changed files, so nothing needs a manual cache-busting parameter.
@@ -250,7 +206,7 @@ superuser signs in, open **Institution** in the sidebar (the menu button on a ph
 - the colour of the sign-in pages;
 - the policies students agree to follow, with a link;
 - the time zone new courses start in. Each course can change its own; pick
-  the city's zone (`America/Chicago`), not a fixed offset.
+  the city's zone (`America/Vancouver`), not a fixed offset.
 
 `DJANGO_TIME_ZONE` (default `UTC`) is only the server's zone, for logs and
 anything not tied to a course.

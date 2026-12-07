@@ -19,6 +19,22 @@ class Profile(models.Model):
         "Preferred last name", max_length=60, blank=True, default=""
     )
 
+    # The institution's student number, blank for anyone without one. No form
+    # lets anybody edit it: it is the institution's record of who this is,
+    # not the person's own.
+    student_number = models.CharField(
+        "Student number", max_length=32, blank=True, default=""
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("student_number",),
+                condition=~models.Q(student_number=""),
+                name="unique_profile_student_number",
+            )
+        ]
+
     def display_name(self):
         """What to call this person, falling back to the registrar's name."""
         first = (self.preferred_first_name or self.user.first_name or "").strip()

@@ -15,6 +15,10 @@ Three scripts in this folder do most of the work:
 Each one stops with a clear message if something is wrong, and is safe to
 run again.
 
+**Prefer to type every command yourself?** [MANUAL-SETUP.md](MANUAL-SETUP.md)
+does the same work one command at a time, with a check after each step. It
+builds the same server, so you can switch to this guide at any point.
+
 Contents:
 
 - [0. Before you start](#0-before-you-start)

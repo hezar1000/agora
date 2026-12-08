@@ -56,7 +56,7 @@ for port in $PORTS; do
 done
 
 echo "== serving =="
-for path in / /health/ready/ /static/css/agora.css; do
+for path in / /health/ready/ /static/css/agora-ui.css; do
   printf '  %-22s HTTP %s\n' "$path" "$(curl -sS -o /dev/null -w '%{http_code}' \
     --resolve "$AGORA_PROBE_HOST:443:127.0.0.1" "https://$AGORA_PROBE_HOST$path")"
 done

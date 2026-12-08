@@ -576,6 +576,26 @@ chain at `/etc/letsencrypt/live/<host>/fullchain.pem` and the key at
 run step 4 again: it skips Let's Encrypt when a certificate is already
 there. You then renew that certificate yourself.
 
+### nginx: "socket() [::]:80 failed (97: Address family not supported by protocol)"
+
+IPv6 is switched off on this server
+(`test -d /proc/sys/net/ipv6 || echo off` prints `off`), and an enabled
+nginx site asks to listen on it. Agora's own sites leave their IPv6 lines out
+on such a server. To find the site that still asks:
+
+```sh
+sudo grep -Rn '\[::\]' /etc/nginx/sites-enabled /etc/nginx/conf.d
+```
+
+- **nginx's `default` site** (the install of nginx itself may have stopped
+  with this error): `sudo sed -i '/listen \[::\]/d' /etc/nginx/sites-available/default`,
+  then `sudo dpkg --configure -a`. Step 4 switches that site off later.
+- **A site from an earlier installation:** switch it off with
+  `sudo rm /etc/nginx/sites-enabled/<name>` (the file stays in
+  `sites-available`).
+
+Then `sudo nginx -t` and run the step again.
+
 ### Step 6 says "NOT READY", or the site shows "502 Bad Gateway"
 
 The

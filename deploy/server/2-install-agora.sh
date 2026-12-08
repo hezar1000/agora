@@ -53,12 +53,28 @@ ENV_FILE=/etc/agora/agora.env
 WEBROOT=/var/www/letsencrypt
 as_agora() { sudo -u "$RUNAS" -H "$@"; }
 random_hex() { python3 -c 'import secrets; print(secrets.token_hex(32))'; }
+# Some servers have IPv6 switched off in the kernel. nginx cannot listen on
+# [::] there, and refuses to start with any site that asks it to, so the
+# sites below drop their IPv6 lines on such a server.
+ipv6_on() { [ -d /proc/sys/net/ipv6 ]; }
+without_ipv6_if_off() { if ipv6_on; then cat; else sed '/listen \[::\]/d'; fi; }
 
 say "packages"
 export DEBIAN_FRONTEND=noninteractive
+PACKAGES=(nginx postgresql redis-server python3 python3-venv git curl certbot ca-certificates)
 apt-get update -q
-apt-get install -y -q nginx postgresql redis-server python3 python3-venv \
-  git curl certbot ca-certificates >/dev/null
+if ! apt-get install -y -q "${PACKAGES[@]}" >/dev/null; then
+  # nginx's own default site listens on [::]:80. Without IPv6, nginx cannot
+  # start, and its package stops half-installed. Drop that line and finish.
+  if ipv6_on || [ ! -f /etc/nginx/sites-available/default ]; then
+    die "installing the packages failed"
+  fi
+  echo "  IPv6 is off: removing the IPv6 line from nginx's default site"
+  sed -i '/listen \[::\]/d' /etc/nginx/sites-available/default
+  dpkg --configure -a
+  apt-get install -y -q "${PACKAGES[@]}" >/dev/null
+fi
+ipv6_on || echo "  IPv6 is off on this server: the nginx sites will listen on IPv4 only"
 python3 -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' \
   || die "Python 3.11 or newer is required"
 echo "  ok"
@@ -229,7 +245,7 @@ echo "server_tokens off;" > /etc/nginx/conf.d/agora-hide-version.conf
 if [ ! -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
   # A plain-HTTP site that only answers Let's Encrypt's check, until the
   # certificate the real site needs exists.
-  cat > /etc/nginx/sites-available/agora-acme.conf <<EOF
+  without_ipv6_if_off > /etc/nginx/sites-available/agora-acme.conf <<EOF
 server {
     listen 80;
     listen [::]:80;
@@ -249,7 +265,7 @@ fi
 echo "  certificate for $DOMAIN; renews itself (certbot.timer)"
 
 say "nginx"
-sed "s/agora\.example\.edu/$DOMAIN/g" "$CHECKOUT/deploy/nginx.conf" \
+sed "s/agora\.example\.edu/$DOMAIN/g" "$CHECKOUT/deploy/nginx.conf" | without_ipv6_if_off \
   > /etc/nginx/sites-available/agora.conf
 ln -sfn /etc/nginx/sites-available/agora.conf /etc/nginx/sites-enabled/agora.conf
 nginx -t -q && systemctl reload-or-restart nginx

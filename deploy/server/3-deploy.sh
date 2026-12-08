@@ -30,6 +30,9 @@ LINK=/srv/agora/current
 ENV_FILE=/etc/agora/agora.env
 NGINX_SITE=/etc/nginx/sites-available/agora.conf
 as_agora() { sudo -u "$RUNAS" -H "$@"; }
+# nginx cannot listen on [::] on a server with IPv6 switched off, so the site
+# is made without its IPv6 lines there, as 2-install-agora.sh made it.
+without_ipv6_if_off() { if [ -d /proc/sys/net/ipv6 ]; then cat; else sed '/listen \[::\]/d'; fi; }
 
 [ -d "$CHECKOUT/.git" ] || die "no checkout at $CHECKOUT; run 2-install-agora.sh first"
 [ -f "$ENV_FILE" ] || die "no $ENV_FILE; run 2-install-agora.sh first"
@@ -137,7 +140,7 @@ fi
 
 rendered=$(mktemp)
 trap 'rm -f "$rendered"' EXIT
-sed "s/agora\.example\.edu/$DOMAIN/g" "$RELEASE/deploy/nginx.conf" > "$rendered"
+sed "s/agora\.example\.edu/$DOMAIN/g" "$RELEASE/deploy/nginx.conf" | without_ipv6_if_off > "$rendered"
 if ! cmp -s "$rendered" "$NGINX_SITE"; then
   cp -p "$NGINX_SITE" "$NGINX_SITE.previous"
   install -o root -g root -m 0644 "$rendered" "$NGINX_SITE"

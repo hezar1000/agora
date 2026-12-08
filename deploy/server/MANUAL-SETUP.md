@@ -396,6 +396,27 @@ Redis has no password yet; it gets one in [step 17](#step-17-give-redis-its-pass
 sudo apt-get install -y nginx
 ```
 
+**Is IPv6 switched off on this server?** Some university servers have it
+off. nginx then cannot listen on IPv6, and refuses to start with any site
+that asks it to, including its own default site. Find out now:
+
+```sh
+test -d /proc/sys/net/ipv6 && echo "IPv6 on" || echo "IPv6 off"
+```
+
+If it says `IPv6 off`, the install above probably ended with an error
+such as `nginx: [emerg] socket() [::]:80 failed (97: Address family not
+supported by protocol)`. Remove the IPv6 line from the default site and
+let the install finish:
+
+```sh
+sudo sed -i '/listen \[::\]/d' /etc/nginx/sites-available/default
+sudo dpkg --configure -a
+sudo systemctl start nginx
+```
+
+Steps 20 and 21 each have one line that does the same for Agora's sites.
+
 **Check** on the server:
 
 ```sh
@@ -828,10 +849,17 @@ server {
     location / { return 404; }
 }
 EOF
+# Without IPv6 (step 9), drop the IPv6 line. Does nothing if IPv6 is on.
+test -d /proc/sys/net/ipv6 || sudo sed -i '/listen \[::\]/d' /etc/nginx/sites-available/agora-acme.conf
 sudo ln -sfn /etc/nginx/sites-available/agora-acme.conf /etc/nginx/sites-enabled/agora-acme.conf
 sudo nginx -t
-sudo systemctl reload nginx
+sudo systemctl reload-or-restart nginx
 ```
+
+If `nginx -t` reports `socket() [::]:80 failed`, another enabled site still
+asks for IPv6. `sudo grep -Rn '\[::\]' /etc/nginx/sites-enabled /etc/nginx/conf.d`
+shows which. A site left over from an earlier installation should be
+switched off (`sudo rm /etc/nginx/sites-enabled/<name>`), not edited.
 
 **Check** that the challenge folder is reachable from outside, with a test
 file:
@@ -897,6 +925,8 @@ one:
 ```sh
 sudo sed "s/agora\.example\.edu/$DOMAIN/g" /home/agora/agora/deploy/nginx.conf \
     | sudo tee /etc/nginx/sites-available/agora.conf >/dev/null
+# Without IPv6 (step 9), drop the IPv6 lines. Does nothing if IPv6 is on.
+test -d /proc/sys/net/ipv6 || sudo sed -i '/listen \[::\]/d' /etc/nginx/sites-available/agora.conf
 sudo rm -f /etc/nginx/sites-enabled/agora-acme.conf /etc/nginx/sites-available/agora-acme.conf
 sudo ln -sfn /etc/nginx/sites-available/agora.conf /etc/nginx/sites-enabled/agora.conf
 sudo nginx -t
@@ -1278,7 +1308,19 @@ sudo -u agora -H /home/agora/venv/bin/pip check
 ### U6. Bring the server's config files up to date
 
 The server runs copies of the repository's nginx site, systemd units and
-helpers. Compare each with the new release:
+helpers. The nginx site is made from `nginx.conf` with your hostname filled
+in and, on a server without IPv6, the IPv6 lines left out, as in step 21.
+This function prints it the way it should be on this server. Paste it
+once:
+
+```sh
+nginx_site() {
+  sudo sed "s/agora\.example\.edu/$DOMAIN/g" "$SRC/nginx.conf" |
+    if test -d /proc/sys/net/ipv6; then cat; else sed '/listen \[::\]/d'; fi
+}
+```
+
+Then compare each file with the new release:
 
 ```sh
 SRC=$RELEASE/deploy
@@ -1291,8 +1333,7 @@ done
 for f in agora-backup agora-manage; do
   sudo cmp -s "$SRC/server/$f" "/usr/local/sbin/$f" || echo "CHANGED: $f"
 done
-sudo sed "s/agora\.example\.edu/$DOMAIN/g" "$SRC/nginx.conf" \
-    | sudo cmp -s - /etc/nginx/sites-available/agora.conf || echo "CHANGED: nginx site"
+nginx_site | sudo cmp -s - /etc/nginx/sites-available/agora.conf || echo "CHANGED: nginx site"
 ```
 
 No output means nothing changed: go to U7. For each `CHANGED` line:
@@ -1308,8 +1349,7 @@ No output means nothing changed: go to U7. For each `CHANGED` line:
 
   ```sh
   sudo cp -p /etc/nginx/sites-available/agora.conf /etc/nginx/sites-available/agora.conf.previous
-  sudo sed "s/agora\.example\.edu/$DOMAIN/g" "$SRC/nginx.conf" \
-      | sudo tee /etc/nginx/sites-available/agora.conf >/dev/null
+  nginx_site | sudo tee /etc/nginx/sites-available/agora.conf >/dev/null
   sudo nginx -t && sudo systemctl reload nginx
   ```
 

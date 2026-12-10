@@ -83,7 +83,7 @@ def guest_classes_full(now=None):
 
 
 @transaction.atomic
-def create(owner, *, guest_owner=False, now=None):
+def create(owner, *, guest_owner=False, microphone=False, now=None):
     """A demonstration class, ready to teach, owned by ``owner``.
 
     Empty of students on purpose. The people trying it out are the students:
@@ -93,6 +93,9 @@ def create(owner, *, guest_owner=False, now=None):
 
     What the old one-time session lacked and this has: a lecture that is open
     right now, queues that are open, and a code short enough to say out loud.
+
+    ``microphone`` turns on the classroom microphone, off by default as it is
+    for a real course; the start page offers it and the console switches it.
     """
     now = now or timezone.now()
     code = _fresh_code()
@@ -109,9 +112,9 @@ def create(owner, *, guest_owner=False, now=None):
         # Twice the chance for someone who has not spoken: the default policy,
         # and the one worth showing off.
         spoken_weight=0.5,
-        # A demo is for trying things, the phone microphone included; the
+        # Off unless asked for on the start page, as in a real course; the
         # console switches it off and on (SandboxViews.microphone).
-        classroom_microphone=True,
+        classroom_microphone=microphone,
     )
 
     presets.apply_preset(course, presets.COVERAGE_AND_VOLUME)

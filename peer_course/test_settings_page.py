@@ -56,10 +56,16 @@ class SettingsFieldsetTests(SimpleTestCase):
         self.assertEqual(opening, ["course", "visibility", "enrolment"])
 
     def test_checkboxes_are_not_given_the_form_control_class(self):
-        for name, field in self.form.fields.items():
-            if isinstance(field.widget, forms.CheckboxInput):
-                with self.subTest(field=name):
-                    self.assertNotIn("form-control", field.widget.attrs.get("class", ""))
+        # Wearing it, a checkbox loses its tick: a ticked weekday or list
+        # looked exactly like one left out.
+        from .forms import CourseSessionForm
+
+        boxes = (forms.CheckboxInput, forms.CheckboxSelectMultiple)
+        for form in (self.form, CourseSessionForm()):
+            for name, field in form.fields.items():
+                if isinstance(field.widget, boxes):
+                    with self.subTest(form=type(form).__name__, field=name):
+                        self.assertNotIn("form-control", field.widget.attrs.get("class", ""))
 
     def test_validation_errors_are_shown_on_the_page(self):
         # They used to reach the instructor only as an alert() telling them to

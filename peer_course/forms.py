@@ -136,7 +136,10 @@ class CourseForm(ModelForm):
         }
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            if isinstance(field.widget, forms.CheckboxInput):
+            # A group of checkboxes (the weekdays, the lists that count)
+            # too: wearing .form-control, each box lost its tick, so a
+            # chosen day looked the same as one left out.
+            if isinstance(field.widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple)):
                 # Bootstrap 3 stretches .form-control to 100% width, so a
                 # checkbox wearing it becomes a large empty box adrift from
                 # its label. Checkboxes are styled by their .checkbox wrapper.
@@ -283,7 +286,10 @@ class CourseSessionForm(ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            if isinstance(field.widget, forms.CheckboxInput):
+            # A group of checkboxes (the weekdays, the lists that count)
+            # too: wearing .form-control, each box lost its tick, so a
+            # chosen day looked the same as one left out.
+            if isinstance(field.widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple)):
                 # Bootstrap 3 stretches .form-control to 100% width, so a
                 # checkbox wearing it becomes a large empty box adrift from
                 # its label. Checkboxes are styled by their .checkbox wrapper.

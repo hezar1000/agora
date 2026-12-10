@@ -6,8 +6,13 @@ here. The page can fill it in from a preset (institution_presets.py), but only
 the saved row is ever read; no page looks at a preset.
 """
 
+import re
+
 from django.core.validators import RegexValidator
 from django.db import models
+
+# A bare domain such as example.edu, without the @.
+EMAIL_DOMAIN_REGEX = r"^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"
 
 hex_colour = RegexValidator(
     r"^#[0-9a-fA-F]{6}$", "Use a six-digit hex colour such as #1f3a5f."
@@ -16,6 +21,10 @@ hex_colour = RegexValidator(
 
 class Institution(models.Model):
     """The one row of institution-wide settings (primary key 1)."""
+
+    DOMAIN_PATTERN = re.compile(EMAIL_DOMAIN_REGEX)
+    # Stands in for the institution's domain in examples until one is set.
+    EXAMPLE_DOMAIN = "example.edu"
 
     name = models.CharField(
         "Institution name",
@@ -34,7 +43,7 @@ class Institution(models.Model):
         blank=True,
         validators=[
             RegexValidator(
-                r"^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$",
+                EMAIL_DOMAIN_REGEX,
                 "Enter a domain such as example.edu, without the @.",
             )
         ],
@@ -106,4 +115,4 @@ class Institution(models.Model):
 
     @property
     def example_email(self):
-        return f"you@{self.email_domain or 'example.edu'}"
+        return f"you@{self.email_domain or self.EXAMPLE_DOMAIN}"

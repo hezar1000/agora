@@ -96,6 +96,20 @@
     colour.addEventListener("input", function () { frame.style.background = colour.value; });
     name.addEventListener("input", function () { shownName.textContent = name.value; });
 
+    // The examples follow the email domain as it is typed (or filled in by a
+    // preset), as the form does when the page loads.
+    var domain = document.getElementById("{{ form.email_domain.id_for_label }}");
+    var supportEmail = document.getElementById("{{ form.support_email.id_for_label }}");
+    var policiesUrl = document.getElementById("{{ form.policies_url.id_for_label }}");
+    var domainPattern = /^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+    var exampleDomain = "{{ form.fields.email_domain.widget.attrs.placeholder|escapejs }}";
+    domain.addEventListener("input", function () {
+      var typed = domain.value.trim().replace(/^@+/, "").toLowerCase();
+      var shown = domainPattern.test(typed) ? typed : exampleDomain;
+      supportEmail.placeholder = "agora-help@" + shown;
+      policiesUrl.placeholder = "https://" + shown + "/policies";
+    });
+
     // A preset fills in the form, and the preview with it. Nothing is saved
     // until the form is submitted.
     var presets = JSON.parse(document.getElementById("institution-presets").textContent);

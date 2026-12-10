@@ -80,7 +80,7 @@
 
         <label for="tempExportEmail" class="export-form__label export-form__label--spaced">Or email it</label>
         <div class="input-group">
-          <input type="email" class="form-control" id="tempExportEmail" value="{{ request.user.email }}" autocomplete="email">
+          <input type="email" class="form-control" id="tempExportEmail" value="{{ request.user.email }}" placeholder="{{ institution.example_email }}" autocomplete="email">
           <button type="button" class="btn btn-outline-primary" id="export-email">
             <span class="bi bi-envelope" aria-hidden="true"></span> Email CSV
           </button>

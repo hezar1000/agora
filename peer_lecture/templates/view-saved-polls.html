@@ -2,6 +2,17 @@
 {% block extra_style %}
 <link rel="stylesheet" href="{% static 'peer_lecture/polls.css' %}">
 {% endblock %}
+<style>
+/* The Polls page narrows its panel for this list (polls-panel--narrow in
+   polls.html), so the row's buttons keep their text size but have a little
+   less padding, wrap under each other if they must, and a long title wraps
+   rather than squeezing them. */
+#view-saved-polls #poll-title { flex: 1 1 auto; min-width: 0; }
+#view-saved-polls #poll-title h4 { overflow-wrap: anywhere; }
+#view-saved-polls #poll-actions { flex: 0 1 auto; }
+#view-saved-polls #poll-actions > div:first-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+#view-saved-polls #poll-actions .btn { --bs-btn-padding-x: .6rem; --bs-btn-padding-y: .3rem; }
+</style>
 {% if not saved_polls %}
 {% if not is_student %}
 <p> No Saved polls, create or upload one. </p>

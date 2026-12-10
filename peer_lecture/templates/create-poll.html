@@ -13,6 +13,10 @@
     border-color: var(--agora-accent);
 }
 
+/* Capped so the fields and buttons do not stretch across a wide polls panel.
+   The Polls page narrows its panel to match (polls-panel--narrow in polls.html),
+   so change the two together. */
+.create-poll { max-width: 985px; }
 /* polls.css pads every fieldset 1em; this form's sections sit 10% closer. */
 .create-poll fieldset { padding: .9em !important; }
 /* Section titles at 90% of Bootstrap's legend size (calc(1.275rem + .3vw), 1.5rem from 1200px). */

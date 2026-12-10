@@ -12,6 +12,10 @@
   /* As tall as the polls inside it (iFrameResize sets it). The lecture
      page's panels stretch their frame to fill them instead. */
   .polls-panel iframe { display: block; border: 0; flex: none; }
+  /* While the frame shows the poll form or the saved polls, the panel
+     narrows to 985px plus its own padding (the form's cap in
+     create-poll.html). A running poll and its results keep the full width. */
+  .polls-panel--narrow { max-width: calc(985px + 2rem); }
 </style>
 {% endblock %}
 
@@ -52,11 +56,17 @@
 
     function iframeLoaded() {
         refreshChips();
-        if (is_instructor) {
-            poll_board = document.getElementById('polling-instructor').contentWindow;
-        } else {
-            poll_board = document.getElementById('polling-student').contentWindow;
-        }
+        const frame = document.getElementById(is_instructor ? 'polling-instructor' : 'polling-student')
+            || document.querySelector('.polls-panel iframe');
+        poll_board = frame.contentWindow;
+        // Narrow the panel while the frame shows the poll form or the saved
+        // polls; every view the frame moves to loads again, so this follows it.
+        let narrow = false;
+        try {
+            narrow = !!frame.contentDocument.querySelector('.create-poll')
+                || frame.contentWindow.showingSavedPolls === true;
+        } catch (e) {}
+        frame.closest('.polls-panel').classList.toggle('polls-panel--narrow', narrow);
     }
 </script>
 

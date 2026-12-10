@@ -38,6 +38,7 @@ from peer_lecture.models import Lecture
 
 from . import participation_presets as presets
 from .models import Course, CourseMember, CourseSession, HandRaise, default_course_timezone
+from .sessions import course_timezone
 
 #: Long enough to run a meeting, short enough that a forgotten one goes away.
 LIFETIME = timedelta(hours=3)
@@ -129,7 +130,12 @@ def create(owner, *, guest_owner=False, now=None):
 
     # A lecture happening now: a session whose window contains this moment,
     # and an unended Lecture row, which is what `currentLecture` looks for.
-    local = timezone.localtime(now)
+    # The window is written in the course's own zone, which is how every
+    # session is read. Written in the server's zone (UTC), a class in
+    # Vancouver had its lecture eight hours in the future: no session was
+    # active, so the students' list buttons stayed greyed out until the
+    # instructor ended the lecture and started it again.
+    local = timezone.localtime(now, course_timezone(course))
     CourseSession.objects.create(
         course=course,
         is_template=False,

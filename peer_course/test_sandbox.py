@@ -440,6 +440,24 @@ class ItActuallyWorksTests(TestCase):
         self.assertIsNotNone(active_session_for_course(course))
         self.assertIsNotNone(Lecture.currentLecture(course.id))
 
+    def test_the_lecture_is_open_in_a_course_outside_the_servers_zone(self):
+        # The server runs in UTC; an institution in Vancouver gives its courses
+        # that zone. The window used to be written in UTC and read in
+        # Vancouver time, eight hours in the future, so no session was active
+        # and a joiner's list buttons stayed greyed out.
+        from peer_home.models import Institution
+
+        institution = Institution.current()
+        institution.default_timezone = "America/Vancouver"
+        institution.save()
+        course = self.start_a_class()
+        self.assertEqual(course.course_timezone, "America/Vancouver")
+
+        student = self.join(course, "Ada Visitor")
+        status = student.get(reverse("home:check_status")).json()
+        self.assertTrue(status["session_active"])
+        self.assertFalse(status["disbale_green"])
+
     def test_a_joiner_sees_the_lecture_rather_than_an_enrolment_page(self):
         course = self.start_a_class()
         student = self.join(course, "Ada Visitor")

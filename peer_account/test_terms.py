@@ -9,7 +9,7 @@ and the name box shows only when the account has none, and may be left empty.
 import re
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from peer_account.models import Profile
@@ -32,6 +32,14 @@ class TermsPromptTests(TestCase):
         self.assertContains(response, 'name="accept_terms"')
         self.assertNotContains(response, 'name="first_name"')
 
+    @override_settings(ASK_FOR_NAME=False)
+    def test_no_name_box_while_asking_for_names_is_off(self):
+        user = User.objects.create_user("unnamed")
+        response = self.list_page(user)
+        self.assertContains(response, 'id="termsModal"')
+        self.assertNotContains(response, 'name="first_name"')
+
+    @override_settings(ASK_FOR_NAME=True)
     def test_unnamed_account_gets_optional_name_box(self):
         user = User.objects.create_user("unnamed")
         response = self.list_page(user)

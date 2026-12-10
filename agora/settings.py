@@ -529,6 +529,9 @@ CONTENT_SECURITY_POLICY = "; ".join(_CSP_DIRECTIVES)
 SIGNUP_ENABLED = env_bool("SIGNUP_ENABLED", True)
 GUEST_SESSIONS_ENABLED = env_bool("GUEST_SESSIONS_ENABLED", False)
 OPEN_COURSE_CREATION = env_bool("OPEN_COURSE_CREATION", False)
+# Whether the terms prompt on the course list also offers a name box to
+# accounts without a first name. Off for now; the terms are asked either way.
+ASK_FOR_NAME = env_bool("ASK_FOR_NAME", False)
 
 PRODUCT = "agora"
 

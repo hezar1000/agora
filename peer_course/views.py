@@ -229,7 +229,10 @@ class CourseViews:
             profile.terms_accepted_at is None
             and not sandbox_guard.is_guest(request.user)
         )
-        render_dict["needs_name"] = not (request.user.first_name or "").strip()
+        render_dict["needs_name"] = (
+            getattr(settings, "ASK_FOR_NAME", False)
+            and not (request.user.first_name or "").strip()
+        )
 
         return render(request, "course-list.html", render_dict)
 

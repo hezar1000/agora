@@ -45,7 +45,10 @@ class SettingsFieldsetTests(SimpleTestCase):
         codes = next(
             names for slug, _, _, names in CourseForm.FIELDSETS if slug == "enrolment"
         )
-        self.assertEqual(set(codes), {"instructor_code", "tascode", "stucode"})
+        # With the switch that says whether the student code works.
+        self.assertEqual(
+            set(codes), {"enrolment_open", "instructor_code", "tascode", "stucode"}
+        )
 
     def test_the_first_groups_match_the_other_product(self):
         # The sister product has the same three, in the same order.

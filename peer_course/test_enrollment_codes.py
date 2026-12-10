@@ -1,10 +1,13 @@
-"""The code a class has to be able to type.
+"""The codes people type to join a course.
 
-`secrets.token_urlsafe(18)` gives "xK3-mQ9pR2sT7vW1yZ4aB6cD". It is
-unguessable and unusable: read it out to a lecture hall and nobody gets in.
-New courses get a student code made of three words instead. The TA and
-instructor codes stay random, because `CourseBase.enroll` matches the
-instructor code first, on any course, and hands out the instructor role.
+New courses get a random 8-digit student code, easy to read off a slide, and
+16-digit TA and instructor codes, because `CourseBase.enroll` matches the
+instructor code first, on any course, and hands out the instructor role. The
+instructor can change any of them, to at least 8 characters for students and
+16 for TAs and instructors.
+
+The word list (peer_course.passphrase) is what new student codes were made
+of before; its tests stay while the module does.
 """
 
 import re
@@ -14,7 +17,7 @@ from django.test import SimpleTestCase, TestCase
 
 from peer_course import passphrase
 from peer_course.base import CourseBase
-from peer_course.forms import MIN_STUDENT_CODE_LENGTH
+from peer_course.forms import MIN_STAFF_CODE_LENGTH, MIN_STUDENT_CODE_LENGTH
 from peer_course.models import Course
 
 
@@ -58,20 +61,22 @@ class NewCourseCodeTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("maker")
 
-    def test_a_new_course_gets_a_student_code_of_words(self):
+    def test_a_new_course_gets_an_8_digit_student_code(self):
         course = CourseBase.create(self.user, "CPSC 999 2026W1", True)
 
-        self.assertRegex(course.stucode, r"^[a-z]+-[a-z]+-[a-z]+$")
+        self.assertRegex(course.stucode, r"^[0-9]{8}$")
 
-    def test_the_staff_codes_stay_random(self):
-        # Typing the instructor code makes you an instructor of the course,
-        # on any course, browsable or not.
+    def test_a_new_course_gets_16_digit_staff_codes(self):
         course = CourseBase.create(self.user, "CPSC 998 2026W1", True)
 
         for code in (course.tascode, course.instructor_code):
             with self.subTest(code=code):
-                self.assertGreaterEqual(len(code), 20)
-                self.assertNotRegex(code, r"^[a-z]+-[a-z]+-[a-z]+$")
+                self.assertRegex(code, r"^[0-9]{16}$")
+
+    def test_the_generated_codes_meet_the_settings_minimums(self):
+        # Otherwise a new course could not save its own settings.
+        self.assertGreaterEqual(CourseBase.STUDENT_CODE_DIGITS, MIN_STUDENT_CODE_LENGTH)
+        self.assertGreaterEqual(CourseBase.STAFF_CODE_DIGITS, MIN_STAFF_CODE_LENGTH)
 
     def test_the_three_codes_are_different_from_each_other(self):
         course = CourseBase.create(self.user, "CPSC 997 2026W1", True)
@@ -80,23 +85,24 @@ class NewCourseCodeTests(TestCase):
             len({course.stucode, course.tascode, course.instructor_code}), 3
         )
 
-    def test_a_student_code_already_taken_is_not_handed_out_twice(self):
-        taken = passphrase.generate()
-        CourseBase.create(self.user, "CPSC 996 2026W1", True)
-        Course.objects.filter(displayname="CPSC 996 2026W1").update(stucode=taken)
+    def test_a_code_already_taken_is_not_handed_out_twice(self):
+        # Taken as another course's student code; checked against all three
+        # columns, so a student code is never handed out as a staff code.
+        other = CourseBase.create(self.user, "CPSC 996 2026W1", True)
+        taken = other.stucode
 
         calls = []
 
         def once():
             calls.append(1)
-            return taken if len(calls) == 1 else passphrase.generate()
+            return taken if len(calls) == 1 else CourseBase._digit_code()
 
         code = CourseBase.generate_unique_code(make=once)
 
         self.assertNotEqual(code, taken)
         self.assertGreater(len(calls), 1)
 
-    def test_a_word_code_still_enrolls_a_student(self):
+    def test_an_8_digit_code_enrolls_a_student(self):
         # The whole point: the code works when somebody types it.
         course = CourseBase.create(self.user, "CPSC 995 2026W1", True)
         student = User.objects.create_user("types-it-in")
@@ -136,59 +142,43 @@ class SettingsFormTests(TestCase):
         data.update(overrides)
         return CourseForm(data=data, instance=self.course)
 
-    def test_the_form_it_is_given_is_valid_to_begin_with(self):
-        # Otherwise the assertions below would prove nothing.
+    def test_the_generated_codes_save_as_they_are(self):
         form = self._bound()
         self.assertEqual(form.errors.as_data(), {}, form.errors.as_text())
 
-    def test_a_three_word_student_code_is_accepted(self):
-        form = self._bound(stucode=passphrase.generate())
+    def test_a_student_code_of_8_characters_is_accepted(self):
+        form = self._bound(stucode="58203716")
 
         self.assertNotIn("stucode", form.errors)
 
-    def test_a_one_word_student_code_is_still_refused(self):
-        form = self._bound(stucode="lantern")
+    def test_a_shorter_student_code_is_refused(self):
+        form = self._bound(stucode="x" * (MIN_STUDENT_CODE_LENGTH - 1))
 
         self.assertIn("stucode", form.errors)
+        self.assertIn("at least 8 characters", " ".join(form.errors["stucode"]))
 
-    def test_the_refusal_shows_what_a_good_code_looks_like(self):
-        # The old message said "use a randomly generated code", which is
-        # exactly the thing an instructor was trying to get away from.
-        form = self._bound(stucode="x")
+    def test_a_staff_code_typed_in_needs_16_characters(self):
+        for name in ("tascode", "instructor_code"):
+            with self.subTest(field=name):
+                short = self._bound(**{name: "7" * (MIN_STAFF_CODE_LENGTH - 1)})
+                self.assertIn(name, short.errors)
+                self.assertIn("at least 16 characters", " ".join(short.errors[name]))
+                long_enough = self._bound(**{name: "7" * MIN_STAFF_CODE_LENGTH})
+                self.assertNotIn(name, long_enough.errors)
 
-        message = " ".join(form.errors["stucode"])
-        self.assertIn("words", message)
-        self.assertRegex(message, r"[a-z]+-[a-z]+-[a-z]+")
-
-    @staticmethod
-    def _short_word_code():
-        """Three words, short enough to be under the staff floor.
-
-        A generated code runs from 14 to 29 characters, so `generate()` alone
-        would clear a 20-character rule about half the time. The staff rule
-        is a length floor, not a test for wordiness.
-        """
-        return "-".join(sorted(passphrase.WORDS, key=len)[:3])
-
-    def test_a_short_ta_code_is_refused(self):
-        # Typing the TA code makes you a TA; it is pasted, never read out.
-        form = self._bound(tascode=self._short_word_code())
+    def test_an_8_digit_staff_code_is_refused(self):
+        form = self._bound(tascode="12345678")
 
         self.assertIn("tascode", form.errors)
 
-    def test_a_short_instructor_code_is_refused(self):
-        form = self._bound(instructor_code=self._short_word_code())
+    def test_an_empty_code_is_refused(self):
+        form = self._bound(stucode="")
 
-        self.assertIn("instructor_code", form.errors)
+        self.assertIn("stucode", form.errors)
 
-    def test_the_staff_refusal_says_only_the_student_code_can_be_words(self):
-        form = self._bound(tascode=self._short_word_code())
+    def test_another_courses_code_is_refused(self):
+        other = CourseBase.create(User.objects.create_user("other"), "CPSC 993 2026W1", True)
 
-        self.assertIn("Only the student code can be words",
-                      " ".join(form.errors["tascode"]))
+        form = self._bound(stucode=other.instructor_code)
 
-    def test_the_same_short_code_is_fine_for_students(self):
-        # The two rules differ on purpose, and this is the difference.
-        form = self._bound(stucode=self._short_word_code())
-
-        self.assertNotIn("stucode", form.errors)
+        self.assertIn("stucode", form.errors)

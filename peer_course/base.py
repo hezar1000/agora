@@ -6,7 +6,6 @@ from django.utils import timezone
 from django.db.models import Q
 
 
-from . import passphrase
 from .models import *
 from .models import INSTRUCTOR_ROLES, STAFF_ROLES, default_course_timezone
 
@@ -15,26 +14,26 @@ from .models import INSTRUCTOR_ROLES, STAFF_ROLES, default_course_timezone
 
 class CourseBase:
 
-    @staticmethod
-    def _secure_code(nbytes=18):
-        return secrets.token_urlsafe(nbytes)
+    #: How many digits a new course's codes have. The student code is short
+    #: enough to type off a slide; typing a TA or instructor code makes you
+    #: staff of the course, so those are twice as long.
+    STUDENT_CODE_DIGITS = 8
+    STAFF_CODE_DIGITS = 16
 
     @staticmethod
-    def _student_code():
-        """A code a class can be told out loud; see peer_course.passphrase."""
-        return passphrase.generate()
+    def _digit_code(digits=STUDENT_CODE_DIGITS):
+        """A random code of ``digits`` digits."""
+        return "".join(secrets.choice("0123456789") for _ in range(digits))
 
     @staticmethod
-    def generate_unique_code(nbytes=18, max_attempts=100, make=None):
-        """A code no other course is using.
+    def generate_unique_code(digits=STAFF_CODE_DIGITS, max_attempts=100, make=None):
+        """A code no other course is using, in any of its three codes.
 
-        `make` builds each candidate and defaults to a random token, which is
-        right for the TA and instructor codes: those are pasted into an email
-        once, and whoever types the instructor code becomes an instructor. The
-        student code is made of words instead, because a room full of people
-        has to be able to type it off a slide.
+        `make` builds each candidate and defaults to a random code of
+        ``digits`` digits. The instructor can replace any of a course's codes
+        on the settings page.
         """
-        make = make or (lambda: CourseBase._secure_code(nbytes))
+        make = make or (lambda: CourseBase._digit_code(digits))
         for _ in range(max_attempts):
             code = make()
             if not Course.objects.filter(
@@ -55,7 +54,7 @@ class CourseBase:
             course_timezone=default_course_timezone(),
         )
         expires_at = timezone.now() + timedelta(days=180)
-        c.stucode = CourseBase.generate_unique_code(make=CourseBase._student_code)
+        c.stucode = CourseBase.generate_unique_code(CourseBase.STUDENT_CODE_DIGITS)
         c.tascode = CourseBase.generate_unique_code()
         c.instructor_code = CourseBase.generate_unique_code()
         c.student_code_expires_at = expires_at
@@ -199,6 +198,12 @@ class CourseBase:
             student_code_expires_at__gt=now,
         ).first()
         if c is not None:
+            if not c.enrolment_open:
+                # The code is right, so say why rather than calling it invalid.
+                raise AssertionError(
+                    "Enrolment in this course is closed. Ask your instructor "
+                    "if you think you should be able to join."
+                )
             return CourseBase._enroll(user, c, "student")
 
         c = Course._default_manager.filter(

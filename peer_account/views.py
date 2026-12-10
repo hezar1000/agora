@@ -12,6 +12,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.http import FileResponse
 from django.shortcuts import render as djangoRender
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 import json
@@ -335,15 +336,30 @@ class AuthViews:
     @login_required
     @require_POST
     def update_name(request):
-        """Handles a POST that updates the current user's first_name."""
+        """The welcome prompt on the course list: accepts the terms, and
+        saves a first name when the account has none and one was given.
+
+        Accepting is recorded on the profile, separately from the name, so
+        an account whose name came from the institution's sign-in still
+        agrees to the terms. The name is optional; leaving it blank keeps
+        whatever the account already has.
+        """
         if request.method == 'POST':
-            first_name = request.POST.get('first_name', '').strip()
             user = request.user
-            user.first_name = first_name
-            user.save()
-            return HttpResponseRedirect(reverse("course:enroll"))
-        else:
-            return HttpResponseRedirect(reverse("course:enroll"))
+            if not request.POST.get('accept_terms'):
+                messages.error(request, "Please agree to the terms to continue.")
+                return HttpResponseRedirect(reverse("course:enroll"))
+            first_name = request.POST.get('first_name', '').strip()[:150]
+            if first_name and not (user.first_name or "").strip():
+                user.first_name = first_name
+                user.save(update_fields=["first_name"])
+            Profile.objects.get_or_create(user=user)
+            # An update rather than saving the profile, so a cached copy of
+            # it cannot write over fields changed elsewhere in between.
+            Profile.objects.filter(
+                user=user, terms_accepted_at__isnull=True
+            ).update(terms_accepted_at=timezone.now())
+        return HttpResponseRedirect(reverse("course:enroll"))
 
     @staticmethod
     @never_cache

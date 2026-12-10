@@ -176,20 +176,28 @@
   </div>
 </div>
 
-<div class="modal fade" id="firstNameModal" tabindex="-1" role="dialog" aria-labelledby="firstNameModalLabel" aria-hidden="true">
+{% if needs_terms %}
+{% comment %}
+  Opens until this person has accepted the terms (Profile.terms_accepted_at),
+  whatever their name. The name box shows only when the account has none, and
+  may be left empty.
+{% endcomment %}
+<div class="modal fade" id="termsModal" tabindex="-1" role="dialog" aria-labelledby="termsModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
     <div class="modal-content">
       <form method="POST" action="{% url 'account:update_name' %}">
         {% csrf_token %}
         <div class="modal-header">
-          <h4 class="modal-title" id="firstNameModalLabel">Please enter your name</h4>
+          <h4 class="modal-title" id="termsModalLabel">Before you start</h4>
         </div>
 
         <div class="modal-body d-flex flex-column gap-3">
+          {% if needs_name %}
           <div>
-            <label class="form-label" for="first_name">Your Name</label>
-            <input type="text" class="form-control form-control-lg" id="first_name" name="first_name" placeholder="Your Name" required>
+            <label class="form-label" for="first_name">Your name <span class="text-3 small">(optional)</span></label>
+            <input type="text" class="form-control form-control-lg" id="first_name" name="first_name" placeholder="Your name" maxlength="150">
           </div>
+          {% endif %}
 
           <div>
             <h5 class="mb-2">Please Read the Terms Below</h5>
@@ -241,8 +249,8 @@
         </div>
 
         <div class="modal-footer modal-actions-footer justify-content-between">
-          <div class="form-check m-0"><input class="form-check-input" type="checkbox" id="termsCheckbox" required> <label class="form-check-label" for="termsCheckbox">I have read and agree to the terms above.</label></div>
-          <button type="submit" class="btn btn-primary">Save</button>
+          <div class="form-check m-0"><input class="form-check-input" type="checkbox" id="termsCheckbox" name="accept_terms" value="1" required> <label class="form-check-label" for="termsCheckbox">I have read and agree to the terms above.</label></div>
+          <button type="submit" class="btn btn-primary">Continue</button>
         </div>
       </form>
     </div>
@@ -251,7 +259,7 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    var modal = document.getElementById('firstNameModal');
+    var modal = document.getElementById('termsModal');
     var checkbox = modal.querySelector('#termsCheckbox');
     var submitButton = modal.querySelector('button[type="submit"]');
     submitButton.disabled = !checkbox.checked;
@@ -260,15 +268,16 @@
     });
   });
 </script>
+{% endif %}
 
 {% endblock %}
 
 {% block extra_js %}
-{% if not user.first_name %}
+{% if needs_terms %}
 <script>
-  // A name is required before going on, so the prompt cannot be dismissed.
+  // The terms must be accepted before going on, so the prompt cannot be dismissed.
   document.addEventListener('DOMContentLoaded', function () {
-    new bootstrap.Modal(document.getElementById('firstNameModal'), {
+    new bootstrap.Modal(document.getElementById('termsModal'), {
       backdrop: 'static',
       keyboard: false
     }).show();

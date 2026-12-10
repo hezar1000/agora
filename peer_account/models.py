@@ -26,6 +26,14 @@ class Profile(models.Model):
         "Student number", max_length=32, blank=True, default=""
     )
 
+    # When this person agreed to the terms on the course list, or None if
+    # they have not. The terms prompt opens until this is set. It used to open
+    # only while the account had no first name, so anyone whose name came from
+    # the institution's sign-in never saw the terms at all.
+    terms_accepted_at = models.DateTimeField(
+        "Terms accepted at", null=True, blank=True
+    )
+
     class Meta:
         constraints = [
             models.UniqueConstraint(

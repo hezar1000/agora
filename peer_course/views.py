@@ -37,6 +37,7 @@ from django.utils import timezone
 from django.utils.timezone import now, make_aware
 from peer_home.wrappers import render
 from django.views.decorators.http import require_POST
+from peer_account.models import Profile
 from peer_lecture.models import Lecture, Poll, PollResult, Message
 from peer_lecture.microphone import disable_classroom_microphone
 from .participation import course_session_participation_grades
@@ -218,6 +219,17 @@ class CourseViews:
         )
 
         render_dict["next"] = request.GET.get("next", "")
+
+        # The welcome prompt: the terms until this person has accepted them,
+        # with a name box only when the account has no first name. Accounts
+        # made for a demonstration class or a lecture's guests are left out,
+        # as they were when the prompt keyed on the name: they always have one.
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        render_dict["needs_terms"] = (
+            profile.terms_accepted_at is None
+            and not sandbox_guard.is_guest(request.user)
+        )
+        render_dict["needs_name"] = not (request.user.first_name or "").strip()
 
         return render(request, "course-list.html", render_dict)
 

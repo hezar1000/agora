@@ -14,6 +14,7 @@ urlpatterns = [
     re_path(r"^mfa/setup/$", MFAViews.setup, name="mfa_setup"),
     re_path(r"^mfa/verify/$", MFAViews.verify, name="mfa_verify"),
     re_path(r"^about/$", AuthViews.about, name="about"),
+    re_path(r"^about/(?P<slug>[a-z-]+)/$", AuthViews.about_feature, name="about_feature"),
     re_path(r"^password_change/$", PasswordChangeView.as_view(), name="password_change"),
     re_path(r"^(?P<uid>[0-9]+)/view/$", AuthViews.user_view, name="view"),
     re_path(r"^(?P<uid>[0-9]+)/protected_photo/$", AuthViews.protected_photo, name="protected_photo"),

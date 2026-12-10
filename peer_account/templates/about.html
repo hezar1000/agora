@@ -18,11 +18,19 @@
   }
   .about-hero h1 { color: #fff; font-size: clamp(2rem, 1.3rem + 2vw, 2.9rem); letter-spacing: -.035em; max-width: 18ch; margin-bottom: .75rem; }
   .about-hero p { font-size: 1.05rem; opacity: .88; max-width: 60ch; margin: 0; }
-  .about-hero .btn-light { --bs-btn-bg: #fff; --bs-btn-color: #111; --bs-btn-border-color: #fff; --bs-btn-hover-bg: #f1f1f1; --bs-btn-hover-color: #111; }
   .feature-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
   .feature { padding: 1.25rem; }
+  /* Grid cells, so none of the stylesheet's space between stacked panels. */
+  .feature-grid > .panel, .feature-grid > .panel + .panel { margin: 0; }
   .feature h2 { font-size: 1rem; margin: .75rem 0 .35rem; }
   .feature p { color: var(--agora-text-2); margin: 0; font-size: .9rem; }
+  /* Each card opens its feature's page. */
+  a.feature { display: flex; flex-direction: column; color: inherit; text-decoration: none;
+              transition: border-color .15s, box-shadow .15s, transform .15s; }
+  a.feature:hover { border-color: var(--agora-accent); box-shadow: var(--agora-shadow-lg); transform: translateY(-2px); }
+  a.feature:focus-visible { outline: 3px solid var(--agora-accent); outline-offset: 2px; }
+  .feature__more { margin-top: auto; padding-top: .85rem; font-size: .85rem; font-weight: 600; color: var(--agora-accent); }
+  @media (prefers-reduced-motion: reduce) { a.feature { transition: none; } a.feature:hover { transform: none; } }
 </style>
 {% endblock %}
 
@@ -33,41 +41,34 @@
     <p>Agora is an interactive participation platform designed to modernize the classroom experience. It provides real-time hand-raising, live class polling, and automated participation tracking — all in a single, unified interface.</p>
     <div class="d-flex flex-wrap gap-2 mt-4">
       {% if user.is_authenticated %}
-        <a class="btn btn-light btn-lg" href="/course/list/">Go to your courses</a>
+        <a class="btn btn-outline-light btn-lg" href="/course/list/">Go to your courses</a>
       {% else %}
-        <a class="btn btn-light btn-lg" href="{% url 'account:login' %}">Log In/Try a Temp Account</a>
+        <a class="btn btn-outline-light btn-lg" href="{% url 'account:login' %}">Log in</a>
         {% if SIGNUP_ENABLED %}<a class="btn btn-outline-light btn-lg" href="{% url 'account:signup' %}">Sign Up</a>{% endif %}
+      {% endif %}
+      {% comment %}
+        Offered to everyone, enrolled or not: a demo class is the quickest way
+        to see a lecture from both sides, and it touches no real course.
+      {% endcomment %}
+      {% if GUEST_SESSIONS_ENABLED %}
+        <a class="btn btn-outline-light btn-lg" href="{% url 'course:sandbox_start' %}">
+          <span class="bi bi-easel" aria-hidden="true"></span> Try a demo class
+        </a>
       {% endif %}
     </div>
   </section>
 
-  <h2 class="h4 mb-3">Key Features:</h2>
+  <h2 class="h4 mb-1">Key features</h2>
+  <p class="text-2 mb-3">Open any feature for the details and screenshots.</p>
   <div class="feature-grid mb-4">
-    <article class="panel feature">
-      <span class="stat__icon"><span class="bi bi-hand-index-thumb" aria-hidden="true"></span></span>
-      <h2>Multi-Color Hand Lists:</h2>
-      <p>Four separate hand-raising queues (Green, Blue, Red, Yellow) to segment questions, quick polls, clarifications, or special activities.</p>
-    </article>
-    <article class="panel feature">
-      <span class="stat__icon"><span class="bi bi-calendar-check" aria-hidden="true"></span></span>
-      <h2>Automated Session Management:</h2>
-      <p>Schedule sessions in advance, auto-start and auto-end based on course settings or manual overrides.</p>
-    </article>
-    <article class="panel feature">
-      <span class="stat__icon"><span class="bi bi-graph-up-arrow" aria-hidden="true"></span></span>
-      <h2>Live Participation Scoring:</h2>
-      <p>Points are awarded automatically as students speak, with bonus points for follow-on contributions.</p>
-    </article>
-    <article class="panel feature">
-      <span class="stat__icon"><span class="bi bi-chat-square-text" aria-hidden="true"></span></span>
-      <h2>Built-In Message Board &amp; Polls:</h2>
-      <p>Seamlessly integrate instructor announcements, Q&amp;A, and live polling without leaving the session.</p>
-    </article>
-    <article class="panel feature">
-      <span class="stat__icon"><span class="bi bi-mic" aria-hidden="true"></span></span>
-      <h2>Classroom Microphone:</h2>
-      <p>Chosen students can speak through their device's microphone and the classroom speakers. Instructors can keep an iPad silent while a laptop runs sound-only mode.</p>
-    </article>
+    {% for feature in features %}
+      <a class="panel feature" href="{% url 'account:about_feature' slug=feature.slug %}">
+        <span class="stat__icon"><span class="bi {{ feature.icon }}" aria-hidden="true"></span></span>
+        <h2>{{ feature.title }}</h2>
+        <p>{{ feature.summary }}</p>
+        <span class="feature__more">See how it works <span aria-hidden="true">&rarr;</span></span>
+      </a>
+    {% endfor %}
   </div>
 
   <div class="row g-4">

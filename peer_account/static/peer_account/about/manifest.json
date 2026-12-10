@@ -1,0 +1,230 @@
+{
+ "lists-called.webp": [
+  980,
+  273
+ ],
+ "lists-closed.webp": [
+  980,
+  273
+ ],
+ "lists-hands-up.webp": [
+  330,
+  520
+ ],
+ "lists-open.webp": [
+  980,
+  273
+ ],
+ "lists-spoken.webp": [
+  330,
+  190
+ ],
+ "lists-student-closed.webp": [
+  570,
+  262
+ ],
+ "lists-student-open.webp": [
+  570,
+  262
+ ],
+ "lists-student-picked.webp": [
+  420,
+  232
+ ],
+ "lists-student-raised.webp": [
+  570,
+  262
+ ],
+ "messages-instructor.webp": [
+  330,
+  560
+ ],
+ "messages-student-reply.webp": [
+  406,
+  360
+ ],
+ "messages-student-write.webp": [
+  406,
+  520
+ ],
+ "microphone-instructor.webp": [
+  980,
+  84
+ ],
+ "microphone-setting.webp": [
+  560,
+  108
+ ],
+ "microphone-sound-page.webp": [
+  888,
+  262
+ ],
+ "microphone-student.webp": [
+  980,
+  258
+ ],
+ "overview-classroom-microphone.webp": [
+  1440,
+  900
+ ],
+ "overview-hand-lists.webp": [
+  1440,
+  900
+ ],
+ "overview-message-board.webp": [
+  1440,
+  900
+ ],
+ "overview-participation-scoring.webp": [
+  1440,
+  900
+ ],
+ "overview-polls.webp": [
+  1440,
+  900
+ ],
+ "overview-session-management.webp": [
+  1440,
+  900
+ ],
+ "polls-create.webp": [
+  926,
+  775
+ ],
+ "polls-kind-likert.webp": [
+  984,
+  232
+ ],
+ "polls-kind-multiple.webp": [
+  984,
+  232
+ ],
+ "polls-kind-numerical.webp": [
+  984,
+  232
+ ],
+ "polls-kind-participation-results.webp": [
+  926,
+  400
+ ],
+ "polls-kind-participation.webp": [
+  984,
+  232
+ ],
+ "polls-kind-text-results.webp": [
+  926,
+  520
+ ],
+ "polls-kind-text.webp": [
+  984,
+  332
+ ],
+ "polls-results.webp": [
+  926,
+  386
+ ],
+ "polls-saved.webp": [
+  926,
+  420
+ ],
+ "polls-student-answer.webp": [
+  984,
+  254
+ ],
+ "polls-student-results.webp": [
+  926,
+  382
+ ],
+ "schedule-auto-start.webp": [
+  560,
+  88
+ ],
+ "schedule-calendar.webp": [
+  900,
+  330
+ ],
+ "schedule-lectures.webp": [
+  986,
+  330
+ ],
+ "schedule-pattern.webp": [
+  900,
+  238
+ ],
+ "schedule-start-button.webp": [
+  980,
+  85
+ ],
+ "schedule-student-home.webp": [
+  980,
+  85
+ ],
+ "scoring-course.webp": [
+  330,
+  206
+ ],
+ "scoring-export.webp": [
+  500,
+  632
+ ],
+ "scoring-preset.webp": [
+  924,
+  98
+ ],
+ "scoring-student-chart.webp": [
+  980,
+  222
+ ],
+ "scoring-student-summary.webp": [
+  980,
+  278
+ ],
+ "scoring-summary.webp": [
+  900,
+  309
+ ],
+ "ui-course-list.webp": [
+  992,
+  225
+ ],
+ "ui-course-tab.webp": [
+  1032,
+  470
+ ],
+ "ui-dark.webp": [
+  1032,
+  520
+ ],
+ "ui-full-instructor.webp": [
+  1440,
+  900
+ ],
+ "ui-full-student.webp": [
+  1440,
+  900
+ ],
+ "ui-lecture-tab.webp": [
+  1032,
+  515
+ ],
+ "ui-phone-menu.webp": [
+  390,
+  760
+ ],
+ "ui-phone.webp": [
+  390,
+  760
+ ],
+ "ui-polls-tab.webp": [
+  1032,
+  215
+ ],
+ "ui-sidebar.webp": [
+  247,
+  300
+ ],
+ "ui-theme-switch.webp": [
+  236,
+  48
+ ]
+}

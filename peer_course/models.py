@@ -92,6 +92,16 @@ class Course(models.Model):
         unique=True,
     )
     """Student enters this auto-generated code to enroll in the course"""
+    # Whether the student code enrols anyone. Closing it leaves the course,
+    # its students and the TA and instructor codes as they are.
+    enrolment_open = models.BooleanField(
+        "Enrolment open",
+        default=True,
+        help_text=(
+            "Students can join with the student code. Turn it off to stop new "
+            "students joining; everyone already enrolled keeps their place."
+        ),
+    )
     course_timezone = models.CharField(
         "Course Timezone",
         max_length=32,

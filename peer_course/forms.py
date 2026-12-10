@@ -13,13 +13,14 @@ from multiselectfield import MultiSelectFormField
 from .models import DAYS_OF_WEEK
 
 
-from . import passphrase
 from .models import Course, CourseSession
 
 
-#: A three-word code from peer_course.passphrase is 15 characters at its
-#: shortest, so this rejects a one-word code without rejecting ours.
-MIN_STUDENT_CODE_LENGTH = 12
+#: The shortest code a course may have. New courses are given codes of exactly
+#: these lengths (CourseBase.STUDENT_CODE_DIGITS, STAFF_CODE_DIGITS). Typing a
+#: TA or instructor code makes you staff of the course, so those are longer.
+MIN_STUDENT_CODE_LENGTH = 8
+MIN_STAFF_CODE_LENGTH = 16
 
 
 class CourseForm(ModelForm):
@@ -42,6 +43,7 @@ class CourseForm(ModelForm):
             "tascode",
             "included_lists",
             "stucode",
+            "enrolment_open",
             "show_participation_grade",
             "allow_multiple_queues",
             "classroom_microphone",
@@ -76,9 +78,12 @@ class CourseForm(ModelForm):
         (
             "enrolment",
             "Enrolment codes",
-            "People join by entering one of these. Each must be at least 20 "
-            "characters and unique across every course.",
-            ("instructor_code", "tascode", "stucode"),
+            "People join by entering one of these. New courses get a random "
+            "8-digit student code and 16-digit TA and instructor codes; you "
+            "can change them. A student code needs at least 8 characters, a "
+            "TA or instructor code at least 16, and each must be unique "
+            "across every course.",
+            ("enrolment_open", "instructor_code", "tascode", "stucode"),
         ),
         (
             # Not "lectures": the term's schedule further down the page already
@@ -158,19 +163,21 @@ class CourseForm(ModelForm):
             if not self.fields[name].help_text:
                 self.fields[name].help_text = text
 
+    def _check_length(self, name, code, minimum):
+        """Refuse an empty code, or one shorter than ``minimum`` characters."""
+        if not code or not code.strip():
+            raise forms.ValidationError("A course needs this code; enter one.")
+        if len(code.strip()) < minimum:
+            raise forms.ValidationError("Use at least %d characters." % minimum)
+
     def clean_instructor_code(self):
         """
         Validate that the instructor code isn't used by another course.
         """
         instructor_code = self.cleaned_data["instructor_code"]
-        # Staff codes are pasted into an email once, never read out, and
-        # typing this one makes you an instructor of the course -- so it stays long
-        # and random. Only the student code is made of words.
-        if not instructor_code or len(instructor_code) < 20:
-            raise forms.ValidationError(
-                "Use a randomly generated code of at least 20 characters. "
-                "Only the student code can be words."
-            )
+        # Typing this one makes you an instructor of the course, so one chosen
+        # by hand must be at least MIN_STAFF_CODE_LENGTH long.
+        self._check_length("instructor_code", instructor_code, MIN_STAFF_CODE_LENGTH)
         if self.courseid:
             course_found = Course.objects.filter(
                 ~Q(id=self.courseid),
@@ -191,17 +198,10 @@ class CourseForm(ModelForm):
         Validate that the student code isn't used by another course.
         """
         stucode = self.cleaned_data["stucode"]
-        # This is the one a class types off a slide, so it does not have to
-        # be twenty random characters -- three words is plenty against ten
-        # enrolment attempts per account every five minutes, and enrolling
-        # gets you no more than the student role in a course already open to
-        # students. New courses are given a code like "copper-lantern-thistle".
-        if not stucode or len(stucode.strip()) < MIN_STUDENT_CODE_LENGTH:
-            raise forms.ValidationError(
-                "Use at least %d characters -- three or four words joined by "
-                "hyphens works well, for example \u201c%s\u201d."
-                % (MIN_STUDENT_CODE_LENGTH, passphrase.generate())
-            )
+        # The one a class types off a slide. Enrolling with it gets no more
+        # than the student role, and enrolment is limited to ten attempts per
+        # account every five minutes.
+        self._check_length("stucode", stucode, MIN_STUDENT_CODE_LENGTH)
         if self.courseid:
             course_found = Course.objects.filter(
                 ~Q(id=self.courseid),
@@ -222,14 +222,9 @@ class CourseForm(ModelForm):
         Validate that the TA code isn't used by another course.
         """
         tascode = self.cleaned_data["tascode"]
-        # Staff codes are pasted into an email once, never read out, and
-        # typing this one makes you a TA of the course -- so it stays long
-        # and random. Only the student code is made of words.
-        if not tascode or len(tascode) < 20:
-            raise forms.ValidationError(
-                "Use a randomly generated code of at least 20 characters. "
-                "Only the student code can be words."
-            )
+        # Typing this one makes you a TA of the course, so one chosen by hand
+        # must be at least MIN_STAFF_CODE_LENGTH long.
+        self._check_length("tascode", tascode, MIN_STAFF_CODE_LENGTH)
         if self.courseid:
             course_found = Course.objects.filter(
                 ~Q(id=self.courseid),

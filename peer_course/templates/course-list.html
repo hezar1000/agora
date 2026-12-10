@@ -32,6 +32,7 @@
                   <span class="course-tile__meta">
                     <span class="chip chip--accent">Instructor</span>
                     {% if not cm.course.browsable %}<span class="chip citem-text">(Hidden from students)</span>{% endif %}
+                    {% if cm.course.browsable and not cm.course.enrolment_open %}<span class="chip citem-text">(Enrolment closed)</span>{% endif %}
                   </span>
                 </a>
               {% endfor %}
@@ -55,6 +56,7 @@
                   <span class="course-tile__meta">
                     <span class="chip chip--accent">TA</span>
                     {% if not cm.course.browsable %}<span class="chip citem-text">(Hidden from students)</span>{% endif %}
+                    {% if cm.course.browsable and not cm.course.enrolment_open %}<span class="chip citem-text">(Enrolment closed)</span>{% endif %}
                   </span>
                 </a>
               {% endfor %}
@@ -96,6 +98,7 @@
                       <span class="course-tile__name citem-heading">{{ course.displayname }}</span>
                       <span class="course-tile__meta">
                         {% if not course.browsable %}<span class="chip citem-text">(Hidden from students)</span>{% endif %}
+                        {% if course.browsable and not course.enrolment_open %}<span class="chip citem-text">(Enrolment closed)</span>{% endif %}
                       </span>
                     </a>
                   {% endif %}

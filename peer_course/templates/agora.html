@@ -8,6 +8,13 @@
 <style>
   /* What this lecture has earned, in the terms the course grades in. */
   .lecture-standing { font-size: 15px; line-height: 1.5; }
+  /* Nothing to say (a course with no participation scheme, say): no empty
+     frame above a student's buttons. The stylesheet's :empty never matched,
+     because the template always leaves whitespace inside, and in the header
+     this panel is the second child, which agora-ui.css makes a flex row for
+     the instructor's buttons -- hence the id here, to outrank that rule.
+     Follows the attendance lines as the page shows and hides them. */
+  #agora-header-with-btn > .lecture-standing:not(:has(> :not([hidden]))) { display: none; }
   .lecture-standing p { margin: 0 0 2px; }
   .lecture-standing__counted { color: var(--agora-success); font-weight: 600; }
   .lecture-standing__waiting { color: var(--agora-text-2); }

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block page_title %}{{ feature.title }} · About Agora{% endblock %}
+
+{% block extra_style %}
+<style>
+  .feature-page { max-width: 960px; }
+  .feature-page__back { display: inline-flex; align-items: center; gap: .35rem; font-size: .9rem; margin-bottom: 1rem; }
+  .feature-page__head { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1.75rem; }
+  .feature-page__head .stat__icon { flex: none; width: 3rem; height: 3rem; font-size: 1.4rem; }
+  .feature-page__head h1 { font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.2rem); letter-spacing: -.02em; margin: 0 0 .4rem; }
+  .feature-page__lede { font-size: 1.05rem; color: var(--agora-text-2); max-width: 64ch; margin: 0 0 .6rem; }
+  .feature-page__intro { max-width: 70ch; margin: 0; line-height: 1.6; }
+  .feature-page__legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; font-size: .85rem; color: var(--agora-text-2); margin: 0 0 1.5rem; }
+
+  .feature-phase { margin-bottom: 2rem; }
+  .feature-phase__title { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+                          color: var(--agora-text-3); margin: 0 0 .85rem; }
+  .feature-steps { list-style: none; margin: 0; padding: 0; }
+  .feature-step { position: relative; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: .25rem 1rem;
+                  padding-bottom: 1.5rem; }
+  /* The line that joins one step to the next. */
+  .feature-step::before { content: ""; position: absolute; left: calc(1.125rem - 1px); top: 2.4rem; bottom: .2rem;
+                          width: 2px; background: var(--agora-border); }
+  .feature-step:last-child::before { display: none; }
+  .feature-step__number { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center;
+                          font-weight: 600; font-size: .9rem; background: var(--agora-surface); border: 2px solid var(--agora-border); }
+  .feature-step--instructor .feature-step__number { border-color: var(--agora-accent); color: var(--agora-accent); }
+  .feature-step--student .feature-step__number { border-color: var(--list-green); color: var(--list-green); }
+  .feature-step__body { min-width: 0; padding-top: .2rem; }
+  .feature-step__title { font-size: 1.05rem; margin: 0 0 .3rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .feature-step__text { margin: 0; line-height: 1.6; color: var(--agora-text-2); max-width: 68ch; }
+
+  .who { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 600; letter-spacing: .03em;
+         text-transform: uppercase; padding: .15rem .5rem; border-radius: 999px; }
+  .who--instructor { color: var(--agora-accent); background: color-mix(in oklab, var(--agora-accent) 12%, transparent); }
+  .who--student { color: var(--list-green); background: color-mix(in oklab, var(--list-green) 14%, transparent); }
+
+  /* Two screenshots of one step sit side by side when there is room. */
+  .feature-shots { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin-top: .85rem; }
+  .feature-shot { margin: 0; max-width: 100%; }
+  .feature-shot a { display: inline-block; max-width: 100%; border: 1px solid var(--agora-border); border-radius: var(--agora-radius-lg);
+                    overflow: hidden; background: var(--agora-surface-2); box-shadow: var(--agora-shadow); vertical-align: top; }
+  .feature-shot a:focus-visible { outline: 3px solid var(--agora-accent); outline-offset: 3px; }
+  /* Shown at the size it was taken (the file is twice that, for sharpness). */
+  .feature-shot img { display: block; max-width: 100%; height: auto; }
+
+  /* The whole screen, with this feature picked out, before the steps. */
+  .feature-overview { margin: 0 0 1.75rem; }
+  .feature-overview a { display: block; border: 1px solid var(--agora-border); border-radius: var(--agora-radius-lg);
+                        overflow: hidden; box-shadow: var(--agora-shadow); }
+  .feature-overview a:focus-visible { outline: 3px solid var(--agora-accent); outline-offset: 3px; }
+  .feature-overview img { display: block; width: 100%; height: auto; }
+  .feature-overview figcaption { color: var(--agora-text-2); font-size: .85rem; margin-top: .5rem; }
+  .feature-nav { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+                 border-top: 1px solid var(--agora-border); padding-top: 1.25rem; margin-top: .5rem; }
+  .feature-nav a { display: flex; flex-direction: column; text-decoration: none; max-width: 48%; }
+  .feature-nav__label { font-size: .8rem; color: var(--agora-text-3); text-transform: uppercase; letter-spacing: .05em; }
+  .feature-nav__title { font-weight: 600; }
+  .feature-nav__next { margin-left: auto; text-align: right; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page feature-page">
+  <a class="feature-page__back" href="{% url 'account:about' %}">
+    <span class="bi bi-arrow-left" aria-hidden="true"></span> About Agora
+  </a>
+
+  <header class="feature-page__head">
+    <span class="stat__icon"><span class="bi {{ feature.icon }}" aria-hidden="true"></span></span>
+    <div>
+      <h1>{{ feature.title }}</h1>
+      <p class="feature-page__lede">{{ feature.summary }}</p>
+      <p class="feature-page__intro">{{ feature.intro }}</p>
+    </div>
+  </header>
+
+  {% if feature.overview %}
+    {% static "peer_account/about/"|add:feature.overview.file as overview_url %}
+    <figure class="feature-overview">
+      <a href="{{ overview_url }}" target="_blank" rel="noopener" title="Open full size">
+        <img src="{{ overview_url }}" alt="{{ feature.overview.alt }}"
+             {% if feature.overview.width %}width="{{ feature.overview.width }}" height="{{ feature.overview.height }}"{% endif %}>
+      </a>
+      <figcaption>Where it is: the highlighted part of the screen is what this page explains.</figcaption>
+    </figure>
+  {% endif %}
+
+  <p class="feature-page__legend">
+    How it is used in class, step by step:
+    <span class="who who--instructor"><span class="bi bi-person-workspace" aria-hidden="true"></span> Instructor</span>
+    <span class="who who--student"><span class="bi bi-phone" aria-hidden="true"></span> Student</span>
+  </p>
+
+  {% for phase, steps in phases %}
+    <section class="feature-phase" aria-labelledby="phase-{{ forloop.counter }}">
+      <h2 class="feature-phase__title" id="phase-{{ forloop.counter }}">{{ phase.title }}</h2>
+      <ol class="feature-steps" start="{{ steps.0.0 }}">
+        {% for number, step in steps %}
+          <li class="feature-step {% if step.is_student %}feature-step--student{% else %}feature-step--instructor{% endif %}">
+            <span class="feature-step__number" aria-hidden="true">{{ number }}</span>
+            <div class="feature-step__body">
+              <h3 class="feature-step__title">
+                <span class="who {% if step.is_student %}who--student{% else %}who--instructor{% endif %}">{{ step.who }}</span>
+                {{ step.title }}
+              </h3>
+              <p class="feature-step__text">{{ step.text }}</p>
+              {% if step.screenshots %}
+                <div class="feature-shots">
+                  {% for shot in step.screenshots %}
+                    {% static "peer_account/about/"|add:shot.file as shot_url %}
+                    <figure class="feature-shot">
+                      <a href="{{ shot_url }}" target="_blank" rel="noopener" title="Open full size">
+                        <img src="{{ shot_url }}" alt="{{ shot.alt }}" loading="lazy"
+                             {% if shot.width %}width="{{ shot.width }}" height="{{ shot.height }}"{% endif %}>
+                      </a>
+                    </figure>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endfor %}
+
+  <p class="text-3 small mb-4">Screenshots from an example course; the names in them are invented.</p>
+
+  <nav class="feature-nav" aria-label="Other features">
+    {% if previous %}
+      <a href="{% url 'account:about_feature' slug=previous.slug %}">
+        <span class="feature-nav__label"><span aria-hidden="true">&larr;</span> Previous</span>
+        <span class="feature-nav__title">{{ previous.title }}</span>
+      </a>
+    {% endif %}
+    {% if next %}
+      <a class="feature-nav__next" href="{% url 'account:about_feature' slug=next.slug %}">
+        <span class="feature-nav__label">Next <span aria-hidden="true">&rarr;</span></span>
+        <span class="feature-nav__title">{{ next.title }}</span>
+      </a>
+    {% endif %}
+  </nav>
+</div>
+{% endblock %}

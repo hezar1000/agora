@@ -29,7 +29,7 @@ from peer_course.models import INSTRUCTOR_ROLES
 
 from .forms import UserForm, UserEditForm, ProfileForm
 from .models import Profile
-from . import mfa
+from . import about_features, mfa
 
 
 logger = logging.getLogger(__name__)
@@ -154,7 +154,30 @@ class AuthBase:
 class AuthViews:
     @staticmethod
     def about(request):
-        return render(request, "about.html")
+        return render(request, "about.html", {"features": about_features.FEATURES})
+
+    @staticmethod
+    def about_feature(request, slug):
+        """One feature of the About page, in detail, with screenshots."""
+        feature = about_features.BY_SLUG.get(slug)
+        if feature is None:
+            raise Http404("No such feature")
+        features = about_features.FEATURES
+        index = features.index(feature)
+        # Steps are numbered straight through the class, not per phase.
+        phases, number = [], 0
+        for phase in feature.phases:
+            steps = []
+            for step in phase.steps:
+                number += 1
+                steps.append((number, step))
+            phases.append((phase, steps))
+        return render(request, "about-feature.html", {
+            "feature": feature,
+            "phases": phases,
+            "previous": features[index - 1] if index > 0 else None,
+            "next": features[index + 1] if index + 1 < len(features) else None,
+        })
 
     @staticmethod
     @never_cache

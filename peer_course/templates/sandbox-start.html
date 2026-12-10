@@ -45,6 +45,16 @@
       <input id="name" name="name" class="form-control" maxlength="40"
              placeholder="Demo instructor" style="max-width: 320px;">
     {% endif %}
+    {% comment %}
+      Off unless ticked, as in a real course. The console switches it later.
+    {% endcomment %}
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="microphone" name="microphone" value="1">
+      <label class="form-check-label" for="microphone">
+        Turn on the classroom microphone
+        <span class="d-block text-muted small">Students you call on can speak through their phone, played on this computer's speakers.</span>
+      </label>
+    </div>
     <button type="submit" class="btn btn-primary btn-lg">Start a demonstration class</button>
   </form>
   {% if guest %}

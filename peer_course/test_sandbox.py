@@ -709,14 +709,32 @@ class DemoMicrophoneTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user("mic-demo-owner")
         self.client.force_login(self.owner)
-        self.client.post(reverse("course:sandbox_start"))
+        self.client.post(reverse("course:sandbox_start"), {"microphone": "1"})
         self.course = Course.objects.get(is_sandbox=True)
         self.console = reverse("course:sandbox_console", kwargs={"cid": self.course.id})
         self.switch = reverse("course:sandbox_microphone", kwargs={"cid": self.course.id})
 
-    def test_a_demo_starts_with_the_microphone_on(self):
+    def test_the_start_page_offers_it_unticked(self):
+        page = self.client.get(reverse("course:sandbox_start")).content.decode()
+        self.assertIn('name="microphone"', page)
+        self.assertNotRegex(page, r'<input[^>]*name="microphone"[^>]*checked')
+
+    def test_a_demo_starts_with_the_microphone_off_unless_asked_for(self):
+        other = Client()
+        other.force_login(User.objects.create_user("mic-demo-plain"))
+        other.post(reverse("course:sandbox_start"))
+        course = Course.objects.get(is_sandbox=True, members__user__username="mic-demo-plain")
+        self.assertFalse(course.classroom_microphone)
+
+    def test_ticking_the_box_turns_it_on(self):
         self.assertTrue(self.course.classroom_microphone)
         self.assertContains(self.client.get(self.console), "Phone microphone: <strong>on</strong>")
+
+    def test_ticking_the_box_without_an_account_turns_it_on(self):
+        stranger = Client()
+        stranger.post(reverse("course:sandbox_start"), {"name": "Ina", "microphone": "1"})
+        course = Course.objects.exclude(pk=self.course.pk).get(is_sandbox=True)
+        self.assertTrue(course.classroom_microphone)
 
     def test_the_console_switches_it_off_and_on(self):
         self.client.post(self.switch, {"on": "0"})

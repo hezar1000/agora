@@ -47,6 +47,11 @@ def _login_guest(request, user, course):
     request.session["course_id"] = course.id
 
 
+def _wants_microphone(request):
+    """Whether the start page's classroom microphone box was ticked."""
+    return request.POST.get("microphone") == "1"
+
+
 class SandboxViews:
     @staticmethod
     def start(request):
@@ -89,7 +94,7 @@ class SandboxViews:
                     "End one before starting another.",
                 )
                 return HttpResponseRedirect(reverse("course:sandbox_start"))
-            course = sandbox.create(request.user)
+            course = sandbox.create(request.user, microphone=_wants_microphone(request))
             return HttpResponseRedirect(
                 reverse("course:sandbox_console", kwargs={"cid": course.id})
             )
@@ -149,7 +154,7 @@ class SandboxViews:
         )
         user.set_unusable_password()
         user.save(update_fields=["password"])
-        course = sandbox.create(user, guest_owner=True)
+        course = sandbox.create(user, guest_owner=True, microphone=_wants_microphone(request))
         _login_guest(request, user, course)
         return HttpResponseRedirect(
             reverse("course:sandbox_console", kwargs={"cid": course.id})

@@ -461,7 +461,15 @@ class MFAViews:
                 f"{reverse('account:mfa_verify')}?{query}"
             )
 
-        device = mfa.pending_device(user, create=True)
+        # The secret on this page belongs to the browser session it was
+        # first shown to. A form being submitted keeps the secret it was
+        # rendered with, however long the person took to scan it.
+        device = mfa.pending_device(
+            user,
+            create=True,
+            session=request.session,
+            renew_stale=request.method != "POST",
+        )
 
         if request.method == "POST":
             if _too_many_attempts(request, "mfa-setup", user.pk):

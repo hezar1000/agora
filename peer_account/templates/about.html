@@ -18,11 +18,15 @@
   }
   .about-hero h1 { color: #fff; font-size: clamp(2rem, 1.3rem + 2vw, 2.9rem); letter-spacing: -.035em; max-width: 18ch; margin-bottom: .75rem; }
   .about-hero p { font-size: 1.05rem; opacity: .88; max-width: 60ch; margin: 0; }
-  .feature-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-  .feature { padding: 1.25rem; }
-  /* Grid cells, so none of the stylesheet's space between stacked panels. */
-  .feature-grid > .panel, .feature-grid > .panel + .panel { margin: 0; }
-  .feature h2 { font-size: 1rem; margin: .75rem 0 .35rem; }
+  /* Two across, like the two blocks in Why Agora?, so four cards make a square. */
+  .feature-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 768px) { .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Bordered like the two blocks in Why Agora?, inside the section's panel. */
+  .feature { padding: 1.1rem 1.25rem; border: 1px solid var(--agora-border); border-radius: 12px; background: var(--agora-surface); }
+  /* The title beside its icon, not under it, to save a line. */
+  .feature__head { display: flex; align-items: center; gap: .65rem; margin-bottom: .5rem; }
+  .feature__head .stat__icon { flex: none; }
+  .feature h3 { font-size: 1rem; color: var(--agora-text); margin: 0; }
   .feature p { color: var(--agora-text-2); margin: 0; font-size: .9rem; }
   /* Each card opens its feature's page. */
   a.feature { display: flex; flex-direction: column; color: inherit; text-decoration: none;
@@ -72,14 +76,14 @@
       <p>Agora offers two ways to engage the whole class when chances to speak are limited.</p>
       <div class="why-grid">
         <div class="why-item">
-          <h3><span class="bi bi-hand-index-thumb" aria-hidden="true"></span> Hand lists: reward being ready to speak</h3>
+          <h3><span class="bi bi-hand-index-thumb" aria-hidden="true"></span> Multi-color hand lists: reward being ready to speak</h3>
           <p>This feature is built on a simple observation: most of the learning happens while students work out what to say, not when they say it. So rather than rewarding speaking, it rewards being ready to speak:</p>
           <ul>
             <li><strong>Students raise their hand when they are ready.</strong> Nobody is called on otherwise.</li>
             <li><strong>Speakers are picked at random from the raised hands,</strong> so a raised hand means being prepared.</li>
             <li><strong>Everyone with a hand up gets credit,</strong> not just the person picked.</li>
           </ul>
-          <a class="why-item__more" href="{% url 'account:about_feature' slug='hand-lists' %}">How hand lists work <span aria-hidden="true">&rarr;</span></a>
+          <a class="why-item__more" href="{% url 'account:about_feature' slug='hand-lists' %}">How multi-color hand lists work <span aria-hidden="true">&rarr;</span></a>
         </div>
         <div class="why-item">
           <h3><span class="bi bi-bar-chart" aria-hidden="true"></span> Live polls: hear from everyone at once</h3>
@@ -96,23 +100,34 @@
     </div>
   </section>
 
-  <h2 class="h4 mb-1">Key features</h2>
-  <p class="text-2 mb-3">Open any feature for the details and screenshots.</p>
-  <div class="feature-grid mb-4">
-    {% for feature in features %}
-      <a class="panel feature" href="{% url 'account:about_feature' slug=feature.slug %}">
-        <span class="stat__icon"><span class="bi {{ feature.icon }}" aria-hidden="true"></span></span>
-        <h2>{{ feature.title }}</h2>
-        <p>{{ feature.summary }}</p>
-        <span class="feature__more">See how it works <span aria-hidden="true">&rarr;</span></span>
-      </a>
-    {% endfor %}
-  </div>
+  <section class="panel mb-4" aria-labelledby="features-heading">
+    <div class="panel__head"><h2 id="features-heading">Other key features</h2></div>
+    <div class="panel__body text-2">
+      <p>Open any feature for the details and screenshots.</p>
+      <div class="feature-grid">
+        {% for feature in features %}
+          <a class="feature" href="{% url 'account:about_feature' slug=feature.slug %}">
+            <div class="feature__head">
+              <span class="stat__icon"><span class="bi {{ feature.icon }}" aria-hidden="true"></span></span>
+              <h3>{{ feature.title }}</h3>
+            </div>
+            <p>{{ feature.summary }}</p>
+            <span class="feature__more">See how it works <span aria-hidden="true">&rarr;</span></span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
 
   <section class="panel">
     <div class="panel__head"><h2>Getting Started:</h2></div>
     <div class="panel__body text-2">
-      <p>Instructors can create and schedule a session in seconds, while students join instantly with a session code.</p>
+      <p class="d-flex flex-wrap align-items-center gap-2">
+        <span>Instructors can create and schedule a session in seconds, while students join instantly with a session code.</span>
+        {% if GUEST_SESSIONS_ENABLED %}
+          <a class="btn btn-sm btn-outline-primary" href="{% url 'course:sandbox_start' %}"><span class="bi bi-easel" aria-hidden="true"></span> Try a demo class</a>
+        {% endif %}
+      </p>
       <p><strong>Technical Stack:</strong> Built on Python/Django, Channels (WebSockets), PostgreSQL, and Bootstrap. Everything runs in the browser — no client installs required.</p>
       <p class="mb-0">The classroom microphone idea and initial prototype are thanks to
         <a href="https://github.com/Guolinn" target="_blank" rel="noopener">Guolin Wang</a>,

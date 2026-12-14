@@ -35,10 +35,25 @@ class AboutPageTests(TestCase):
         page = self.client.get(reverse("account:about"))
         self.assertEqual(page.status_code, 200)
         for feature in about_features.FEATURES:
+            if feature.slug in about_features.HIDDEN_FOR_NOW:
+                continue
             with self.subTest(feature=feature.slug):
-                self.assertContains(page, escape(feature.title))
-                self.assertContains(page, escape(feature.summary))
                 self.assertContains(page, page_for(feature))
+                if feature.slug not in about_features.IN_WHY_AGORA:
+                    self.assertContains(page, escape(feature.title))
+                    self.assertContains(page, escape(feature.summary))
+
+    def test_features_hidden_for_now_get_no_card(self):
+        page = self.client.get(reverse("account:about"))
+        for slug in about_features.HIDDEN_FOR_NOW:
+            with self.subTest(feature=slug):
+                self.assertNotContains(page, page_for(about_features.BY_SLUG[slug]))
+
+    def test_features_in_why_agora_get_no_card_of_their_own(self):
+        page = self.client.get(reverse("account:about"))
+        for slug in about_features.IN_WHY_AGORA:
+            with self.subTest(feature=slug):
+                self.assertNotContains(page, escape(about_features.BY_SLUG[slug].summary))
 
 
 class DemoButtonTests(TestCase):

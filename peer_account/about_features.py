@@ -744,3 +744,13 @@ FEATURES = (
 )
 
 BY_SLUG = {feature.slug: feature for feature in FEATURES}
+
+#: The features "Why Agora?" presents and links to itself, so the About page
+#: leaves them out of its cards of other key features. Their pages stay in
+#: the Previous and Next run through every feature.
+IN_WHY_AGORA = ("hand-lists", "polls")
+
+#: Features left out of the About page's cards for now. The page itself is
+#: still there, reached through Previous and Next. Empty this to bring the
+#: cards back.
+HIDDEN_FOR_NOW = ("classroom-microphone",)

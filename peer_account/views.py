@@ -164,7 +164,9 @@ class AuthBase:
 class AuthViews:
     @staticmethod
     def about(request):
-        return render(request, "about.html", {"features": about_features.FEATURES})
+        left_out = about_features.IN_WHY_AGORA + about_features.HIDDEN_FOR_NOW
+        others = [f for f in about_features.FEATURES if f.slug not in left_out]
+        return render(request, "about.html", {"features": others})
 
     @staticmethod
     def about_feature(request, slug):

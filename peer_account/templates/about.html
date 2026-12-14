@@ -30,6 +30,13 @@
   a.feature:hover { border-color: var(--agora-accent); box-shadow: var(--agora-shadow-lg); transform: translateY(-2px); }
   a.feature:focus-visible { outline: 3px solid var(--agora-accent); outline-offset: 2px; }
   .feature__more { margin-top: auto; padding-top: .85rem; font-size: .85rem; font-weight: 600; color: var(--agora-accent); }
+  .why-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom: 1rem; }
+  .why-item { display: flex; flex-direction: column; padding: 1.1rem 1.25rem; border: 1px solid var(--agora-border, rgba(0,0,0,.1)); border-radius: 12px; }
+  .why-item h3 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--agora-text, inherit); }
+  .why-item h3 .bi { color: var(--agora-accent); margin-right: .25rem; }
+  .why-item ul { margin-bottom: .75rem; }
+  .why-item__more { margin-top: auto; font-size: .9rem; font-weight: 600; color: var(--agora-accent); text-decoration: none; }
+  .why-item__more:hover { text-decoration: underline; }
   @media (prefers-reduced-motion: reduce) { a.feature { transition: none; } a.feature:hover { transform: none; } }
 </style>
 {% endblock %}
@@ -38,7 +45,7 @@
 <div class="page">
   <section class="about-hero">
     <h1 class="about-title">Agora Explained</h1>
-    <p>Agora is an interactive participation platform designed to modernize the classroom experience. It provides real-time hand-raising, live class polling, and automated participation tracking — all in a single, unified interface.</p>
+    <p>Agora is an open-source app for class participation that sits between cold calling and purely voluntary speaking. Hand lists, live polls, a message board and automatic participation grades help get the whole class taking part, even in large lectures.</p>
     <div class="d-flex flex-wrap gap-2 mt-4">
       {% if user.is_authenticated %}
         <a class="btn btn-outline-light btn-lg" href="/course/list/">Go to your courses</a>
@@ -58,6 +65,37 @@
     </div>
   </section>
 
+  <section class="panel mb-4" aria-labelledby="why-heading">
+    <div class="panel__head"><h2 id="why-heading">Why Agora?</h2></div>
+    <div class="panel__body text-2">
+      <p>Every instructor wants the whole room thinking, not just the few students who always speak up. In a large class that is hard, because a lecture has time to hear from only some of the students. The usual approaches pull in opposite directions. Cold calling keeps everyone alert, because anyone might be asked next, but it puts students on the spot and many dread it. Leaving it to volunteers is gentler, but the same few hands go up while everyone else can sit back.</p>
+      <p>Agora offers two ways to engage the whole class when chances to speak are limited.</p>
+      <div class="why-grid">
+        <div class="why-item">
+          <h3><span class="bi bi-hand-index-thumb" aria-hidden="true"></span> Hand lists: reward being ready to speak</h3>
+          <p>This feature is built on a simple observation: most of the learning happens while students work out what to say, not when they say it. So rather than rewarding speaking, it rewards being ready to speak:</p>
+          <ul>
+            <li><strong>Students raise their hand when they are ready.</strong> Nobody is called on otherwise.</li>
+            <li><strong>Speakers are picked at random from the raised hands,</strong> so a raised hand means being prepared.</li>
+            <li><strong>Everyone with a hand up gets credit,</strong> not just the person picked.</li>
+          </ul>
+          <a class="why-item__more" href="{% url 'account:about_feature' slug='hand-lists' %}">How hand lists work <span aria-hidden="true">&rarr;</span></a>
+        </div>
+        <div class="why-item">
+          <h3><span class="bi bi-bar-chart" aria-hidden="true"></span> Live polls: hear from everyone at once</h3>
+          <p>A poll lets you hear from the whole class, including the students who don't get to speak. Every student answers, and you see what the room thinks before the discussion starts.</p>
+          <ul>
+            <li><strong>Grading is up to you.</strong> Export a poll's results and grade them however suits your course, or leave polls ungraded.</li>
+            <li><strong>Participation polls lead into discussion.</strong> Each student picks the list that fits what they want to say, and one click raises their hands in those lists, ready for you to call on.</li>
+          </ul>
+          <a class="why-item__more" href="{% url 'account:about_feature' slug='polls' %}">How live polls work <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+      <p>The result is a class where preparing is worth everyone's while, and nobody is put on the spot.</p>
+      <p class="mb-0">Agora has been used in three offerings of a large undergraduate class, where it was effective for learning outcomes, for gender balance in who participated, and for student satisfaction. The details are in the <a href="https://www.cs.ubc.ca/~kevinlb/papers/2024-Agora.pdf" target="_blank" rel="noopener">Agora paper</a>.</p>
+    </div>
+  </section>
+
   <h2 class="h4 mb-1">Key features</h2>
   <p class="text-2 mb-3">Open any feature for the details and screenshots.</p>
   <div class="feature-grid mb-4">
@@ -71,30 +109,20 @@
     {% endfor %}
   </div>
 
-  <div class="row g-4">
-    <div class="col-lg-7">
-      <section class="panel h-100">
-        <div class="panel__head"><h2>Why Choose Agora?</h2></div>
-        <div class="panel__body text-2">
-          <p>Traditional lecture tools often force awkward pauses or page reloads whenever you want to call on a student. Agora leverages WebSockets and Django Channels to keep everything instantly in sync for instructors and students alike.</p>
-          <p class="mb-0">The classroom microphone idea and initial prototype are thanks to
-            <a href="https://github.com/Guolinn" target="_blank" rel="noopener">Guolin Wang</a>,
-            who built <a href="https://github.com/Guolinn/classroom-mic" target="_blank" rel="noopener">Classroom mic</a>.</p>
-        </div>
-      </section>
+  <section class="panel">
+    <div class="panel__head"><h2>Getting Started:</h2></div>
+    <div class="panel__body text-2">
+      <p>Instructors can create and schedule a session in seconds, while students join instantly with a session code.</p>
+      <p><strong>Technical Stack:</strong> Built on Python/Django, Channels (WebSockets), PostgreSQL, and Bootstrap. Everything runs in the browser — no client installs required.</p>
+      <p class="mb-0">The classroom microphone idea and initial prototype are thanks to
+        <a href="https://github.com/Guolinn" target="_blank" rel="noopener">Guolin Wang</a>,
+        who built <a href="https://github.com/Guolinn/classroom-mic" target="_blank" rel="noopener">Classroom mic</a>.</p>
+      {% if institution.support_email %}
+      <p class="mt-3 mb-0">For help with Agora{% if institution.name %} at {{ institution.name }}{% endif %}, write to <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>.</p>
+      {% endif %}
     </div>
-    <div class="col-lg-5">
-      <section class="panel h-100">
-        <div class="panel__head"><h2>Getting Started:</h2></div>
-        <div class="panel__body text-2">
-          <p>Instructors can create and schedule a session in seconds, while students join instantly with a session code.</p>
-          <p class="mb-0"><strong>Technical Stack:</strong> Built on Python/Django, Channels (WebSockets), PostgreSQL, and Bootstrap. Everything runs in the browser — no client installs required.</p>
-          {% if institution.support_email %}
-          <p class="mt-3 mb-0">For help with Agora{% if institution.name %} at {{ institution.name }}{% endif %}, write to <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>.</p>
-          {% endif %}
-        </div>
-      </section>
-    </div>
-  </div>
+  </section>
+
+  {% include "about-generated-note.html" %}
 </div>
 {% endblock %}

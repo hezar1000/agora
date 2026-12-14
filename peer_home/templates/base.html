@@ -82,6 +82,10 @@
           {% endif %}
           <span class="bi bi-chevron-expand" aria-hidden="true"></span>
         </a>
+      {% else %}
+        {% comment %} Pages that want to show someone signed out the menu they
+           will find inside a course (the About pages) fill this in. {% endcomment %}
+        {% block nav_preview %}{% endblock %}
       {% endif %}
 
       <nav aria-label="Primary">

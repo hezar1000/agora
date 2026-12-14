@@ -140,3 +140,22 @@ class FeaturePageTests(TestCase):
             reverse("account:about_feature", kwargs={"slug": "no-such-feature"})
         )
         self.assertEqual(response.status_code, 404)
+
+
+class MenuPreviewTests(TestCase):
+    """Signed out, the About pages show the menu inside a course, locked."""
+
+    def test_someone_signed_out_sees_the_locked_menu(self):
+        for url in (reverse("account:about"), page_for(about_features.FEATURES[0])):
+            with self.subTest(url=url):
+                page = self.client.get(url)
+                self.assertContains(page, 'class="app-nav-preview"')
+                self.assertContains(page, "to use these.")
+
+    def test_a_signed_in_menu_is_left_as_it_was(self):
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_user("menu-reader"))
+        for url in (reverse("account:about"), page_for(about_features.FEATURES[0])):
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), "app-nav-preview")

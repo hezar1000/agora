@@ -1,0 +1,23 @@
+{% comment %}
+  For someone not signed in: the menu an instructor finds inside a course,
+  the same markup and styles, greyed out. Nothing in it is a link (an <a>
+  without href is not one) and it is hidden from screen readers, since it
+  is only a picture of what signing in opens. base.html offers this slot
+  only to visitors who are signed out.
+{% endcomment %}
+<div class="app-nav-preview" aria-hidden="true">
+  <a class="app-course">
+    <span class="app-course__avatar">CN</span>
+    <span class="app-course__text">
+      <span class="app-course__label">Course</span>
+      <span class="app-course__name">Course name <span class="bi bi-lock app-nav-preview__lock"></span></span>
+    </span>
+  </a>
+  <ul class="app-nav">
+    <li><a><span class="bi bi-house"></span> Course <span class="bi bi-lock app-nav-preview__lock"></span></a></li>
+    <li><a><span class="bi bi-broadcast"></span> Lecture <span class="bi bi-lock app-nav-preview__lock"></span></a></li>
+    <li><a><span class="bi bi-bar-chart"></span> Polls <span class="bi bi-lock app-nav-preview__lock"></span></a></li>
+  </ul>
+</div>
+{# Outside the faded block, so it reads clearly and screen readers hear it. #}
+<p class="app-nav-preview__note">(<span class="bi bi-lock" aria-hidden="true"></span> <a href="{% url 'account:login' %}">Sign in</a> to use these.)</p>

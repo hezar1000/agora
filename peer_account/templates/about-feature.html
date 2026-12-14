@@ -62,6 +62,8 @@
 </style>
 {% endblock %}
 
+{% block nav_preview %}{% include "about-nav-preview.html" %}{% endblock %}
+
 {% block content %}
 <div class="page feature-page">
   <a class="feature-page__back" href="{% url 'account:about' %}">

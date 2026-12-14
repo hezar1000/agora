@@ -280,6 +280,9 @@ class AuthViews:
             user = request.user
             user.first_name = first_name
             user.save()
+            # Someone new: keep pointing them at the About page for the rest
+            # of this visit, after the welcome prompt that first showed it.
+            request.session["welcome_to_agora"] = True
             return HttpResponseRedirect(reverse("course:enroll"))
         else:
             return HttpResponseRedirect(reverse("course:enroll"))

@@ -219,6 +219,16 @@ class CourseViews:
 
         render_dict["next"] = request.GET.get("next", "")
 
+        # Someone signing in for the first time is pointed at the About
+        # page: beside the welcome prompt, which opens while the account has
+        # no first name, and for the rest of that visit once they have
+        # answered it (update_name sets the flag). From their next sign-in it
+        # is gone.
+        render_dict["welcome_to_agora"] = (
+            not (request.user.first_name or "").strip()
+            or request.session.get("welcome_to_agora", False)
+        )
+
         return render(request, "course-list.html", render_dict)
 
     @staticmethod

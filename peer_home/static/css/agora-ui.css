@@ -594,6 +594,13 @@ img { max-width: 100%; }
 }
 .app-nav a.active .bi { color: var(--agora-accent-text); }
 
+/* The About pages, signed out: the menu inside a course, greyed out. */
+.app-nav-preview { display: flex; flex-direction: column; gap: 1rem; opacity: .6; filter: grayscale(1); pointer-events: none; user-select: none; }
+/* Each lock right after its label, not pushed to the far edge. */
+.app-nav-preview .app-nav-preview__lock { margin-left: -.35rem; font-size: 1.05rem; width: auto; color: var(--agora-text-3); }
+.app-nav-preview .app-course__name .app-nav-preview__lock { margin-left: .2rem; line-height: 0; vertical-align: -.1em; font-weight: 400; color: var(--agora-text-3); }
+.app-nav-preview__note { margin: -.5rem .7rem 0; font-size: .8rem; color: var(--agora-text-3); }
+
 .app-sidebar__foot { margin-top: auto; display: flex; flex-direction: column; gap: .5rem; }
 
 .app-user {

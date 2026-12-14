@@ -111,3 +111,31 @@ class TermsPromptTests(TestCase):
             course=course, user=guest, role="guest", active=True, is_sandbox_guest=True
         )
         self.assertNotContains(self.list_page(guest), 'id="termsModal"')
+
+
+class WelcomeToAgoraTests(TestCase):
+    """Someone signing in for the first time is pointed at the About page."""
+
+    ABOUT = 'id="welcome-about-heading"'
+
+    def test_shown_beside_the_terms_prompt(self):
+        user = User.objects.create_user("newcomer", first_name="Ada")
+        self.client.force_login(user)
+        page = self.client.get(reverse("course:list"))
+        self.assertContains(page, self.ABOUT)
+        self.assertContains(page, reverse("account:about"))
+
+    def test_stays_for_the_rest_of_the_first_visit(self):
+        user = User.objects.create_user("newcomer", first_name="Ada")
+        self.client.force_login(user)
+        self.client.post(reverse("account:update_name"), {"accept_terms": "1"})
+        self.assertContains(self.client.get(reverse("course:list")), self.ABOUT)
+
+    def test_gone_from_the_next_sign_in(self):
+        user = User.objects.create_user("newcomer", first_name="Ada")
+        self.client.force_login(user)
+        self.client.post(reverse("account:update_name"), {"accept_terms": "1"})
+        self.client.logout()
+        self.client.force_login(user)
+        self.assertNotContains(self.client.get(reverse("course:list")), self.ABOUT)
+

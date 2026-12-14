@@ -229,6 +229,13 @@ class CourseViews:
             profile.terms_accepted_at is None
             and not sandbox_guard.is_guest(request.user)
         )
+        # Someone signing in for the first time is pointed at the About
+        # page: beside the terms prompt, and for the rest of that visit once
+        # they have accepted (update_name sets the flag). From their next
+        # sign-in it is gone.
+        render_dict["welcome_to_agora"] = (
+            render_dict["needs_terms"] or request.session.get("welcome_to_agora", False)
+        )
         render_dict["needs_name"] = (
             getattr(settings, "ASK_FOR_NAME", False)
             and not (request.user.first_name or "").strip()

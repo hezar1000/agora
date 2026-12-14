@@ -384,6 +384,9 @@ class AuthViews:
             Profile.objects.filter(
                 user=user, terms_accepted_at__isnull=True
             ).update(terms_accepted_at=timezone.now())
+            # Someone new: keep pointing them at the About page for the rest
+            # of this visit, after the terms prompt that first showed it.
+            request.session["welcome_to_agora"] = True
         return HttpResponseRedirect(reverse("course:enroll"))
 
     @staticmethod

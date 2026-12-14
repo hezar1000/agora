@@ -111,7 +111,8 @@
     {% endif %}
 
     <div class="{% if has_visible_course %}col-xl-4{% else %}col-lg-7{% endif %} d-flex flex-column gap-4">
-      <section class="panel" aria-labelledby="enroll-heading">
+      {# mt-0 on each panel here: the column's gap spaces them, and the stylesheet's .panel + .panel margin would double it. #}
+      <section class="panel mt-0" aria-labelledby="enroll-heading">
         <div class="panel__head">
           <div>
             <h2 id="enroll-heading">Enroll in a course</h2>
@@ -130,8 +131,26 @@
         </form>
       </section>
 
+      {% if welcome_to_agora %}
+        <section class="panel welcome-about mt-0" aria-labelledby="welcome-about-heading">
+          <div class="panel__head">
+            <div>
+              <h2 id="welcome-about-heading">New to Agora?</h2>
+              <p class="panel__sub">See how it works before your first class.</p>
+            </div>
+            <span class="stat__icon"><span class="bi bi-info-circle" aria-hidden="true"></span></span>
+          </div>
+          <div class="panel__body d-flex flex-column gap-3">
+            <p class="text-2 m-0">Learn how raising your hand, being called on, live polls and participation points work.</p>
+            <a class="btn btn-secondary align-self-start" href="{% url 'account:about' %}">
+              Learn how Agora works <span aria-hidden="true">&rarr;</span>
+            </a>
+          </div>
+        </section>
+      {% endif %}
+
       {% if request.user.is_superuser or courses_as_instructor %}
-        <section class="panel" aria-labelledby="create-heading">
+        <section class="panel mt-0" aria-labelledby="create-heading">
           <div class="panel__head">
             <div>
               <h2 id="create-heading">Create a course</h2>
@@ -161,17 +180,17 @@
           the instructor of two demo classes, and could not find the real course
           underneath them.
         {% endcomment %}
-        <section class="panel" aria-labelledby="try-heading">
-          <div class="panel__body">
-            <h2 class="h6 mb-1" id="try-heading">Try Agora</h2>
-            <p class="text-3 small">
-              A throwaway class with a lecture already running and a six-digit code,
-              so you can see how a lecture behaves before using it in your own
-              course. It touches nothing real and deletes itself.
-            </p>
-            <a class="btn btn-secondary btn-sm" href="{% url 'course:sandbox_start' %}">
-              <span class="bi bi-easel" aria-hidden="true"></span> Start a demonstration class
-            </a>
+        <section class="panel mt-0" aria-labelledby="try-heading">
+          <div class="panel__head">
+            <div>
+              <h2 id="try-heading">Try Agora</h2>
+              <p class="panel__sub">A demonstration class, with nothing real in it.</p>
+            </div>
+            <span class="stat__icon"><span class="bi bi-easel" aria-hidden="true"></span></span>
+          </div>
+          <div class="panel__body d-flex flex-column gap-3">
+            <p class="text-2 m-0">A throwaway class with a lecture already running and a six-digit code, so you can see how a lecture behaves before using it in your own course. It deletes itself.</p>
+            <a class="btn btn-primary align-self-start" href="{% url 'course:sandbox_start' %}">Start a demonstration class</a>
           </div>
         </section>
       {% endif %}

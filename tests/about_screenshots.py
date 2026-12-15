@@ -584,8 +584,16 @@ async def capture(base, world, output):
         await student.locator("#poll-inline-iframe").content_frame.get_by_text("Sometimes", exact=True).first.click()
         await student.wait_for_timeout(500)
         await shot("polls-student-answer", student, "#poll-inline-container", padding=0)
+        # For the sign-in page: a student's lecture page with a poll running,
+        # the poll above the hand-raise buttons and the message board, where
+        # this student's question has the instructor's reply. Cut off below
+        # the buttons.
+        replied = await open_page("student_replied", "/agora_dash/")
+        await shot("home-student", replied, "main", padding=0, max_height=625)
         polls = await open_page("teacher", "/polls/")
         await shot("polls-results", polls, "#polling-instructor", padding=0, max_height=480)
+        # For the sign-in page: the instructor's side of the same poll.
+        await shot("home-instructor-poll", polls, "main", padding=0, max_height=560)
         full = await open_page("teacher", "/polls/", "full")
         await highlighted("overview-polls", full,
                           [POLLS_TAB, "#polling-instructor"])

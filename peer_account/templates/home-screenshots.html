@@ -1,0 +1,26 @@
+{% load static %}{% comment %}
+  Real screenshots, taken by tests/about_screenshots.py in a demo course:
+  the instructor's lecture screen, and one poll as the instructor and a
+  student each see it. Shown on the sign-in page beside the feature cards
+  and, smaller, in the About page's opening box.
+{% endcomment %}
+<div class="auth-showcase" role="group" aria-label="Agora during a lecture">
+  <div class="auth-showcase__grid">
+    <figure class="auth-shot auth-shot--wide">
+      <figcaption class="auth-shot-label"><span class="bi bi-easel" aria-hidden="true"></span> Instructor · Lecture screen</figcaption>
+      <img src="{% static 'peer_account/about/ui-full-instructor.webp' %}" width="1440" height="900" loading="lazy" decoding="async"
+           alt="The instructor's lecture screen: a panel for each of the four hand lists, the students with a hand up, and the message board with a student's question and the reply.">
+    </figure>
+    <figure class="auth-shot">
+      <figcaption class="auth-shot-label"><span class="bi bi-bar-chart" aria-hidden="true"></span> Instructor · Poll results</figcaption>
+      <img src="{% static 'peer_account/about/home-instructor-poll.webp' %}" width="1032" height="545" loading="lazy" decoding="async"
+           alt="The instructor's view of a running poll: nine submissions, the question, a bar chart of the answers so far, and a Stop Poll button.">
+    </figure>
+    <figure class="auth-shot">
+      <figcaption class="auth-shot-label"><span class="bi bi-phone" aria-hidden="true"></span> Student · Poll running</figcaption>
+      <img src="{% static 'peer_account/about/home-student.webp' %}" width="1032" height="625" loading="lazy" decoding="async"
+           alt="A student's lecture page with a poll running: the question with the student's answer submitted, the four hand-raise buttons, and the message board with the student's question and the instructor's reply.">
+    </figure>
+  </div>
+  <p class="auth-showcase__note">Screenshots of Agora in a demo course.</p>
+</div>

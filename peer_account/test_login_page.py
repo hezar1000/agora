@@ -95,4 +95,27 @@ class InstitutionOnTheLoginPageTests(TestCase):
         institution.save()
         page = self.client.get("/account/login/").content.decode()
         self.assertIn("Example University", page)
-        self.assertIn("background-color: #123456", page)
+        self.assertIn("--agora-brand: #123456", page)
+
+
+class HomepageTests(SimpleTestCase):
+    def test_the_about_page_is_offered_more_than_once(self):
+        # The introduction and the closing banner each link to it, so
+        # someone who has not met Agora can find out what it is.
+        page = render(is_login=True)
+        self.assertGreaterEqual(page.count('href="/account/about/"'), 2)
+
+    def test_the_homepage_shows_only_real_screenshots(self):
+        # The pictures are the About pages' own captures of the app, not a
+        # drawing of it, and each one exists.
+        page = render(is_login=True)
+        shots = re.findall(r'src="/static/(peer_account/about/[^"]+)"', page)
+        self.assertTrue(shots)
+        for shot in shots:
+            with self.subTest(shot=shot):
+                self.assertTrue((Path(__file__).resolve().parent / "static" / shot).exists())
+
+    def test_the_signup_page_has_no_introduction(self):
+        page = render(is_login=False)
+        self.assertNotIn("auth-intro", page)
+        self.assertNotIn("auth--home", page)

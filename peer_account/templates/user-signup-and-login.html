@@ -5,24 +5,31 @@
 
 {% block auth_style %}
 <style>
-  /* Secondary routes: quieter than the form, still a real target. */
+  /* Secondary routes: plain rows that only show a surface on hover, so the
+     form stays the one thing on the page with weight. */
   .local-login-toggle {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: .45rem;
-    padding: .55rem .75rem;
-    border-radius: 9px;
-    border: 1px solid var(--agora-border);
-    background: var(--agora-surface);
+    gap: .75rem;
+    margin-inline: -.6rem;
+    padding: .5rem .6rem;
+    border-radius: 12px;
     color: var(--agora-text);
     font-weight: 550;
     font-size: .9rem;
   }
-  .local-login-toggle:hover { border-color: var(--agora-border-strong); background: var(--agora-surface-2); color: var(--agora-text); text-decoration: none; }
+  .local-login-toggle::after {
+    content: "\F285"; font-family: "bootstrap-icons"; margin-left: auto; padding-left: .5rem;
+    color: var(--agora-text-3); font-size: .8rem; transition: transform .15s ease;
+  }
+  .local-login-toggle:hover { background: var(--agora-surface-sunken); color: var(--agora-text); text-decoration: none; }
+  .local-login-toggle:hover::after { transform: translateX(2px); color: var(--agora-accent-text); }
   /* Focus must stay visible on these small targets. */
   .local-login-toggle:focus-visible { outline: 2px solid var(--agora-accent); outline-offset: 2px; }
-  .local-login-toggle .bi { color: var(--agora-text-3); }
-  .local-account-help { color: var(--agora-text-3); font-size: .875rem; margin: 0; }
+  .local-login-toggle .bi {
+    flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--agora-accent-soft); color: var(--agora-accent-text); font-size: 1rem;
+  }
   .login-forgot { font-size: .85rem; font-weight: 500; }
 </style>
 {% endblock %}
@@ -30,7 +37,8 @@
 {% block card %}
   <div class="auth-card__head">
     {% if is_login %}
-      <h1>Sign in</h1>
+      <h1>Welcome to Agora</h1>
+      <p>Sign in to join your class.</p>
     {% else %}
       <h1>Create your account</h1>
       <p>One account for every course you take part in.</p>
@@ -114,7 +122,7 @@
     {% if SIGNUP_ENABLED %}
       <div class="auth-divider">New to Agora?</div>
       <div class="auth-links">
-        <a class="local-login-toggle justify-content-center" href="{% url 'account:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
+        <a class="local-login-toggle" href="{% url 'account:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
           <span class="bi bi-person-plus" aria-hidden="true"></span> Create an Agora account
         </a>
       </div>
@@ -126,8 +134,7 @@
         than it; anything made here is deleted when the class expires.
       {% endcomment %}
       <div class="try-agora">
-        <div class="auth-divider">or</div>
-        <p class="local-account-help mb-2">Visiting a lecture, or trying Agora out? No account needed.</p>
+        <div class="auth-divider">No account needed</div>
         <div class="auth-links">
           <a class="local-login-toggle" href="{% url 'course:sandbox_join' %}"><span class="bi bi-door-open" aria-hidden="true"></span> Join a lecture or demo class with a code</a>
           <a class="local-login-toggle" href="{% url 'course:sandbox_start' %}"><span class="bi bi-easel" aria-hidden="true"></span> Start a demo class as the instructor</a>
@@ -140,7 +147,73 @@
       <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
     </p>
   {% endif %}
-  <p class="auth-foot"><a class="login-about" href="{% url 'account:about' %}">What is Agora?</a></p>
+{% endblock %}
+
+{% block auth_class %}{% if is_login %} auth--home{% endif %}{% endblock %}
+
+{% block aside %}
+  {% if is_login %}
+    <section class="auth-intro">
+      <p class="auth-intro__eyebrow"><span class="auth-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Hand raising · Live polls · Participation points</p>
+      <p class="auth-intro__title">From a quiet room to <em>an engaged class.</em></p>
+      <p class="auth-intro__lede">Students raise a hand from any phone or laptop and earn credit for volunteering to speak up. Live polls let the whole class answer at once, so even the quietest students are heard.</p>
+      <div class="auth-intro__actions">
+        <a class="auth-cta" href="{% url 'account:about' %}">What is Agora? <span class="bi bi-arrow-right" aria-hidden="true"></span></a>
+        <a class="auth-cta auth-cta--ghost" href="#features"><span>See the features</span> <span class="bi bi-arrow-down" aria-hidden="true"></span></a>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}
+
+{% block after_main %}
+  {% if is_login %}
+    <section class="auth-section" id="features" aria-labelledby="features-title">
+      <div class="auth-section__head">
+        <span class="auth-section__kicker">Features</span>
+        <h2 id="features-title">Everything you need to get the room talking</h2>
+        <p>Agora runs in the browser, so there is nothing to install for you or your students.</p>
+      </div>
+      <div class="auth-features">
+        <div class="auth-features__grid">
+          <a class="auth-feature" href="{% url 'account:about_feature' slug='hand-lists' %}">
+            <span class="auth-feature__icon"><span class="bi bi-hand-index-thumb" aria-hidden="true"></span></span>
+            <h3>Multi-color hand lists</h3>
+            <p>Four separate queues, Green, Blue, Red and Yellow, for questions, clarifications, quick polls or any activity you set them up for.</p>
+            <span class="auth-feature__more">How hand lists work <span class="bi bi-arrow-right" aria-hidden="true"></span></span>
+          </a>
+          <a class="auth-feature" href="{% url 'account:about_feature' slug='polls' %}">
+            <span class="auth-feature__icon"><span class="bi bi-bar-chart" aria-hidden="true"></span></span>
+            <h3>Live polls</h3>
+            <p>Multiple choice, Likert, numerical or written answers. Ask the whole room at once and watch results come in.</p>
+            <span class="auth-feature__more">How polls work <span class="bi bi-arrow-right" aria-hidden="true"></span></span>
+          </a>
+          <a class="auth-feature" href="{% url 'account:about_feature' slug='participation-scoring' %}">
+            <span class="auth-feature__icon"><span class="bi bi-award" aria-hidden="true"></span></span>
+            <h3>Participation scoring</h3>
+            <p>Points are awarded automatically as students speak, with bonus points for following up on a classmate.</p>
+            <span class="auth-feature__more">How scoring works <span class="bi bi-arrow-right" aria-hidden="true"></span></span>
+          </a>
+          <a class="auth-feature" href="{% url 'account:about_feature' slug='message-board' %}">
+            <span class="auth-feature__icon"><span class="bi bi-chat-dots" aria-hidden="true"></span></span>
+            <h3>Message board</h3>
+            <p>Students ask questions without interrupting. Answer them yourself or share the answer with the whole class.</p>
+            <span class="auth-feature__more">How the board works <span class="bi bi-arrow-right" aria-hidden="true"></span></span>
+          </a>
+        </div>
+        {% include "home-screenshots.html" %}
+      </div>
+    </section>
+
+    <section class="auth-section" aria-labelledby="about-title">
+      <div class="auth-banner">
+        <div>
+          <h2 id="about-title">New to Agora?</h2>
+          <p>See why it works and how each feature looks in a lecture, step by step, with screenshots.</p>
+        </div>
+        <a class="auth-cta" href="{% url 'account:about' %}">Read about Agora <span class="bi bi-arrow-right" aria-hidden="true"></span></a>
+      </div>
+    </section>
+  {% endif %}
 {% endblock %}
 
 {% block auth_script %}

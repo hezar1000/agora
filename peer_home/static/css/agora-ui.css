@@ -752,71 +752,214 @@ img { max-width: 100%; }
 .page-header__lede { margin: .4rem 0 0; color: var(--agora-text-2); max-width: 62ch; }
 .page-header__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 
-/* Sign-in and other pages outside the app. */
+/* Sign-in and other pages outside the app. The hero carries the
+   institution's colour: a band behind the card on most pages, the whole
+   first screen on the sign-in page (.auth--home). */
 .auth {
+  --hero-bg: color-mix(in oklab, var(--agora-brand) 92%, black);
+  --hero-glow: color-mix(in oklab, var(--agora-brand) 55%, white);
   min-height: 100vh;
   min-height: 100dvh;
-  display: grid;
-  background: var(--agora-bg);
-}
-@media (min-width: 992px) { .auth { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } }
-.auth-hero {
-  position: relative;
-  overflow: hidden;
-  display: none;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 3rem;
-  color: #fff;
-  background:
-    radial-gradient(1200px 600px at -10% -10%, color-mix(in oklab, var(--agora-brand) 60%, white) 0%, transparent 55%),
-    radial-gradient(900px 500px at 110% 110%, color-mix(in oklab, var(--agora-brand) 70%, black) 0%, transparent 60%),
-    var(--agora-brand);
-}
-@media (min-width: 992px) { .auth-hero { display: flex; } }
-.auth-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, .12) 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom, black, transparent 85%);
-  pointer-events: none;
-}
-.auth-hero > * { position: relative; z-index: 1; }
-.auth-hero .app-mark { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); width: 40px; height: 40px; font-size: 1.3rem; }
-.auth-hero__brand { display: flex; align-items: center; gap: .75rem; font-weight: 700; font-size: 1.25rem; letter-spacing: -.02em; color: #fff; }
-.auth-hero__brand small { display: block; font-weight: 500; font-size: .85rem; opacity: .8; letter-spacing: 0; }
-.auth-hero__title { color: #fff; font-size: clamp(2rem, 1.2rem + 2.2vw, 3rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.08; max-width: 14ch; margin: 0 0 1rem; }
-.auth-hero__lede { font-size: 1.05rem; opacity: .85; max-width: 42ch; margin: 0; }
-.auth-hero__lists { display: flex; gap: .5rem; margin-top: 2rem; flex-wrap: wrap; }
-.auth-hero__lists span {
-  display: inline-flex; align-items: center; gap: .4rem;
-  padding: .35rem .75rem; border-radius: 999px;
-  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .2);
-  font-size: .85rem; font-weight: 500;
-}
-.auth-hero__lists i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.auth-hero__foot { font-size: .85rem; opacity: .7; }
-.auth-hero__foot a { color: #fff; text-decoration: underline; }
-
-.auth-panel {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 2rem 1.25rem;
+  background: var(--agora-bg);
 }
-@media (min-width: 576px) { .auth-panel { padding: 3rem 2rem; } }
-.auth-card { width: 100%; max-width: 400px; margin: 0 auto; }
-.auth-card__head { margin-bottom: 1.75rem; }
-.auth-card__head h1 { font-size: 1.65rem; margin: 1rem 0 .35rem; }
+[data-bs-theme="dark"] .auth { --hero-bg: color-mix(in oklab, var(--agora-brand) 62%, #0b0d12); --hero-glow: color-mix(in oklab, var(--agora-brand) 70%, white); }
+
+.auth-top, .auth-main, .auth-section, .auth-bottom { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 1.25rem; }
+@media (min-width: 576px) { .auth-top, .auth-main, .auth-section, .auth-bottom { padding-inline: 2rem; } }
+
+/* The hero. A soft glow and a fading grid over the institution's colour. */
+.auth-hero {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(to bottom, var(--hero-bg) 0, var(--hero-bg) 280px, transparent 280px);
+}
+.auth-hero::before, .auth-hero::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 280px; z-index: -1; pointer-events: none; }
+.auth-hero::before { background: radial-gradient(70% 120% at 85% -20%, color-mix(in oklab, var(--hero-glow) 45%, transparent), transparent 60%); }
+.auth-hero::after {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(80% 100% at 50% 0%, black, transparent 80%);
+}
+.auth--home .auth-hero { flex: none; background: var(--hero-bg); padding-bottom: 3rem; }
+.auth--home .auth-hero::before, .auth--home .auth-hero::after { height: 100%; }
+.auth--home .auth-hero::before {
+  background:
+    radial-gradient(55% 70% at 90% 0%, color-mix(in oklab, var(--hero-glow) 50%, transparent), transparent 65%),
+    radial-gradient(45% 60% at 0% 100%, color-mix(in oklab, var(--hero-bg) 60%, black), transparent 70%);
+}
+
+/* Header, on the hero. */
+.auth-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.25rem .5rem; }
+.auth-top .app-brand { padding: 0; color: #fff; }
+.auth-top .app-brand__sub { color: rgba(255, 255, 255, .75); }
+.auth-top .app-mark { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+
+/* Card. */
+.auth-main { display: grid; justify-items: center; align-content: start; gap: 2.5rem; padding-block: .875rem 3rem; }
+.auth-card {
+  width: 100%; max-width: 440px;
+  background: var(--agora-surface);
+  border: 1px solid color-mix(in oklab, var(--agora-border) 70%, transparent);
+  border-radius: 22px;
+  box-shadow: 0 30px 60px -20px rgba(10, 14, 22, .45), 0 8px 18px -8px rgba(10, 14, 22, .18);
+  padding: 1.75rem 1.5rem;
+}
+@media (min-width: 576px) { .auth-card { padding: 2.25rem 2.25rem 2rem; } }
+.auth-card__head { margin-bottom: 1.5rem; }
+.auth-card__head h1 { font-size: 1.6rem; letter-spacing: -.025em; margin: 0 0 .35rem; }
 .auth-card__head p { color: var(--agora-text-2); margin: 0; }
-.auth-card .app-brand { padding: 0; }
-@media (min-width: 992px) { .auth-card .auth-card__mobile-brand { display: none; } }
-.auth-divider { display: flex; align-items: center; gap: .75rem; color: var(--agora-text-3); font-size: .8rem; margin: 1.5rem 0 1rem; }
+.auth-divider { display: flex; align-items: center; gap: .75rem; color: var(--agora-text-3); font-size: .8rem; margin: 1.5rem 0 .75rem; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--agora-border); }
-.auth-links { display: flex; flex-direction: column; gap: .5rem; }
-.auth-foot { margin-top: 2rem; font-size: .85rem; color: var(--agora-text-3); text-align: center; }
+.auth-links { display: flex; flex-direction: column; gap: .35rem; }
+.auth-foot { margin: 1.5rem 0 0; font-size: .85rem; color: var(--agora-text-3); text-align: center; }
+
+/* Sign-in page: the introduction beside the card. */
+@media (min-width: 992px) {
+  .auth--home .auth-main { grid-template-columns: minmax(0, 1fr) 440px; justify-items: stretch; align-items: center; gap: clamp(3rem, 7vw, 7rem); padding-top: 1.875rem; }
+  .auth--home .auth-intro { grid-column: 1; grid-row: 1; }
+  .auth--home .auth-card { grid-column: 2; grid-row: 1; }
+}
+.auth-intro { width: 100%; max-width: 580px; color: #fff; }
+.auth-intro__eyebrow {
+  display: inline-flex; align-items: center; gap: .6rem; margin: 0 0 1.5rem;
+  padding: .35rem .85rem .35rem .7rem; border-radius: 999px;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22);
+  font-size: .8rem; font-weight: 600; backdrop-filter: blur(6px);
+}
+@media (max-width: 575.98px) { .auth-intro__eyebrow { display: none; } }
+.auth-intro__title {
+  font-size: clamp(2.3rem, 1.4rem + 3vw, 3.75rem); font-weight: 760; line-height: 1.02;
+  letter-spacing: -.045em; margin: 0 0 1.25rem; max-width: 14ch; color: #fff;
+}
+.auth-intro__title em {
+  font-style: normal;
+  background: linear-gradient(100deg, #fff 10%, color-mix(in oklab, var(--hero-glow) 55%, white) 90%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.auth-intro__lede { font-size: 1.125rem; line-height: 1.6; color: rgba(255, 255, 255, .82); margin: 0; max-width: 44ch; }
+.auth-intro__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 2rem; }
+.auth-cta {
+  display: inline-flex; align-items: center; gap: .55rem;
+  padding: .8rem 1.35rem; border-radius: 999px;
+  background: #fff; color: color-mix(in oklab, var(--agora-brand) 85%, black);
+  font-weight: 650; font-size: 1rem;
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .55);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.auth-cta:hover { color: color-mix(in oklab, var(--agora-brand) 85%, black); text-decoration: none; transform: translateY(-1px); box-shadow: 0 16px 32px -12px rgba(0, 0, 0, .6); }
+.auth-cta .bi { transition: transform .15s ease; }
+.auth-cta:hover .bi { transform: translateX(3px); }
+.auth-cta:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.auth-cta--ghost { background: transparent; color: #fff; box-shadow: none; padding-inline: .25rem; }
+.auth-cta--ghost:hover { color: #fff; box-shadow: none; }
+.auth-cta--ghost:hover span:not(.bi) { text-decoration: underline; text-underline-offset: 4px; }
+
+/* The four hand-list colours, as a small signature. */
+.auth-dots { display: inline-flex; gap: 4px; }
+.auth-dots i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.auth-dots i:nth-child(1) { background: #3fbf7f; }
+.auth-dots i:nth-child(2) { background: #6f9cf0; }
+.auth-dots i:nth-child(3) { background: #ef7a70; }
+.auth-dots i:nth-child(4) { background: #f2c25b; }
+
+/* Real screenshots, beside the feature cards (below them under 992px). */
+.auth-showcase { width: 100%; max-width: 720px; margin: 0 auto; }
+/* Three titled screens, all the same size: the instructor's two side by
+   side, and the student's centred beneath them, overlapping their lower
+   edges a little. */
+.auth-showcase__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .09375rem; }
+.auth-shot { position: relative; }
+.auth-shot:nth-child(3) { z-index: 1; grid-column: 1 / -1; justify-self: center; width: calc(50% - .046875rem); margin-top: -.8rem; }
+.auth-shot {
+  margin: 0; padding: .45rem; border-radius: 14px;
+  background: var(--agora-surface); border: 1px solid var(--agora-border);
+  box-shadow: 0 24px 48px -24px color-mix(in oklab, var(--agora-brand) 40%, rgba(10, 14, 22, .45));
+}
+/* One shape for every screen: each shown whole, from the top, on the
+   app's own page colour where it is shorter than the frame. */
+.auth-shot img {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
+  object-fit: contain; object-position: top center; background: #f5f6f8;
+  border-radius: 9px; border: 1px solid var(--agora-border);
+}
+.auth-shot-label {
+  display: inline-flex; align-items: center; gap: .35rem; margin: .1rem 0 .45rem .1rem;
+  padding: .15rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 650;
+  background: var(--agora-accent-soft); color: var(--agora-accent-text);
+}
+.auth-showcase__note { color: var(--agora-text-3); font-size: .78rem; margin: 1rem 0 0; text-align: center; }
+@media (max-width: 575.98px) {
+  /* On a phone the whole lecture screen is too small to read: show the
+     poll from both sides, one above the other. */
+  .auth-shot--wide { display: none; }
+  .auth-showcase__grid { grid-template-columns: minmax(0, 1fr); }
+  .auth-showcase__grid { gap: .9rem; }
+  .auth-shot:nth-child(3) { margin: 0; width: 100%; }
+}
+
+.auth-features { display: grid; gap: 3rem; align-items: center; }
+@media (min-width: 992px) {
+  .auth-features { grid-template-columns: minmax(0, 1fr) minmax(0, 1.129fr); gap: 1rem; }
+  /* The screenshots reach a little into the page's right margin. */
+  .auth-features .auth-showcase { width: calc(100% + 1.25rem); margin-right: -1.25rem; }
+}
+
+/* Sections under the hero. */
+.auth-section { padding-block: 5rem 0; }
+.auth-section__head { text-align: center; max-width: 58rem; margin: 0 auto 2.5rem; }
+.auth-section__kicker { display: inline-block; margin-bottom: .75rem; color: var(--agora-accent-text); font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.auth-section__head h2 { font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.5rem); letter-spacing: -.035em; line-height: 1.1; margin: 0 0 .75rem; }
+.auth-section__head p { color: var(--agora-text-2); margin: 0; font-size: 1.075rem; }
+.auth-features__grid { display: grid; gap: .5rem; }
+@media (min-width: 576px) { .auth-features__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.auth-feature {
+  position: relative; display: flex; flex-direction: column; gap: .55rem;
+  padding: 1.4rem; border-radius: 20px;
+  background: var(--agora-surface); border: 1px solid var(--agora-border);
+  color: var(--agora-text); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.auth-feature:hover { color: var(--agora-text); text-decoration: none; transform: translateY(-3px); border-color: color-mix(in oklab, var(--agora-accent) 40%, var(--agora-border)); box-shadow: 0 24px 44px -24px color-mix(in oklab, var(--agora-brand) 55%, transparent); }
+.auth-feature:focus-visible { outline: 2px solid var(--agora-accent); outline-offset: 2px; }
+.auth-feature__icon {
+  width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; margin-bottom: .6rem;
+  background: linear-gradient(140deg, color-mix(in oklab, var(--agora-brand) 70%, white), var(--agora-brand));
+  color: #fff; font-size: 1.25rem;
+  box-shadow: 0 8px 18px -8px color-mix(in oklab, var(--agora-brand) 80%, transparent);
+}
+.auth-feature h3 { font-size: 1.075rem; letter-spacing: -.015em; margin: 0; }
+.auth-feature p { color: var(--agora-text-2); font-size: .92rem; line-height: 1.55; margin: 0; flex: 1; }
+.auth-feature__more { display: inline-flex; align-items: center; gap: .35rem; color: var(--agora-accent-text); font-size: .875rem; font-weight: 650; margin-top: .35rem; }
+.auth-feature__more .bi { transition: transform .15s ease; }
+.auth-feature:hover .auth-feature__more .bi { transform: translateX(3px); }
+
+/* The closing invitation to the About page. */
+.auth-banner {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem 2rem;
+  padding: clamp(2rem, 4vw, 3.25rem); border-radius: 28px; color: #fff;
+  background:
+    radial-gradient(60% 120% at 100% 0%, color-mix(in oklab, var(--hero-glow) 45%, transparent), transparent 60%),
+    var(--hero-bg);
+}
+.auth-banner::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background-image: linear-gradient(rgba(255, 255, 255, .06) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .06) 1px, transparent 1px);
+  background-size: 44px 44px; mask-image: radial-gradient(70% 100% at 100% 0%, black, transparent 75%);
+}
+.auth-banner h2 { color: #fff; font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: -.035em; margin: 0 0 .5rem; }
+.auth-banner p { margin: 0; color: rgba(255, 255, 255, .82); max-width: 48ch; font-size: 1.05rem; }
+
+.auth-bottom { display: flex; align-items: center; justify-content: center; gap: .5rem 1rem; flex-wrap: wrap; padding-block: 3rem 2rem; font-size: .8rem; color: var(--agora-text-3); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-feature, .auth-cta,   .auth-feature:hover, .auth-cta:hover, }
 
 
 /* 6. Components ----------------------------------------------------------- */

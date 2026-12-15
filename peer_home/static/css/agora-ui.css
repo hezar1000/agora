@@ -826,7 +826,7 @@ img { max-width: 100%; }
   .auth--home .auth-intro { grid-column: 1; grid-row: 1; }
   .auth--home .auth-card { grid-column: 2; grid-row: 1; }
 }
-.auth-intro { width: 100%; max-width: 580px; color: #fff; }
+.auth-intro { width: 100%; max-width: 620px; color: #fff; }
 .auth-intro__eyebrow {
   display: inline-flex; align-items: center; gap: .6rem; margin: 0 0 1.5rem;
   padding: .35rem .85rem .35rem .7rem; border-radius: 999px;
@@ -836,14 +836,21 @@ img { max-width: 100%; }
 @media (max-width: 575.98px) { .auth-intro__eyebrow { display: none; } }
 .auth-intro__title {
   font-size: clamp(2.3rem, 1.4rem + 3vw, 3.75rem); font-weight: 760; line-height: 1.02;
-  letter-spacing: -.045em; margin: 0 0 1.25rem; max-width: 14ch; color: #fff;
+  letter-spacing: -.045em; margin: 0 0 1.25rem; color: #fff;
 }
+/* Two lines from 576px up, one phrase each, with the size scaled to the
+   column so neither wraps; a phone lets them wrap. */
+@media (min-width: 576px) {
+  .auth-intro__title > * { display: block; white-space: nowrap; }
+  .auth-intro__title { font-size: min(7.4vw, 3.25rem); }
+}
+@media (min-width: 992px) { .auth-intro__title { font-size: min(3.4vw, 3.25rem); } }
 .auth-intro__title em {
   font-style: normal;
   background: linear-gradient(100deg, #fff 10%, color-mix(in oklab, var(--hero-glow) 55%, white) 90%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.auth-intro__lede { font-size: 1.125rem; line-height: 1.6; color: rgba(255, 255, 255, .82); margin: 0; max-width: 44ch; }
+.auth-intro__lede { font-size: 1.125rem; line-height: 1.6; color: rgba(255, 255, 255, .82); margin: 0; max-width: 48ch; }
 .auth-intro__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 2rem; }
 .auth-cta {
   display: inline-flex; align-items: center; gap: .55rem;
@@ -914,9 +921,12 @@ img { max-width: 100%; }
 /* Sections under the hero. */
 .auth-section { padding-block: 5rem 0; }
 #features { padding-top: 2.048rem; }
+.auth-section--banner { padding-top: 3.125rem; }
 .auth-section__head { text-align: center; max-width: 58rem; margin: 0 auto 2.5rem; }
 .auth-section__head h2 { font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.5rem); letter-spacing: -.035em; line-height: 1.1; margin: 0 0 .75rem; }
 .auth-section__head p { color: var(--agora-text-2); margin: 0; font-size: 1.075rem; }
+/* A small label in the institution's colour rather than a full heading. */
+.auth-section__head h2.auth-section__kicker { display: inline-block; margin: 0 0 .75rem; color: var(--agora-accent-text); font-size: 1rem; font-weight: 700; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; }
 .auth-features__grid { display: grid; gap: .5rem; }
 @media (min-width: 576px) { .auth-features__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .auth-feature {
@@ -956,6 +966,8 @@ img { max-width: 100%; }
 .auth-banner h2 { color: #fff; font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: -.035em; margin: 0 0 .5rem; }
 .auth-banner p { margin: 0; color: rgba(255, 255, 255, .82); max-width: 48ch; font-size: 1.05rem; }
 
+.auth-bottom a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 40%, transparent); }
+.auth-bottom a:hover { color: var(--agora-accent-text); text-decoration-color: currentColor; }
 .auth-bottom { display: flex; align-items: center; justify-content: center; gap: .5rem 1rem; flex-wrap: wrap; padding-block: 3rem 2rem; font-size: .8rem; color: var(--agora-text-3); text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -23,6 +23,7 @@ class InstitutionForm(ModelForm):
         model = Institution
         fields = [
             "name",
+            "website",
             "support_email",
             "email_domain",
             "brand_colour",
@@ -50,6 +51,7 @@ class InstitutionForm(ModelForm):
         self.fields["support_email"].widget.attrs["placeholder"] = f"agora-help@{domain}"
         self.fields["email_domain"].widget.attrs["placeholder"] = Institution.EXAMPLE_DOMAIN
         self.fields["policies_url"].widget.attrs["placeholder"] = f"https://{domain}/policies"
+        self.fields["website"].widget.attrs["placeholder"] = f"https://www.{domain}"
 
     def _domain_for_examples(self):
         """The domain to show in example addresses: what was just submitted,

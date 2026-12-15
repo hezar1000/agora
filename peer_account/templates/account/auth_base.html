@@ -17,7 +17,7 @@
   <link rel="preload" href="{% static 'vendor/inter/InterVariable.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}" rel="stylesheet">
-  <link href="{% static 'css/agora-ui.css' %}?v=5" rel="stylesheet">
+  <link href="{% static 'css/agora-ui.css' %}?v=14" rel="stylesheet">
   {% block auth_style %}{% endblock %}
 </head>
 <body>
@@ -50,7 +50,7 @@
 
   <footer class="auth-bottom">
     <span class="auth-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-    <span>Agora{% if institution.name %} at {{ institution.name }}{% endif %} · Open-source participation for live classes</span>
+    <span>Agora{% if institution.name %} at {% if institution.website %}<a href="{{ institution.website }}" target="_blank" rel="noopener">{{ institution.name }}</a>{% else %}{{ institution.name }}{% endif %}{% endif %} · <a href="https://github.com/hezar1000/agora/tree/agora-2.0" target="_blank" rel="noopener">Open-source participation</a> for live classes</span>
   </footer>
 </div>
 {% block auth_script %}{% endblock %}

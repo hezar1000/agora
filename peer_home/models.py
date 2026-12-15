@@ -32,6 +32,11 @@ class Institution(models.Model):
         blank=True,
         help_text="Shown on the sign-in and about pages, e.g. \"Example University\".",
     )
+    website = models.URLField(
+        "Institution website",
+        blank=True,
+        help_text="The institution's name links here at the foot of the sign-in pages.",
+    )
     support_email = models.EmailField(
         "Support email",
         blank=True,

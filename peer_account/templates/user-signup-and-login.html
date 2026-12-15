@@ -155,8 +155,8 @@
   {% if is_login %}
     <section class="auth-intro">
       <p class="auth-intro__eyebrow"><span class="auth-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Hand raising · Live polls · Participation points</p>
-      <p class="auth-intro__title">From a quiet room to <em>an engaged class.</em></p>
-      <p class="auth-intro__lede">Students raise a hand from any phone or laptop and earn credit for volunteering to speak up. Live polls let the whole class answer at once, so even the quietest students are heard.</p>
+      <p class="auth-intro__title"><span>Everything you need to</span> <em>get the room involved.</em></p>
+      <p class="auth-intro__lede">Students raise a hand from any phone or laptop and earn credit for volunteering to speak up, and live polls let the whole class answer at once, so even the quietest are heard.</p>
       <div class="auth-intro__actions">
         <a class="auth-cta" href="{% url 'account:about' %}">What is Agora? <span class="bi bi-arrow-right" aria-hidden="true"></span></a>
         <a class="auth-cta auth-cta--ghost" href="#features"><span>See the features</span> <span class="bi bi-arrow-down" aria-hidden="true"></span></a>
@@ -169,7 +169,7 @@
   {% if is_login %}
     <section class="auth-section" id="features" aria-labelledby="features-title">
       <div class="auth-section__head">
-        <h2 id="features-title">Everything you need to get the room involved</h2>
+        <h2 id="features-title" class="auth-section__kicker">Features</h2>
         <p>Agora runs in the browser, so there is nothing to install for you or your students.</p>
       </div>
       <div class="auth-features">
@@ -203,7 +203,7 @@
       </div>
     </section>
 
-    <section class="auth-section" aria-labelledby="about-title">
+    <section class="auth-section auth-section--banner" aria-labelledby="about-title">
       <div class="auth-banner">
         <div>
           <h2 id="about-title">New to Agora?</h2>

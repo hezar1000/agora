@@ -134,7 +134,7 @@
         than it; anything made here is deleted when the class expires.
       {% endcomment %}
       <div class="try-agora">
-        <div class="auth-divider">No account needed</div>
+        <div class="auth-divider">Try Agora without an account</div>
         <div class="auth-links">
           <a class="local-login-toggle" href="{% url 'course:sandbox_join' %}"><span class="bi bi-door-open" aria-hidden="true"></span> Join a lecture or demo class with a code</a>
           <a class="local-login-toggle" href="{% url 'course:sandbox_start' %}"><span class="bi bi-easel" aria-hidden="true"></span> Start a demo class as the instructor</a>
@@ -169,7 +169,6 @@
   {% if is_login %}
     <section class="auth-section" id="features" aria-labelledby="features-title">
       <div class="auth-section__head">
-        <span class="auth-section__kicker">Features</span>
         <h2 id="features-title">Everything you need to get the room involved</h2>
         <p>Agora runs in the browser, so there is nothing to install for you or your students.</p>
       </div>
@@ -210,7 +209,7 @@
           <h2 id="about-title">New to Agora?</h2>
           <p>See why it works and how each feature looks in a lecture, step by step, with screenshots.</p>
         </div>
-        <a class="auth-cta" href="{% url 'account:about' %}">Read about Agora <span class="bi bi-arrow-right" aria-hidden="true"></span></a>
+        <a class="auth-cta" href="{% url 'account:about' %}">Read more about Agora <span class="bi bi-arrow-right" aria-hidden="true"></span></a>
       </div>
     </section>
   {% endif %}

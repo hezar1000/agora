@@ -47,9 +47,10 @@
               <option value="{{ key }}">{{ preset.name }}</option>
             {% endfor %}
           </select>
-          <div class="form-text" id="institution-preset-help">Fills in the name, email domain, brand colour and course time zone. Check them, then save.</div>
+          <div class="form-text" id="institution-preset-help">Fills in the name, website, email domain, brand colour and course time zone. Check them, then save.</div>
         </div>
         {% include "blocks/institution-field.html" with field=form.name %}
+        {% include "blocks/institution-field.html" with field=form.website %}
         {% include "blocks/institution-field.html" with field=form.email_domain %}
         {% include "blocks/institution-field.html" with field=form.brand_colour %}
       </section>
@@ -101,6 +102,7 @@
     var domain = document.getElementById("{{ form.email_domain.id_for_label }}");
     var supportEmail = document.getElementById("{{ form.support_email.id_for_label }}");
     var policiesUrl = document.getElementById("{{ form.policies_url.id_for_label }}");
+    var website = document.getElementById("{{ form.website.id_for_label }}");
     var domainPattern = /^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
     var exampleDomain = "{{ form.fields.email_domain.widget.attrs.placeholder|escapejs }}";
     domain.addEventListener("input", function () {
@@ -108,6 +110,7 @@
       var shown = domainPattern.test(typed) ? typed : exampleDomain;
       supportEmail.placeholder = "agora-help@" + shown;
       policiesUrl.placeholder = "https://" + shown + "/policies";
+      website.placeholder = "https://www." + shown;
     });
 
     // A preset fills in the form, and the preview with it. Nothing is saved
@@ -115,6 +118,7 @@
     var presets = JSON.parse(document.getElementById("institution-presets").textContent);
     var fields = {
       name: name,
+      website: website,
       email_domain: document.getElementById("{{ form.email_domain.id_for_label }}"),
       brand_colour: colour,
       default_timezone: document.getElementById("{{ form.default_timezone.id_for_label }}")

@@ -97,6 +97,22 @@ class InstitutionOnTheLoginPageTests(TestCase):
         self.assertIn("Example University", page)
         self.assertIn("--agora-brand: #123456", page)
 
+    def test_the_footer_links_the_institution_and_the_source_code(self):
+        institution = Institution.current()
+        institution.name = "Example University"
+        institution.website = "https://www.example.edu"
+        institution.save()
+        page = self.client.get("/account/login/").content.decode()
+        self.assertIn('<a href="https://www.example.edu" target="_blank" rel="noopener">Example University</a>', page)
+        self.assertIn('href="https://github.com/hezar1000/agora/tree/agora-2.0"', page)
+
+    def test_without_a_website_the_institution_is_named_but_not_linked(self):
+        institution = Institution.current()
+        institution.name = "Example University"
+        institution.save()
+        page = self.client.get("/account/login/").content.decode()
+        self.assertIn("Agora at Example University", page)
+
 
 class HomepageTests(SimpleTestCase):
     def test_the_about_page_is_offered_more_than_once(self):

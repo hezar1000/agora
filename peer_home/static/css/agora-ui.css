@@ -822,11 +822,15 @@ img { max-width: 100%; }
 
 /* Sign-in page: the introduction beside the card. */
 @media (min-width: 992px) {
-  .auth--home .auth-main { grid-template-columns: minmax(0, 1fr) 440px; justify-items: stretch; align-items: center; gap: clamp(3rem, 7vw, 7rem); padding-top: 1.875rem; }
+  .auth--home .auth-main { grid-template-columns: minmax(0, 1fr) 440px; justify-items: stretch; align-items: center; gap: clamp(2.5rem, 3.7vw, 5rem); padding-top: 1.875rem; }
+  /* The text reaches 12px further into the left margin than the rest of
+     the page, so its column is wide enough for the headline at full size;
+     the card keeps its place. */
+  .auth--home .auth-intro { margin-left: -.75rem; }
   .auth--home .auth-intro { grid-column: 1; grid-row: 1; }
   .auth--home .auth-card { grid-column: 2; grid-row: 1; }
 }
-.auth-intro { width: 100%; max-width: 620px; color: #fff; }
+.auth-intro { width: 100%; max-width: 680px; color: #fff; }
 .auth-intro__eyebrow {
   display: inline-flex; align-items: center; gap: .6rem; margin: 0 0 1.5rem;
   padding: .35rem .85rem .35rem .7rem; border-radius: 999px;
@@ -838,13 +842,14 @@ img { max-width: 100%; }
   font-size: clamp(2.3rem, 1.4rem + 3vw, 3.75rem); font-weight: 760; line-height: 1.02;
   letter-spacing: -.045em; margin: 0 0 1.25rem; color: #fff;
 }
-/* Two lines from 576px up, one phrase each, with the size scaled to the
-   column so neither wraps; a phone lets them wrap. */
+/* Two lines from 576px up, one phrase each, sized from the column's own
+   width (cqi) so the longer line, about 13em, never wraps or overflows;
+   a phone lets them wrap. */
+.auth-intro { container-type: inline-size; }
 @media (min-width: 576px) {
   .auth-intro__title > * { display: block; white-space: nowrap; }
-  .auth-intro__title { font-size: min(7.4vw, 3.25rem); }
+  .auth-intro__title { font-size: min(7.5cqi, 3.6rem); }
 }
-@media (min-width: 992px) { .auth-intro__title { font-size: min(3.4vw, 3.25rem); } }
 .auth-intro__title em {
   font-style: normal;
   background: linear-gradient(100deg, #fff 10%, color-mix(in oklab, var(--hero-glow) 55%, white) 90%);
@@ -925,8 +930,16 @@ img { max-width: 100%; }
 .auth-section__head { text-align: center; max-width: 58rem; margin: 0 auto 2.5rem; }
 .auth-section__head h2 { font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.5rem); letter-spacing: -.035em; line-height: 1.1; margin: 0 0 .75rem; }
 .auth-section__head p { color: var(--agora-text-2); margin: 0; font-size: 1.075rem; }
+/* The one line under "Features", picked out as a pill. */
+.auth-section__head p.auth-section__note {
+  display: inline-flex; align-items: center; gap: .55rem; padding: .55rem 1.1rem; border-radius: 999px;
+  background: var(--agora-accent-soft); color: var(--agora-text-2); font-weight: 500; font-size: .9375rem;
+  border: 1px solid color-mix(in oklab, var(--agora-accent) 22%, transparent);
+}
+.auth-section__note .bi { flex: none; font-size: 1rem; color: var(--agora-accent-text); }
+@media (max-width: 575.98px) { .auth-section__head p.auth-section__note { border-radius: 16px; text-align: left; font-size: .86rem; } }
 /* A small label in the institution's colour rather than a full heading. */
-.auth-section__head h2.auth-section__kicker { display: inline-block; margin: 0 0 .75rem; color: var(--agora-accent-text); font-size: 1rem; font-weight: 700; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; }
+.auth-section__head h2.auth-section__kicker { display: block; margin: 0 0 .75rem; color: var(--agora-accent-text); font-size: 1rem; font-weight: 700; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; }
 .auth-features__grid { display: grid; gap: .5rem; }
 @media (min-width: 576px) { .auth-features__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .auth-feature {

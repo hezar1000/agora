@@ -40,10 +40,24 @@ class UserForm(ModelForm):
             raise forms.ValidationError("A user with that username already exists.")
         return data
 
-    def clean_password(self):
-        password = self.cleaned_data["password"]
-        validate_password(password)
-        return password
+    def clean(self):
+        cleaned = super().clean()
+        password = cleaned.get("password")
+        if password:
+            # Checked here, not in clean_password, so the validators can
+            # compare the password with the rest of what was typed: a
+            # password equal to the username used to be accepted.
+            candidate = User(
+                username=cleaned.get("username", ""),
+                email=cleaned.get("email", ""),
+                first_name=cleaned.get("first_name", ""),
+                last_name=cleaned.get("last_name", ""),
+            )
+            try:
+                validate_password(password, user=candidate)
+            except forms.ValidationError as error:
+                self.add_error("password", error)
+        return cleaned
 
 
 class UserEditForm(ModelForm):
@@ -53,6 +67,7 @@ class UserEditForm(ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.can_edit_identity = kwargs.pop("can_edit_identity", False)
+        self.can_edit_email = kwargs.pop("can_edit_email", False)
         super().__init__(*args, **kwargs)
         for field in self.fields:
             self.fields[field].widget.attrs.update({"class": "form-control"})
@@ -62,9 +77,24 @@ class UserEditForm(ModelForm):
             self.fields["username"].help_text = ""
         else:
             self.fields["username"].label = "Student ID"
-            if not self.can_edit_identity:
-                self.fields["username"].disabled = True
-                self.fields["username"].help_text = "Please ask a site administrator to revise this identity."
+
+        # The username is the name a password account signs in with, so
+        # renaming an account changes who it answers to. That held for staff
+        # accounts too, which this form used to leave editable by anyone
+        # allowed to open it. Only a site administrator renames an account.
+        if not self.can_edit_identity:
+            self.fields["username"].disabled = True
+            self.fields["username"].help_text = "Please ask a site administrator to revise this identity."
+
+        # The address is where a password reset goes, so changing it is
+        # changing who owns the account. An instructor may open this form for
+        # anyone in their course; that must not extend to the address.
+        if not (self.can_edit_identity or self.can_edit_email):
+            self.fields["email"].disabled = True
+            self.fields["email"].help_text = (
+                "Only the account's owner or a site administrator can change "
+                "this address."
+            )
 
         # The name on the account identifies this person to their instructors
         # and is not theirs to change. The name they are called by lives on

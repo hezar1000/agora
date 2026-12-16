@@ -689,10 +689,17 @@ function toggleColorListVisibility(color, hidden) {
             <a id="poll-running-chip" class="chip chip--danger chip--live" href="{% url 'home:polls' %}"
                title="{% if is_student %}A poll is running. Open the Polls page to answer it.{% else %}A poll is running. Open the Polls page to see answers or stop it.{% endif %}"{% if not poll_running %} hidden{% endif %}>Poll running</a>
           </div>
-          {% if "temp" not in course.displayname|lower %}
-          <h2>{{ course.displayname }}</h2>
-        {% else %}
+          {% comment %}
+            The retired one-time sessions were named "temp..." and showed
+            their join code here. The test is a substring of the course
+            name, so "Contemporary Art" matched too, and every member's
+            page printed the course's permanent student join code. Only the
+            instructor's page shows it now.
+          {% endcomment %}
+          {% if "temp" in course.displayname|lower and is_instructor %}
           <h2>Student Join: {{ course.stucode }}</h2>
+        {% else %}
+          <h2>{{ course.displayname }}</h2>
         {% endif %}
         </div>
 

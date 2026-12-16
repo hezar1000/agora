@@ -9,7 +9,7 @@ django-otp==1.7.3
 qrcode==8.2
 
 # Web framework and live updates
-Django==5.2.19
+Django==5.2.20
 channels==4.3.2
 channels-redis==4.3.0
 daphne==4.2.3
@@ -48,7 +48,7 @@ pyOpenSSL==26.4.0
 python-dateutil==2.9.0.post0
 service-identity==26.1.0
 six==1.17.0
-soupsieve==2.9.2
+soupsieve==4.0
 sqlparse==0.6.0
 Twisted==26.10.0
 txaio==26.6.1

@@ -23,7 +23,7 @@ python3-saml==1.16.0
 # Agora model/view dependencies
 beautifulsoup4==4.15.0
 django-multiselectfield==1.0.1
-Pillow==12.3.0
+Pillow==13.0.0
 arrow==1.4.0
 numpy==2.4.3
 pandas==3.0.5
@@ -34,7 +34,7 @@ pytz==2026.3.post1
 # file has no artifact hashes and is not a cryptographic/reproducible lock.
 asgiref==3.12.1
 attrs==26.1.0
-autobahn==26.7.1
+autobahn==26.11.2
 Automat==25.4.16
 cbor2==6.1.4
 cffi==2.1.1
@@ -45,15 +45,15 @@ idna==3.19
 incremental==24.11.0
 isodate==0.7.2
 lxml==6.1.2
-msgpack==1.2.1
+msgpack==1.2.4
 pycparser==3.0
 pyOpenSSL==26.4.0
 python-dateutil==2.9.0.post0
 service-identity==26.1.0
 six==1.17.0
-soupsieve==2.9.2
+soupsieve==4.0
 sqlparse==0.6.0
-Twisted==26.4.0
+Twisted==26.10.0
 txaio==26.6.1
 typing-extensions==4.16.0
 tzdata==2026.3; sys_platform == "win32"

@@ -3,7 +3,7 @@
 An instructor may open the edit page of anyone in their course, and may put
 anyone on the site into their course. Together those must not add up to owning
 the account: the address is where a password reset goes, and the username is
-what a first single sign-in is matched against.
+the name a password account signs in with.
 
 A guest who starts a demonstration class from the sign-in page holds the
 instructor role in it without anyone having vouched for them, so none of the

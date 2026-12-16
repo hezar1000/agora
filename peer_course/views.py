@@ -69,6 +69,9 @@ from asgiref.sync import async_to_sync
 
 eventLogger = logging.getLogger("agora.events")
 
+#: The roles an instructor may give when adding someone to a course by hand.
+ADDABLE_ROLES = ("instructor", "ta", "student")
+
 
 def _safe_csv_cell(value):
     """Prevent spreadsheet programs from evaluating exported user text as formulas."""
@@ -456,16 +459,25 @@ class CourseViews:
     def add_user(request, cid):
         "Add the selected user to the course for the role"
         CoursePermissions.require_instructor(request.user, cid)
+        # Whoever starts a demonstration class from the sign-in page is its
+        # instructor. Adding a member is the third door out of a course, after
+        # creating one and enrolling: it pulls any account on the site into
+        # the guest's class, which is the membership everything else trusts.
+        if sandbox_guard.is_guest(request.user):
+            return HttpResponse(sandbox_guard.REFUSAL, status=403)
 
         if request.method == "POST":
             course = get_object_or_404(Course, pk=cid)
+            role = request.POST.get("role") or "student"
+            # The role is stored as free text and "superuser" counts as an
+            # instructor (INSTRUCTOR_ROLES), so only the three the form offers.
+            if role not in ADDABLE_ROLES:
+                messages.error(request, "Choose a role of instructor, TA or student.")
+                return HttpResponseRedirect("/course/%s/list_users/" % cid)
             user_id = request.POST.get("user", 0)
             if user_id == "":
                 user_id = 0
             user = get_object_or_404(User, pk=user_id)
-            role = request.POST.get("role", "student")
-            if role == "":
-                role = "student"
 
             cm = CourseMember._default_manager.filter(course=course, user=user).first()
 

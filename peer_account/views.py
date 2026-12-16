@@ -26,6 +26,7 @@ from peer_home.wrappers import render
 from peer_course.base import CoursePermissions, CourseBase
 from peer_course.models import CourseMember, Course
 from peer_course.models import INSTRUCTOR_ROLES
+from peer_course import sandbox_guard
 
 from .forms import UserForm, UserEditForm, ProfileForm
 from .models import Profile
@@ -129,6 +130,13 @@ def _resolve_login_name(typed):
 def _can_manage_user(actor, target):
     if actor.is_superuser or actor == target:
         return True
+    # A demonstration-class guest is an account nobody vouched for, and the
+    # one who started the class holds the instructor role in it. That role is
+    # for running the demo; it does not make the guest anybody's manager, or a
+    # person who joined with their real account would be handing a stranger
+    # their student number and profile.
+    if sandbox_guard.is_guest(actor):
+        return False
     target_course_ids = target.memberships.filter(active=True).values("course_id")
     return actor.memberships.filter(
         active=True,
@@ -308,6 +316,11 @@ class AuthViews:
     @login_required
     def get_unenrolled_users(request, cid):
         course = get_object_or_404(Course, pk=cid)
+        # This searches every account on the site by address. A guest who
+        # started a demonstration class is its instructor, and must not get a
+        # directory of everyone's names and addresses with it.
+        if sandbox_guard.is_guest(request.user):
+            raise Http404()
         if not request.user.is_superuser and not CourseMember.objects.filter(
             course=course,
             user=request.user,
@@ -364,11 +377,16 @@ class AuthViews:
         # on an invalid POST).
         profile = Profile.objects.filter(user=user).first() or Profile(user=user)
 
+        # Managing a course member covers their photo and preferred name. The
+        # address belongs to the account's owner: see UserEditForm.
+        can_edit_email = request.user.is_superuser or request.user.pk == user.pk
+
         if request.method == 'POST':
             form = UserEditForm(
                 request.POST,
                 instance=user,
                 can_edit_identity=request.user.is_superuser,
+                can_edit_email=can_edit_email,
             )
             profile_form = ProfileForm(
                 request.POST,
@@ -384,6 +402,7 @@ class AuthViews:
             form = UserEditForm(
                 instance=user,
                 can_edit_identity=request.user.is_superuser,
+                can_edit_email=can_edit_email,
             )
             profile_form = ProfileForm(instance=profile)
 

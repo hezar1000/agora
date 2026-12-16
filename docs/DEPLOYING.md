@@ -35,7 +35,7 @@ below.
 
 ## 1. Prepare the host
 
-Install nginx, Redis, PostgreSQL, Python 3.11 or newer with `venv`, git, curl,
+Install nginx, Redis, PostgreSQL, Python 3.12 or newer with `venv`, git, curl,
 and the xmlsec1 development libraries (needed by the SAML library if pip
 cannot use a prebuilt wheel).
 

@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.12"]
     env:
       DJANGO_ALLOW_INSECURE_LOCAL_DEFAULTS: "1"
       SAML2_INTEGRATION_ENABLED: "0"

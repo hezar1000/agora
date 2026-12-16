@@ -19,7 +19,7 @@ peer-review codebase; MTA itself lives in its own repository.
 
 ## Local development
 
-Use Python 3.11 or newer, with a Redis server running locally (live lectures
+Use Python 3.12 or newer, with a Redis server running locally (live lectures
 and sign-in rate limits go through it):
 
 ```sh

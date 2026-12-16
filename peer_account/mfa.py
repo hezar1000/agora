@@ -19,6 +19,8 @@ Three populations fall out of it without being special-cased:
 broken enrolment page cannot lock every password account out of the site.
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -63,11 +65,31 @@ def confirmed_device(user):
     return TOTPDevice.objects.filter(user=user, confirmed=True).first()
 
 
-def pending_device(user, create=False):
+#: Session key naming the pending authenticator this browser session was shown.
+PENDING_DEVICE_SESSION_KEY = "mfa_pending_device"
+
+#: How long a secret may sit on a setup page before the next visit replaces it.
+PENDING_DEVICE_MAX_AGE = timedelta(minutes=15)
+
+
+def _pending_device_is_stale(device):
+    created = getattr(device, "created_at", None)
+    return created is None or timezone.now() - created > PENDING_DEVICE_MAX_AGE
+
+
+def pending_device(user, create=False, session=None, renew_stale=False):
     """The unconfirmed authenticator being enrolled, optionally creating it.
 
     Kept unconfirmed until a code from it has been checked, so a device that
     was never successfully scanned cannot lock somebody out.
+
+    With ``session``, a pending secret is only handed to the browser session
+    that was first shown it. The setup page displays the secret, and anyone
+    signed in with the password alone can open that page. If every visitor
+    were shown the same pending secret, someone who looked first would hold a
+    copy of the authenticator the owner later confirms. Another session gets
+    a new secret, which also makes the copy seen earlier worthless.
+    ``renew_stale`` does the same for a secret left on a page too long.
     """
     if not create:
         return TOTPDevice.objects.filter(user=user, confirmed=False).first()
@@ -87,10 +109,20 @@ def pending_device(user, create=False):
             TOTPDevice.objects.filter(
                 pk__in=[extra.pk for extra in devices[1:]]
             ).delete()
-            return device
-        return TOTPDevice.objects.create(
+            if session is None:
+                return device
+            shown_here = (
+                session.get(PENDING_DEVICE_SESSION_KEY) == device.persistent_id
+            )
+            if shown_here and not (renew_stale and _pending_device_is_stale(device)):
+                return device
+            device.delete()
+        device = TOTPDevice.objects.create(
             user=user, name=DEVICE_NAME, confirmed=False
         )
+        if session is not None:
+            session[PENDING_DEVICE_SESSION_KEY] = device.persistent_id
+        return device
 
 
 def needs_enrolment(user):

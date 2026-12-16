@@ -1049,4 +1049,7 @@ class ManualEntryKeyTests(TestCase):
 
         body = client.get(reverse("account:mfa_setup")).content.decode()
 
-        self.assertIn(mfa.manual_entry_key(self.device), body)
+        # The page shows a secret made for this browser session, not one
+        # that was pending before it (see test_pending_authenticator.py).
+        shown = TOTPDevice.objects.get(user=self.user, confirmed=False)
+        self.assertIn(mfa.manual_entry_key(shown), body)

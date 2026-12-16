@@ -97,8 +97,14 @@ class CourseBase:
     def is_instructor_some_course(user, superuser_fine=True):
         if user.is_superuser and superuser_fine:
             return True
+        # Whoever starts a demonstration class is its instructor, and anyone
+        # signed in can start one. That must not count as having been made
+        # an instructor of a course.
         return CourseMember._default_manager.filter(
-            user=user, role__in=INSTRUCTOR_ROLES, active=True
+            user=user,
+            role__in=INSTRUCTOR_ROLES,
+            active=True,
+            course__is_sandbox=False,
         ).exists()
 
     @staticmethod

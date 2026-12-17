@@ -19,7 +19,7 @@ from . import participation_schemes as schemes
 from . import participation_standing as standing
 from . import selection_policy
 from .models import Course, CourseMember, CourseSession
-from .sessions import active_session_for_course
+from .sessions import active_session_for_course, course_timezone
 
 
 def next_session(course, *, at=None):
@@ -30,7 +30,9 @@ def next_session(course, *, at=None):
     live = active_session_for_course(course, at=at)
     if live is not None:
         return live, True
-    now = timezone.localtime(at or timezone.now())
+    # The course's own day, not the server's: they differ for hours around
+    # midnight whenever the two zones do.
+    now = timezone.localtime(at or timezone.now(), course_timezone(course))
     upcoming = (
         CourseSession.objects.filter(
             course=course, is_template=False, ended=False,
@@ -109,7 +111,7 @@ def context_for(course, member, user):
         context["upcoming"] = list(
             CourseSession.objects.filter(
                 course=course, is_template=False, ended=False,
-                session_date__gte=timezone.localtime().date(),
+                session_date__gte=timezone.localtime(timezone.now(), course_timezone(course)).date(),
             ).order_by("session_date", "start_time_pst")[:5]
         )
     elif member is not None:

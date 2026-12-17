@@ -19,7 +19,7 @@ from peer_home.wrappers import render
 
 from . import attendance
 from .base import CourseBase, CoursePermissions
-from .sessions import held_lectures
+from .sessions import course_timezone, held_lectures
 from .views import _safe_csv_cell
 from .models import (
     AttendanceCheck,
@@ -236,7 +236,10 @@ def remove_added(request, cid, rid):
 
 
 def _past_sessions(course):
-    today = timezone.localtime().date()
+    # The course's own day, not the server's: a lecture held today in the
+    # course's zone can already be dated tomorrow, or still yesterday, on the
+    # server's.
+    today = timezone.localtime(timezone.now(), course_timezone(course)).date()
     return (
         held_lectures(CourseSession.objects.filter(
             course=course, is_template=False, cancelled=False, session_date__lte=today

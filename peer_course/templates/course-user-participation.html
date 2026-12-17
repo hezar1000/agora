@@ -94,6 +94,12 @@
           <dt>User ID</dt>
           <dd class="font-monospace">{{ identity.user_id }}</dd>
         </div>
+        {% if identity.student_number %}
+          <div>
+            <dt>Student number</dt>
+            <dd class="font-monospace">{{ identity.student_number }}</dd>
+          </div>
+        {% endif %}
         <div>
           <dt>Email</dt>
           <dd>{% if identity.email %}<a href="mailto:{{ identity.email }}">{{ identity.email }}</a>{% else %}<span class="text-3">None on file</span>{% endif %}</dd>

@@ -284,8 +284,8 @@ class InstructorFlowTests(AttendanceTestCase):
         csv = self.client.get(
             f"/course/{self.course.id}/lectures/{self.session.id}/attendance.csv"
         ).content.decode()
-        self.assertIn("Student2 Test,att-student-2,s2@example.invalid,no,Not in class", csv)
-        self.assertIn("Student3 Test,att-student-3,s3@example.invalid,no,No hand raised", csv)
+        self.assertIn("Student2 Test,att-student-2,,s2@example.invalid,no,Not in class", csv)
+        self.assertIn("Student3 Test,att-student-3,,s3@example.invalid,no,No hand raised", csv)
 
     def test_the_named_list_can_be_corrected_while_open(self):
         attendance.start(self.course, self.instructor_user, announced_list=1)

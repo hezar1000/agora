@@ -145,13 +145,14 @@ def _preamble(course, kind, tz):
 
 
 def _identity_columns():
-    return ["Student name", "Student ID", "Email"]
+    return ["Student name", "Student ID", "Student number", "Email"]
 
 
 def _identity(student):
     return [
         student.get_user_fullname().strip() or student.user.username,
         student.get_user_id(),
+        student.get_student_number(),
         student.user.email,
     ]
 

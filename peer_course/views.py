@@ -37,6 +37,7 @@ from django.utils import timezone
 from django.utils.timezone import now, make_aware
 from peer_home.wrappers import render
 from django.views.decorators.http import require_POST
+from peer_account.models import Profile
 from peer_lecture.models import Lecture, Poll, PollResult, Message
 from peer_lecture.microphone import disable_classroom_microphone
 from .participation import course_session_participation_grades
@@ -222,14 +223,25 @@ class CourseViews:
 
         render_dict["next"] = request.GET.get("next", "")
 
+        # The welcome prompt: the terms until this person has accepted them,
+        # with a name box only when the account has no first name. Accounts
+        # made for a demonstration class or a lecture's guests are left out,
+        # as they were when the prompt keyed on the name: they always have one.
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        render_dict["needs_terms"] = (
+            profile.terms_accepted_at is None
+            and not sandbox_guard.is_guest(request.user)
+        )
         # Someone signing in for the first time is pointed at the About
-        # page: beside the welcome prompt, which opens while the account has
-        # no first name, and for the rest of that visit once they have
-        # answered it (update_name sets the flag). From their next sign-in it
-        # is gone.
+        # page: beside the terms prompt, and for the rest of that visit once
+        # they have accepted (update_name sets the flag). From their next
+        # sign-in it is gone.
         render_dict["welcome_to_agora"] = (
-            not (request.user.first_name or "").strip()
-            or request.session.get("welcome_to_agora", False)
+            render_dict["needs_terms"] or request.session.get("welcome_to_agora", False)
+        )
+        render_dict["needs_name"] = (
+            getattr(settings, "ASK_FOR_NAME", False)
+            and not (request.user.first_name or "").strip()
         )
 
         return render(request, "course-list.html", render_dict)
@@ -449,6 +461,7 @@ class CourseViews:
             # match the record to the registrar's roster.
             "registered_name": registered if registered and registered != name else "",
             "user_id": member.get_user_id(),
+            "student_number": member.get_student_number(),
             "email": user.email,
             "role": {"ta": "TA"}.get(member.role, member.role.capitalize()),
             "photo_url": photo_url,
@@ -756,7 +769,9 @@ class CourseViews:
         "Export list of students for a course"
         CoursePermissions.require_course_staff(request.user, cid)
         course = Course._default_manager.get(id=cid)
-        students = CourseMember._default_manager.filter(course=course, active=True, role='student')
+        students = CourseMember._default_manager.filter(
+            course=course, active=True, role='student'
+        ).select_related("user__profile")
 
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = (
@@ -765,12 +780,13 @@ class CourseViews:
         )
 
         writer = _csv_writer(response)
-        headers = ["Student ID", "First Name", "Last Name", "Email Address"]
+        headers = ["Student ID", "Student number", "First Name", "Last Name", "Email Address"]
         writer.writerow(headers)
         for student in students:
             if student.active:
                 row = [
                     student.user.username,
+                    student.get_student_number(),
                     student.user.first_name,
                     student.user.last_name,
                     student.user.email
@@ -935,6 +951,7 @@ class CourseViews:
             )
             df_dict = {
                 "Student ID": [],
+                "Student number": [],
                 "Student Name": [],
                 "Poll Title": [],
                 "Correct Answer(s)": [], # Renamed Header
@@ -943,7 +960,7 @@ class CourseViews:
                 "Student Answer": [],
                 "Time Answered": [],
             }
-            students = CourseMember.objects.filter(course_id=cid, role='student', active=True)
+            students = CourseMember.objects.filter(course_id=cid, role='student', active=True).select_related("user__profile")
             poll = get_object_or_404(Poll, pk=poll_id, course=course)
             if not poll.dont_save_answer:
                 df_dict["Student Answer"] = []
@@ -989,6 +1006,8 @@ class CourseViews:
                     student_answer = str(student_answer)
 
                 df_dict["Student ID"].append(student.get_user_id())
+
+                df_dict["Student number"].append(student.get_student_number())
                 df_dict["Student Name"].append(student_name)
                 df_dict["Poll Title"].append(poll_title)
                 df_dict["Correct Answer(s)"].append(poll_answer_str) # Use the formatted string
@@ -1003,7 +1022,7 @@ class CourseViews:
                 'attachment; filename="Poll-Participation-Count-%s (%s).csv"'
                 % (course.displayname, timezone.now().strftime("%F-%X"))
             )
-            students = CourseMember.objects.filter(course_id=cid, role='student', active=True)
+            students = CourseMember.objects.filter(course_id=cid, role='student', active=True).select_related("user__profile")
             lectures = (
                 Lecture.objects
                     .filter(course_id=cid, start_time__startswith=date)
@@ -1015,6 +1034,7 @@ class CourseViews:
 
             df_dict = {
                 "Student ID": [],
+                "Student number": [],
                 "Student Name": [],
                 "Lecture ID": [],
                 "Poll ID": [],
@@ -1073,6 +1093,8 @@ class CourseViews:
                             student_answer = str(student_answer)
 
                         df_dict["Student ID"].append(student.get_user_id())
+
+                        df_dict["Student number"].append(student.get_student_number())
                         df_dict["Student Name"].append(student_name)
                         df_dict["Lecture ID"].append(lecture_id)
                         df_dict["Poll ID"].append(poll_id_val)

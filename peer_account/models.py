@@ -26,6 +26,14 @@ class Profile(models.Model):
         "Student number", max_length=32, blank=True, default=""
     )
 
+    # When this person agreed to the terms on the course list, or None if
+    # they have not. The terms prompt opens until this is set. It used to open
+    # only while the account had no first name, so anyone whose name came from
+    # the institution's sign-in never saw the terms at all.
+    terms_accepted_at = models.DateTimeField(
+        "Terms accepted at", null=True, blank=True
+    )
+
     class Meta:
         constraints = [
             models.UniqueConstraint(
@@ -43,6 +51,49 @@ class Profile(models.Model):
 
     def __str__(self):
         return f"{self.user.username}'s profile"
+
+    @property
+    def computing_id(self):
+        """The CAS identifier this account signs in with, or "" if none."""
+        return (
+            FederatedIdentity.objects.filter(user_id=self.user_id)
+            .values_list("subject", flat=True)
+            .first()
+            or ""
+        )
+
+
+class FederatedIdentity(models.Model):
+    """The account a central sign-in (CAS) identity belongs to.
+
+    Bound once, when that identity first signs in, and looked up by
+    (issuer, subject) from then on -- never by username or email. Both of
+    those can be chosen by whoever signs up first, so matching on them would
+    hand somebody's computing ID to an account a stranger registered with
+    that name.
+    """
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="federated_identity",
+    )
+    # The CAS server's URL, so identities from two servers never collide.
+    issuer = models.CharField(max_length=255)
+    # The identifier the server vouches for (an SFU computing ID), casefolded.
+    subject = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("issuer", "subject"),
+                name="unique_federated_issuer_subject",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.subject} at {self.issuer}"
 
 
 @receiver(post_save, sender=User)

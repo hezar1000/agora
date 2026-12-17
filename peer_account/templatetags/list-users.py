@@ -16,8 +16,12 @@ def list_users(course, user):
         m.user for m in course.members.filter(role="instructor", active=True)
     ]
     groups["ta"] = [m.user for m in course.members.filter(role="ta", active=True)]
+    # The profile rides along so the student number column costs no query
+    # per row.
     groups["student"] = [
-        m.user for m in course.members.filter(role="student", active=True)
+        m.user
+        for m in course.members.filter(role="student", active=True)
+        .select_related("user__profile")
     ]
 
     render_dict = dict()

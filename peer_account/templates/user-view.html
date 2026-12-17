@@ -25,7 +25,7 @@
   <section class="panel">
     <dl class="kv m-0">
       {% if computing_id %}
-        <dt>Computing ID</dt><dd class="font-monospace">{{ computing_id }}</dd>
+        <dt>{{ computing_id_label }}</dt><dd class="font-monospace">{{ computing_id }}</dd>
         <dt>Student number</dt><dd class="font-monospace">{{ user.profile.student_number|default:"—" }}</dd>
       {% else %}
         <dt>User ID</dt><dd class="font-monospace">{{ user.username }}</dd>

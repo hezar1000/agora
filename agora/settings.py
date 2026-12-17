@@ -498,6 +498,31 @@ CAS_EMAIL_DOMAIN = os.environ.get("CAS_EMAIL_DOMAIN", "").strip().lstrip("@")
 # Empty: no student number is recorded.
 CAS_STUDENT_ID_ATTRIBUTE = os.environ.get("CAS_STUDENT_ID_ATTRIBUTE", "").strip()
 
+# Sign-in through UBC's SAML identity provider (CWL). The provider and its
+# attributes are set in agora/saml_settings.py; see docs/DEPLOYING.md.
+SAML2_INTEGRATION_ENABLED = env_bool("SAML2_INTEGRATION_ENABLED", False)
+# The text on the SAML button, and what the profile calls the identifier.
+SAML_LOGIN_LABEL = os.environ.get("SAML_LOGIN_LABEL", "").strip() or "Log in with CWL"
+SAML_ID_LABEL = os.environ.get("SAML_ID_LABEL", "").strip() or "CWL"
+SAML_IDP_ENTITY_ID = ""
+_SAML_ORIGINS = []
+if SAML2_INTEGRATION_ENABLED:
+    from .saml_settings import *  # noqa: F401,F403
+
+    # form-action is enforced against redirect targets, not just a form's own
+    # action. Sign-in posts here and is then redirected to the identity
+    # provider, so without the provider's origin the browser blocks that
+    # navigation silently: the button appears to do nothing and the only
+    # trace is a console violation. Derived from the configured provider, so
+    # it allows that one and nothing more.
+    for _provider in SAML_PROVIDERS.values():
+        for _service in ("singleSignOnService", "singleLogoutService"):
+            _parts = urlsplit((_provider["idp"].get(_service) or {}).get("url", ""))
+            if _parts.scheme in {"https", "http"} and _parts.netloc:
+                _origin = f"{_parts.scheme}://{_parts.netloc}"
+                if _origin not in _SAML_ORIGINS:
+                    _SAML_ORIGINS.append(_origin)
+
 _CSP_DIRECTIVES = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -507,7 +532,9 @@ _CSP_DIRECTIVES = [
     # Signing out is a form post that a CAS session answers with a redirect
     # to the CAS server's logout page, and browsers apply form-action to
     # that redirect too.
-    f"form-action 'self'{' ' + _CAS_ORIGIN if _CAS_ORIGIN else ''}",
+    # The same goes for the SAML provider: sign-in and sign-out post here
+    # and are redirected there.
+    " ".join(["form-action 'self'", *([_CAS_ORIGIN] if _CAS_ORIGIN else []), *_SAML_ORIGINS]),
     "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
     "font-src 'self' data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",

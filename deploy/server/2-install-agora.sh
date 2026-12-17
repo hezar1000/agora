@@ -3,7 +3,7 @@
 #
 #   sudo bash deploy/server/2-install-agora.sh \
 #       --domain agora.example.edu --email you@example.edu \
-#       [--repo https://github.com/hezar1000/agora.git] [--branch sfu-login]
+#       [--repo https://github.com/hezar1000/agora.git] [--branch ubc-login]
 #
 #   --domain  the name people type to reach Agora; its DNS must already point
 #             at this server, or the certificate request fails.
@@ -14,7 +14,8 @@
 # /etc/agora/agora.env from .env.example, filling in a database password,
 # a Redis password and a Django secret key it generates, and the hostname;
 # gets an HTTPS certificate; and installs the services and a nightly backup. It does not start Agora: fill in the email settings
-# in /etc/agora/agora.env first, then run 3-deploy.sh.
+# in /etc/agora/agora.env and put the SAML certificates in /etc/agora/saml
+# (docs/DEPLOYING.md, "Sign-in with UBC CWL") first, then run 3-deploy.sh.
 #
 # Safe to run again: it never replaces /etc/agora/agora.env, the database
 # or a certificate that already exist. See deploy/server/README.md.
@@ -26,7 +27,7 @@ cd /
 say() { printf '\n== %s ==\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-DOMAIN="" EMAIL="" REPO="https://github.com/hezar1000/agora.git" BRANCH="sfu-login"
+DOMAIN="" EMAIL="" REPO="https://github.com/hezar1000/agora.git" BRANCH="ubc-login"
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="${2:-}"; shift 2 ;;
@@ -96,6 +97,8 @@ install -d -o "$RUNAS" -g "$RUNAS" -m 0750 "$DATA/media"
 install -d -o "$RUNAS" -g "$RUNAS" -m 0755 /srv/agora
 install -d -o "$RUNAS" -g "$RUNAS" -m 0750 /var/log/agora
 install -d -o root -g "$RUNAS" -m 0750 /etc/agora
+# UBC sign-in's key pair and the provider's certificate, root:agora 0640.
+install -d -o root -g "$RUNAS" -m 0750 /etc/agora/saml
 echo "  $RUNAS: $(id "$RUNAS")"
 
 say "code"
@@ -176,6 +179,7 @@ else
   set_value DJANGO_ALLOWED_HOSTS "$DOMAIN"
   set_value DJANGO_CSRF_TRUSTED_ORIGINS "https://$DOMAIN"
   set_value AGORA_PROBE_HOST "$DOMAIN"
+  set_value SAML_ENTITY_ID "https://$DOMAIN/"
   echo "  wrote $ENV_FILE from .env.example (root:$RUNAS 0640)"
 fi
 

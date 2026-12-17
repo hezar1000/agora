@@ -209,7 +209,7 @@ def _store_student_number(user, student_number):
         except IntegrityError:
             pass  # another account took it in between
     logger.warning(
-        "A CAS sign-in's student number is already on another account; "
+        "A sign-in's student number is already on another account; "
         "not recording it",
         extra={"user_id": user.pk},
     )

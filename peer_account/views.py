@@ -31,7 +31,7 @@ from peer_course import sandbox_guard
 
 from .forms import UserForm, UserEditForm, ProfileForm
 from .models import FederatedIdentity, Profile
-from . import about_features, cas, mfa
+from . import about_features, cas, mfa, saml
 
 
 logger = logging.getLogger(__name__)
@@ -273,7 +273,7 @@ class AuthViews:
                 # "with=password" keeps a failed attempt on the password form
                 # rather than going back to the choice of sign-in methods.
                 query = {"success": "false"}
-                if cas.enabled():
+                if cas.enabled() or saml.enabled():
                     query["with"] = "password"
                 destination = _safe_next(
                     request,
@@ -292,16 +292,19 @@ class AuthViews:
             "is_failure": is_failure,
             "is_success": is_success,
             "next": request.GET.get("next", ""),
-            # With CAS on, the page first offers a choice of two buttons; the
-            # password form is one of them, and is shown directly whenever
-            # the person has already chosen it.
+            # With CAS or SAML on, the page first offers a choice of buttons;
+            # the password form is one of them, and is shown directly
+            # whenever the person has already chosen it.
             "show_choice": (
-                cas.enabled()
+                (cas.enabled() or saml.enabled())
                 and request.GET.get("with") != "password"
                 and not is_failure
                 and not is_success
             ),
-            "cas_error": request.GET.get("error") == "cas",
+            "cas_error": request.GET.get("error") in ("cas", "saml"),
+            # A CWL sign-in the provider vouched for that matched an account
+            # Agora would not hand over; an administrator has to link it.
+            "saml_conflict": request.GET.get("error") == "saml_conflict",
         }
         return djangoRender(request, "user-signup-and-login.html", render_dict)
 
@@ -422,6 +425,10 @@ class AuthViews:
                 CourseMember.objects.filter(user=user).delete()
                 user.delete()
 
+        if request.session.get(saml.SESSION_FLAG) and saml.enabled():
+            # Sign out here and at UBC's provider, or the CWL button lets the
+            # next person at a shared computer straight back in as this one.
+            return saml.logout(request)
         signed_in_with_cas = bool(request.session.get(cas.SESSION_FLAG))
         logout(request)
         request.session.flush()
@@ -443,6 +450,7 @@ class AuthViews:
             raise Http404()
         identity = FederatedIdentity.objects.filter(user=user).first()
         render_dict["computing_id"] = identity.subject if identity else ""
+        render_dict["computing_id_label"] = identity.label if identity else ""
         return render(request, "user-view.html", render_dict)
 
     @staticmethod

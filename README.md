@@ -10,11 +10,15 @@ peer-review codebase; MTA itself lives in its own repository.
 
 ## Documentation
 
+This is the `ubc-login` branch: the Agora of `agora-2.0` and `sfu-login`,
+set up for UBC, with sign-in through CWL (SAML). See
+[Sign-in with UBC CWL](docs/DEPLOYING.md#sign-in-with-ubc-cwl).
+
 - [Setting up a server](deploy/server/README.md): from a fresh Ubuntu 24.04
   server to a secured, running Agora with SFU sign-in, plus updates, backups
   and troubleshooting. Start here.
 - [Deploying Agora](docs/DEPLOYING.md): the reference underneath it: what
-  runs, where it lives, every setting (including CAS sign-in), releases,
+  runs, where it lives, every setting (including CWL and CAS sign-in), releases,
   operations, and setting Agora up for your institution.
 - [Classroom microphone](docs/CLASSROOM_MICROPHONE.md)
 - [`.env.example`](.env.example): every production setting.
@@ -61,7 +65,9 @@ out again). Sign in as the superuser and open **Institution** in the sidebar (th
 to name your institution and choose its defaults. Run the tests with `python manage.py test`; CI also runs them
 against PostgreSQL.
 
-To try SFU sign-in locally, also set `CAS_SERVER_URL=https://cas.sfu.ca/cas`
+CWL sign-in needs UBC's provider to know the server, so it is not
+something to try locally; the tests stand in for the provider
+(`peer_account/test_saml.py`). To try SFU sign-in locally, also set `CAS_SERVER_URL=https://cas.sfu.ca/cas`
 and `CAS_LOGIN_LABEL="Sign in with your SFU Computing ID"`; the sign-in page
 then shows both buttons.
 

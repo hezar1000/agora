@@ -4,17 +4,18 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
+    """Does nothing on the ubc-login branch.
+
+    On agora-2.0 and sfu-login this drops Profile.cwl and FederatedIdentity.
+    UBC's database still holds every CWL sign-in's binding in those, so
+    dropping them would hand each returning instructor a new, empty account
+    on their next sign-in. Here both stay: 0009, which recreates
+    FederatedIdentity on the other branches, does nothing either, and the
+    table from 0002 carries on as it is.
+    """
 
     dependencies = [
         ('peer_account', '0006_one_recovery_device'),
     ]
 
-    operations = [
-        migrations.RemoveField(
-            model_name='profile',
-            name='cwl',
-        ),
-        migrations.DeleteModel(
-            name='FederatedIdentity',
-        ),
-    ]
+    operations = []

@@ -14,6 +14,10 @@ def global_settings(request):
         "OPEN_COURSE_CREATION": settings.OPEN_COURSE_CREATION,
         "CAS_ENABLED": bool(settings.CAS_SERVER_URL),
         "CAS_LOGIN_LABEL": settings.CAS_LOGIN_LABEL,
+        "SAML_ENABLED": settings.SAML2_INTEGRATION_ENABLED,
+        "SAML_LOGIN_LABEL": settings.SAML_LOGIN_LABEL,
+        "SAML_ID_LABEL": settings.SAML_ID_LABEL,
+        "SAML_PROVIDER": getattr(settings, "SAML_DEFAULT_PROVIDER", "ubc-ca"),
         # Read only by the pages that name the institution.
         "institution": SimpleLazyObject(Institution.current),
     }

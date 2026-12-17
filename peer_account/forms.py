@@ -91,7 +91,7 @@ class UserEditForm(ModelForm):
             help_text = "From your institution's sign-in. It can't be changed here."
             self.fields = {
                 "computing_id": forms.CharField(
-                    label="Computing ID",
+                    label=identity.label,
                     initial=identity.subject,
                     disabled=True,
                     required=False,
@@ -210,10 +210,13 @@ class HostPasswordResetForm(PasswordResetForm):
         # here would only add a second way in that CAS's own factor does not
         # guard. Leaving them out also keeps one reset link per address when
         # a CAS account shares its address with an older password account.
+        # The same goes for an account an administrator has linked to a CWL
+        # (link_saml_identity) that has not signed in with it yet: a password
+        # set here would make the CWL sign-in refuse it.
         users = get_user_model()._default_manager.filter(
             **{f"{email_field}__iexact": email, "is_active": True},
             federated_identity__isnull=True,
-        )
+        ).exclude(profile__cwl__gt="")
         return (
             user for user in users
             if (getattr(user, email_field) or "").casefold() == email.casefold()

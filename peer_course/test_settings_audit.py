@@ -17,11 +17,12 @@ from peer_course.base import CourseBase
 from peer_course.forms import CourseForm
 from peer_course.models import Course, CourseMember, HandRaise
 from peer_course.templatetags.queue_names import queue_name
+from peer_home.testing import NeutralInstitutionTestCase
 
 TEMPLATE = Path(__file__).resolve().parent / "templates" / "course-edit.html"
 
 
-class TimeZoneTests(TestCase):
+class TimeZoneTests(NeutralInstitutionTestCase):
     def test_a_new_course_starts_in_the_institutions_zone(self):
         from peer_home.models import Institution
 

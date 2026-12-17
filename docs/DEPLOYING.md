@@ -1,7 +1,8 @@
 # Deploying Agora
 
 > **This is the `ubc-login` branch:** Agora as on `agora-2.0` and
-> `sfu-login`, with sign-in through UBC's CWL (SAML) switched on. See
+> `sfu-login`, with sign-in through UBC's CWL (SAML) switched on, and
+> made safe to deploy over main's database. See
 > [Sign-in with UBC CWL](#sign-in-with-ubc-cwl) and, for the server that
 > ran `main`, [Upgrading UBC's server from main](#upgrading-ubcs-server-from-main).
 >
@@ -282,28 +283,54 @@ How accounts are matched:
 
 ## Upgrading UBC's server from main
 
-`main` and this branch share their database up to migration 0006 of
-`peer_account`. On this branch migrations 0007 and 0009 do nothing, so every
-CWL binding (`FederatedIdentity`) and every recorded CWL (`Profile.cwl`)
-survives the upgrade. Do not run a database that has been on `agora-2.0` or
-`sfu-login` against this branch, or the other way round: on those branches
-0007 drops both.
+This branch was rehearsed against a copy of main's database (CWL accounts in
+every state, a linked instructor, password accounts with authenticators,
+courses, lectures, polls and answers): after the upgrade every row main
+wrote was byte-for-byte unchanged, every returning CWL sign-in landed in its
+old account, and no page failed for any role.
 
-1. Back up the database.
-2. Keep the existing `SAML2_INTEGRATION_ENABLED`, `SAML_ENTITY_ID` and
-   certificate settings. Compare the settings file with `.env.example` for
-   anything new; the `CAS_*` settings stay empty.
-3. The project package is now `agora`, not `mta2`. The server's installed
-   copies of the systemd units from `main` still name `mta2.settings` and
-   `mta2.asgi`, so install the ones in `deploy/systemd/` over them and run
-   `sudo systemctl daemon-reload` before switching releases.
-4. Deploy as usual (`deploy/build-release.sh`, `deploy/activate-release.sh`).
+What the upgrade does to the data:
+
+- Migrations only add: new columns, a new table for Institution settings,
+  and anonymous poll answers. `peer_account` 0007 and 0009, which drop the
+  CWL bindings on agora-2.0 and sfu-login, do nothing here, so every
+  `FederatedIdentity` row and every recorded `Profile.cwl` stays.
+- `peer_home` 0003 fills the Institution settings with UBC's values (name,
+  `ubc.ca`, `agora.help@ubc.ca`, UBC Blue, and `America/Vancouver` for new
+  courses), leaving any value a superuser has already set.
+- A student's number is copied onto their profile at their next CWL
+  sign-in.
+
+What stays as it was on main, with main's settings file:
+
+- The server's time zone is `America/Vancouver` unless `DJANGO_TIME_ZONE`
+  says otherwise, and self-service sign-up stays off unless
+  `SIGNUP_ENABLED=true`.
+- The `mta2` package still exists, forwarding to `agora`, so the
+  installed systemd units that name `mta2.settings` and
+  `mta2.asgi:application` keep working. Installing the units from
+  `deploy/systemd/` (which name `agora`) is tidier, but not required.
+- Sessions are kept: people stay signed in through the deploy.
+
+What people will notice: everyone is asked once to accept the terms on the
+course list (main only asked accounts without a name, which no CWL account
+lacked), and the sign-in page and interface look new.
+
+Steps:
+
+1. Back up the database (`pg_dump`).
+2. Keep the existing settings file and `/etc/agora/saml/`. Compare the file
+   with `.env.example` for anything new; nothing new is required, and the
+   `CAS_*` settings stay empty.
+3. Deploy as usual (`deploy/build-release.sh`, `deploy/activate-release.sh`).
    `requirements_new.txt` installs `python3-saml` again.
-5. Sign in as a superuser and fill in **Institution** (below): name
-   `University of British Columbia`, support email, email domain `ubc.ca`,
-   colour `#002145`, UBC's policies, and the time zone `America/Vancouver`.
-   Until the time zone is set, new courses start in UTC. Existing courses
-   keep theirs.
+4. Open **Institution** as a superuser and check the values, adding the
+   link to UBC's policies.
+
+If the deploy has to be undone, switching back to main's release works on
+the upgraded database: the columns main does not know have defaults in the
+database itself, so main can still create accounts and courses. Restoring
+the backup from step 1 undoes the upgrade completely.
 
 ## Your institution
 

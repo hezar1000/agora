@@ -362,7 +362,11 @@ LANGUAGE_CODE = "en-ca"
 
 # The server's own zone, for logs and anything not tied to a course. Each
 # course shows its times in its own zone (see Institution settings).
-TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "UTC")
+# Vancouver on the ubc-login branch, as main had it: a few pages still read
+# the server's zone ("today" on the attendance page and course home, and
+# times formatted without a course), and UBC's settings file predates this
+# setting.
+TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "America/Vancouver")
 
 USE_I18N = True
 
@@ -553,7 +557,10 @@ CONTENT_SECURITY_POLICY = "; ".join(_CSP_DIRECTIVES)
 
 # Is the signup page enabled?
 # i.e. can students signup freely or do the course staff want to handle it
-SIGNUP_ENABLED = env_bool("SIGNUP_ENABLED", True)
+# Off unless the settings file says otherwise on the ubc-login branch, as on
+# main: at UBC people sign in with CWL, and a settings file that predates this
+# line must not open self-service accounts by surprise.
+SIGNUP_ENABLED = env_bool("SIGNUP_ENABLED", False)
 GUEST_SESSIONS_ENABLED = env_bool("GUEST_SESSIONS_ENABLED", False)
 OPEN_COURSE_CREATION = env_bool("OPEN_COURSE_CREATION", False)
 # Whether the terms prompt on the course list also offers a name box to

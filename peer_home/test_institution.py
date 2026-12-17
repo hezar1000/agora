@@ -5,11 +5,12 @@ from django.test import TestCase
 from django.urls import reverse
 
 from peer_home.models import Institution
+from peer_home.testing import NeutralInstitutionTestCase
 
 URL = "/institution/"
 
 
-class InstitutionPageAccessTests(TestCase):
+class InstitutionPageAccessTests(NeutralInstitutionTestCase):
     def test_signed_out_visitors_are_sent_to_sign_in(self):
         response = self.client.get(URL)
         self.assertEqual(response.status_code, 302)
@@ -27,7 +28,7 @@ class InstitutionPageAccessTests(TestCase):
         self.assertIn(f'href="{URL}"', page)
 
 
-class InstitutionSettingsTests(TestCase):
+class InstitutionSettingsTests(NeutralInstitutionTestCase):
     def setUp(self):
         self.client.force_login(User.objects.create_superuser("root", "r@example.com", "x!23456"))
 
@@ -79,7 +80,7 @@ class InstitutionSettingsTests(TestCase):
             Institution.current().delete()
 
 
-class ExampleAddressTests(TestCase):
+class ExampleAddressTests(NeutralInstitutionTestCase):
     """Example email addresses use the institution's email domain."""
 
     def setUp(self):
@@ -130,7 +131,7 @@ class ExampleAddressTests(TestCase):
         self.assertIn('placeholder="you@sfu.ca"', reset)
 
 
-class NeutralDefaultsTests(TestCase):
+class NeutralDefaultsTests(NeutralInstitutionTestCase):
     def test_an_unconfigured_deployment_names_no_institution(self):
         institution = Institution.current()
         self.assertEqual(institution.display_name, "your institution")
@@ -138,7 +139,7 @@ class NeutralDefaultsTests(TestCase):
         self.assertEqual(institution.default_timezone, "UTC")
 
 
-class InstitutionPresetTests(TestCase):
+class InstitutionPresetTests(NeutralInstitutionTestCase):
     """SFU and UBC can be filled in from the page; nothing is saved by choosing."""
 
     def setUp(self):

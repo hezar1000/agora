@@ -1,6 +1,8 @@
 import json
 from datetime import timedelta
 
+import pytz
+
 from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.layers import get_channel_layer
@@ -309,7 +311,9 @@ class LiveHttpSecurityTests(TestCase):
             auth_user=self.student,
             answer=["Blue"],
         )
-        local_now = timezone.localtime(timezone.now(), timezone.get_current_timezone())
+        # In the course's zone, which is the one sessions are read in; the
+        # server's can be a day apart.
+        local_now = timezone.localtime(timezone.now(), pytz.timezone(self.course.course_timezone))
         CourseSession.objects.create(
             course=self.course,
             # The window is dated from its start, not from now. Taking the

@@ -79,6 +79,7 @@ class CasSignInTests(TestCase):
         self.assertIn('href="/account/login/?with=password"', page)
         self.assertNotIn('id="login-form"', page)
 
+    @override_settings(SIGNUP_ENABLED=True)
     def test_the_second_button_leads_to_the_password_form_and_signing_up(self):
         page = self.client.get(reverse("account:login"), {"with": "password"}).content.decode()
         self.assertIn('id="login-form"', page)

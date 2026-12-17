@@ -31,7 +31,7 @@ from peer_course import sandbox_guard
 
 from .forms import UserForm, UserEditForm, ProfileForm
 from .models import FederatedIdentity, Profile
-from . import about_features, cas, mfa, saml
+from . import about_features, mfa, saml
 
 
 logger = logging.getLogger(__name__)
@@ -126,15 +126,6 @@ def _resolve_login_name(typed):
     if len(names) == 1:
         return names[0]
     return typed
-
-
-def _cas_service_url(request):
-    """The callback URL, identical on the way out and on validation.
-
-    The CAS server compares it with the one registered for Agora, so it
-    carries no query string.
-    """
-    return request.build_absolute_uri(reverse("account:cas_callback"))
 
 
 def _can_manage_user(actor, target):
@@ -273,7 +264,7 @@ class AuthViews:
                 # "with=password" keeps a failed attempt on the password form
                 # rather than going back to the choice of sign-in methods.
                 query = {"success": "false"}
-                if cas.enabled() or saml.enabled():
+                if saml.enabled():
                     query["with"] = "password"
                 destination = _safe_next(
                     request,
@@ -292,82 +283,21 @@ class AuthViews:
             "is_failure": is_failure,
             "is_success": is_success,
             "next": request.GET.get("next", ""),
-            # With CAS or SAML on, the page first offers a choice of buttons;
-            # the password form is one of them, and is shown directly
-            # whenever the person has already chosen it.
+            # With SAML on, the page first offers a choice of buttons; the
+            # password form is one of them, and is shown directly whenever
+            # the person has already chosen it.
             "show_choice": (
-                (cas.enabled() or saml.enabled())
+                saml.enabled()
                 and request.GET.get("with") != "password"
                 and not is_failure
                 and not is_success
             ),
-            "cas_error": request.GET.get("error") in ("cas", "saml"),
+            "sso_error": request.GET.get("error") == "saml",
             # A CWL sign-in the provider vouched for that matched an account
             # Agora would not hand over; an administrator has to link it.
             "saml_conflict": request.GET.get("error") == "saml_conflict",
         }
         return djangoRender(request, "user-signup-and-login.html", render_dict)
-
-    @staticmethod
-    @never_cache
-    def cas_login(request):
-        """Send the browser to the CAS server's sign-in page."""
-        if not cas.enabled():
-            raise Http404()
-        destination = _safe_next(request, request.GET.get("next"), default="")
-        if destination:
-            request.session[cas.NEXT_SESSION_KEY] = destination
-        else:
-            request.session.pop(cas.NEXT_SESSION_KEY, None)
-        return HttpResponseRedirect(cas.login_url(_cas_service_url(request)))
-
-    @staticmethod
-    @never_cache
-    def cas_callback(request):
-        """Where the CAS server sends the browser back, with a ticket."""
-        if not cas.enabled():
-            raise Http404()
-        failed = f"{reverse('account:login')}?{urlencode({'error': 'cas'})}"
-        ticket = request.GET.get("ticket", "")
-        if not ticket:
-            return HttpResponseRedirect(reverse("account:login"))
-
-        # Each callback costs a request to the CAS server, so cap how many one
-        # address can trigger. Generous, because a lecture hall behind one
-        # campus NAT address signs in all at once.
-        client = request.META.get("REMOTE_ADDR", "unknown")
-        if _increment_attempt(_rate_key("cas", "ip", client), 300) > 600:
-            return HttpResponse(
-                "Too many sign-in attempts. Please try again later.",
-                status=429,
-            )
-
-        identity = cas.validate(_cas_service_url(request), ticket)
-        if identity is None:
-            return HttpResponseRedirect(failed)
-        try:
-            user, created = cas.resolve_user(identity)
-        except PermissionError as error:
-            logger.warning("CAS sign-in refused: %s", error)
-            return HttpResponseRedirect(failed)
-
-        destination = request.session.pop(cas.NEXT_SESSION_KEY, "")
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        request.session[cas.SESSION_FLAG] = True
-
-        if created:
-            # A new account belongs to no course yet, so wherever it was
-            # heading, the one useful page is the one with the enrollment
-            # code box.
-            messages.success(
-                request,
-                "Welcome to Agora. Enter the enrollment code your instructor "
-                "gave you to join your course.",
-            )
-            return HttpResponseRedirect(reverse("course:list"))
-        return HttpResponseRedirect(
-            _safe_next(request, destination, default=reverse("course:list"))
-        )
 
     
 
@@ -429,15 +359,8 @@ class AuthViews:
             # Sign out here and at UBC's provider, or the CWL button lets the
             # next person at a shared computer straight back in as this one.
             return saml.logout(request)
-        signed_in_with_cas = bool(request.session.get(cas.SESSION_FLAG))
         logout(request)
         request.session.flush()
-        if signed_in_with_cas and cas.enabled():
-            # End the CAS session too, or the sign-in button lets the next
-            # person at a shared computer straight back in as this one.
-            return HttpResponseRedirect(
-                cas.logout_url(request.build_absolute_uri(reverse("account:login")))
-            )
         return HttpResponseRedirect("/")
 
     @staticmethod
@@ -449,8 +372,8 @@ class AuthViews:
         if not _can_manage_user(request.user, user):
             raise Http404()
         identity = FederatedIdentity.objects.filter(user=user).first()
-        render_dict["computing_id"] = identity.subject if identity else ""
-        render_dict["computing_id_label"] = identity.label if identity else ""
+        render_dict["federated_id"] = identity.subject if identity else ""
+        render_dict["federated_id_label"] = identity.label if identity else ""
         return render(request, "user-view.html", render_dict)
 
     @staticmethod

@@ -64,8 +64,8 @@ class Profile(models.Model):
         return f"{self.user.username}'s profile"
 
     @property
-    def computing_id(self):
-        """The CAS identifier this account signs in with, or "" if none."""
+    def institution_id(self):
+        """The CWL this account signs in with, or "" if none."""
         return (
             FederatedIdentity.objects.filter(user_id=self.user_id)
             .values_list("subject", flat=True)
@@ -75,12 +75,12 @@ class Profile(models.Model):
 
 
 class FederatedIdentity(models.Model):
-    """The account a central sign-in (CAS or SAML) identity belongs to.
+    """The account a central sign-in (SAML) identity belongs to.
 
     Bound once, when that identity first signs in, and looked up by
     (issuer, subject) from then on -- never by username or email. Both of
     those can be chosen by whoever signs up first, so matching on them would
-    hand somebody's computing ID to an account a stranger registered with
+    hand somebody's CWL to an account a stranger registered with
     that name.
     """
 
@@ -89,11 +89,11 @@ class FederatedIdentity(models.Model):
         on_delete=models.CASCADE,
         related_name="federated_identity",
     )
-    # The CAS server's URL, or the SAML provider's entity ID, so identities
-    # from two servers never collide.
+    # The SAML provider's entity ID, so identities from two providers never
+    # collide.
     issuer = models.CharField(max_length=255)
-    # The identifier the server vouches for: an SFU computing ID, casefolded,
-    # or a UBC CWL as the provider released it.
+    # The identifier the provider vouches for: a CWL, as the provider
+    # released it.
     subject = models.CharField(max_length=255)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -111,9 +111,7 @@ class FederatedIdentity(models.Model):
     @property
     def label(self):
         """What the institution calls this identifier, e.g. "CWL"."""
-        if self.issuer and self.issuer == getattr(settings, "SAML_IDP_ENTITY_ID", ""):
-            return getattr(settings, "SAML_ID_LABEL", "") or "Institution ID"
-        return "Computing ID"
+        return getattr(settings, "SAML_ID_LABEL", "") or "Institution ID"
 
 
 @receiver(post_save, sender=User)

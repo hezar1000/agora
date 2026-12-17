@@ -22,7 +22,7 @@ def fill_in_ubc(apps, schema_editor):
     the wrong hour, until a superuser filled in the settings page. A value
     somebody already chose is left alone.
 
-    A later peer_home migration from agora-2.0 or sfu-login will also be
+    A later peer_home migration from agora-2.0 will also be
     numbered 0003; merging it in needs `manage.py makemigrations --merge`.
     """
     Institution = apps.get_model("peer_home", "Institution")

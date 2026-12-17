@@ -77,20 +77,20 @@ class UserEditForm(ModelForm):
             if self.instance.pk
             else None
         )
-        self.is_cas_account = identity is not None
+        self.is_federated_account = identity is not None
 
-        if self.is_cas_account:
-            # A CAS account is identified by its computing ID and student
-            # number, which come from the institution's sign-in. Nobody edits
-            # them here, superusers included: CAS would only put them back.
+        if self.is_federated_account:
+            # A CWL account is identified by its CWL and student number,
+            # which come from the institution's sign-in. Nobody edits them
+            # here, superusers included: the sign-in would only put them back.
             # Disabled fields are shown but never read from the request, so
             # a hand-crafted POST cannot change them either. The username is
-            # removed outright, because it is the computing ID.
+            # removed outright, because the CWL stands in for it.
             del self.fields["username"]
             profile = Profile.objects.filter(user_id=self.instance.pk).first()
             help_text = "From your institution's sign-in. It can't be changed here."
             self.fields = {
-                "computing_id": forms.CharField(
+                "institution_id": forms.CharField(
                     label=identity.label,
                     initial=identity.subject,
                     disabled=True,
@@ -106,7 +106,7 @@ class UserEditForm(ModelForm):
                 ),
                 **self.fields,
             }
-            for name in ("computing_id", "student_number"):
+            for name in ("institution_id", "student_number"):
                 self.fields[name].widget.attrs.update({"class": "form-control"})
         elif self.instance.is_staff:
             self.fields["username"].label = "User ID"
@@ -118,7 +118,7 @@ class UserEditForm(ModelForm):
         # renaming an account changes who it answers to. That held for staff
         # accounts too, which this form used to leave editable by anyone
         # allowed to open it. Only a site administrator renames an account.
-        # A CAS account has no username field here (it is removed above).
+        # A CWL account has no username field here (it is removed above).
         if not self.can_edit_identity and "username" in self.fields:
             self.fields["username"].disabled = True
             self.fields["username"].help_text = "Please ask a site administrator to revise this identity."
@@ -206,13 +206,14 @@ class HostPasswordResetForm(PasswordResetForm):
         email. Demonstration guests have no address, so they never match.
         """
         email_field = get_user_model().get_email_field_name()
-        # Except CAS accounts: they sign in through CAS, and a password set
-        # here would only add a second way in that CAS's own factor does not
-        # guard. Leaving them out also keeps one reset link per address when
-        # a CAS account shares its address with an older password account.
-        # The same goes for an account an administrator has linked to a CWL
-        # (link_saml_identity) that has not signed in with it yet: a password
-        # set here would make the CWL sign-in refuse it.
+        # Except CWL accounts: they sign in with CWL, and a password set
+        # here would only add a second way in that the CWL sign-in's own
+        # factor does not guard. Leaving them out also keeps one reset link
+        # per address when a CWL account shares its address with an older
+        # password account. The same goes for an account an administrator
+        # has linked to a CWL (link_saml_identity) that has not signed in
+        # with it yet: a password set here would make the CWL sign-in refuse
+        # it.
         users = get_user_model()._default_manager.filter(
             **{f"{email_field}__iexact": email, "is_active": True},
             federated_identity__isnull=True,

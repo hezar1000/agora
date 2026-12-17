@@ -28,7 +28,6 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .cas import _store_student_number
 from .models import FederatedIdentity, Profile
 
 logger = logging.getLogger(__name__)
@@ -52,6 +51,43 @@ DEFAULT_DESTINATION = "/course/list/"
 SAML_TRANSACTION_COOKIE = "saml_txn"
 SAML_TRANSACTION_MAX_AGE = 300
 SAML_TRANSACTION_PATH = "/sso/"
+
+
+
+def _store_student_number(user, student_number):
+    """Record the student number on the account's profile.
+
+    Done on every sign-in, not only the first, so accounts made before the
+    provider started releasing the number pick it up the next time they sign
+    in. A sign-in that carries no number leaves a stored one alone. A number
+    already on another profile is not moved: that profile is somebody
+    else's, and this sign-in has no claim to it.
+
+    A queryset update rather than ``profile.save()``, so it cannot write a
+    stale cached copy of the rest of the profile back over the row.
+    """
+    if not student_number:
+        return
+    profiles = Profile.objects.filter(user=user)
+    if profiles.filter(student_number=student_number).exists():
+        return
+    clash = (
+        Profile.objects.filter(student_number=student_number)
+        .exclude(user=user)
+        .exists()
+    )
+    if not clash:
+        try:
+            with transaction.atomic():
+                profiles.update(student_number=student_number)
+            return
+        except IntegrityError:
+            pass  # another account took it in between
+    logger.warning(
+        "A sign-in's student number is already on another account; "
+        "not recording it",
+        extra={"user_id": user.pk},
+    )
 
 
 def enabled():
@@ -261,7 +297,7 @@ def _resolve_saml_user(*, issuer, student_number, cwl):
 
     The student number is optional because UBC releases it for students only.
     Requiring it locks out every instructor and staff member. When present it
-    is recorded on the profile, as a CAS sign-in's is.
+    is recorded on the profile.
     """
     subject = cwl
     with transaction.atomic():

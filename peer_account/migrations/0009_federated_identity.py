@@ -6,7 +6,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
     """Does nothing on the ubc-login branch.
 
-    On agora-2.0 and sfu-login this recreates FederatedIdentity, which 0007
+    On agora-2.0 this recreates FederatedIdentity, which 0007
     dropped there. On ubc-login 0007 keeps the table from 0002, whose
     definition is the same, so there is nothing to create.
     """

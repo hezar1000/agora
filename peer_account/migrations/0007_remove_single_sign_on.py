@@ -6,7 +6,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
     """Does nothing on the ubc-login branch.
 
-    On agora-2.0 and sfu-login this drops Profile.cwl and FederatedIdentity.
+    On agora-2.0 this drops Profile.cwl and FederatedIdentity.
     UBC's database still holds every CWL sign-in's binding in those, so
     dropping them would hand each returning instructor a new, empty account
     on their next sign-in. Here both stay: 0009, which recreates

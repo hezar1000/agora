@@ -47,14 +47,14 @@
 
   {% if show_choice %}
     {% comment %}
-      Two ways in when CAS or SAML is configured. The institution's
+      Two ways in when SAML is configured. The institution's
       sign-in comes first and is the primary button because most people here
       have that account; the last leads to the username and password form,
       where accounts are created too. SAML starts with a POST, so the request
       it sends to the provider cannot be set off by another site.
     {% endcomment %}
     <div id="sign-in-choice" class="d-flex flex-column gap-3">
-      {% if cas_error %}
+      {% if sso_error %}
         <div class="alert alert-danger m-0" role="alert"><span class="bi bi-x-octagon-fill" aria-hidden="true"></span><div>We couldn't sign you in that way. Please try again.</div></div>
       {% endif %}
       {% if saml_conflict %}
@@ -68,11 +68,6 @@
             <span class="bi bi-mortarboard" aria-hidden="true"></span> {{ SAML_LOGIN_LABEL }}
           </button>
         </form>
-      {% endif %}
-      {% if CAS_ENABLED %}
-      <a id="cas-sign-in" class="btn btn-primary btn-lg w-100" href="{% url 'account:cas_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
-        <span class="bi bi-mortarboard" aria-hidden="true"></span> {{ CAS_LOGIN_LABEL }}
-      </a>
       {% endif %}
       <div class="auth-divider m-0">or, if you don't have one</div>
       <a id="password-sign-in" class="btn btn-secondary btn-lg w-100" href="{% url 'account:login' %}?with=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}">
@@ -153,11 +148,11 @@
 
 {% block below %}
   {% if is_login %}
-    {% if CAS_ENABLED or SAML_ENABLED %}{% if not show_choice %}
+    {% if SAML_ENABLED and not show_choice %}
       <p class="auth-foot login-note">
         <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"><span class="bi bi-arrow-left" aria-hidden="true"></span> Other ways to sign in</a>
       </p>
-    {% endif %}{% endif %}
+    {% endif %}
     {% if SIGNUP_ENABLED and not show_choice %}
       <div class="auth-divider">New to Agora?</div>
       <div class="auth-links">
@@ -183,7 +178,7 @@
   {% else %}
     <p class="auth-foot login-note">
       Already have an Agora account?
-      <a href="{% url 'account:login' %}{% if CAS_ENABLED or SAML_ENABLED %}?with=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}{% elif next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
+      <a href="{% url 'account:login' %}{% if SAML_ENABLED %}?with=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}{% elif next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
     </p>
   {% endif %}
 {% endblock %}

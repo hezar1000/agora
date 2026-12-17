@@ -268,7 +268,6 @@ class SamlSignInTests(TestCase):
         self.assertIn("Log in with CWL", page)
         self.assertIn('action="/sso/custom_saml/login/ubc-ca/"', page)
         self.assertIn('id="password-sign-in"', page)
-        self.assertNotIn('id="cas-sign-in"', page)
         self.assertLess(page.index('id="saml-sign-in"'), page.index('id="password-sign-in"'))
 
     def test_the_password_form_is_one_click_away(self):
@@ -379,7 +378,7 @@ class SamlSignInTests(TestCase):
         self.sign_in(assertion(student_number="12345678"))
         user = User.objects.get(username="12345678")
         page = self.client.get(reverse("account:edit", kwargs={"uid": user.pk})).content.decode()
-        self.assertIn('<label for="id_computing_id">CWL:</label>', page)
+        self.assertIn('<label for="id_institution_id">CWL:</label>', page)
         self.assertNotIn("Computing ID", page)
         page = self.client.get(reverse("account:view", kwargs={"uid": user.pk})).content.decode()
         self.assertIn("<dt>CWL</dt>", page)
@@ -514,6 +513,6 @@ class SamlFormActionPolicyTests(SimpleTestCase):
 
     def test_without_saml_the_policy_stays_closed(self):
         self.assertEqual(
-            self._form_action(SAML2_INTEGRATION_ENABLED="0", CAS_SERVER_URL=""),
+            self._form_action(SAML2_INTEGRATION_ENABLED="0"),
             "form-action 'self'",
         )

@@ -362,7 +362,11 @@ LANGUAGE_CODE = "en-ca"
 
 # The server's own zone, for logs and anything not tied to a course. Each
 # course shows its times in its own zone (see Institution settings).
-TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "UTC")
+# Vancouver on the ubc-login branch, as main had it: a few pages still read
+# the server's zone ("today" on the attendance page and course home, and
+# times formatted without a course), and UBC's settings file predates this
+# setting.
+TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "America/Vancouver")
 
 USE_I18N = True
 
@@ -473,13 +477,40 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 # remains blocked. Dependencies used by the authenticated live UI are served
 # locally where present, and the few remaining exact-version CDN assets are
 # restricted to these origins.
+# Sign-in through UBC's SAML identity provider (CWL). The provider and its
+# attributes are set in agora/saml_settings.py; see docs/DEPLOYING.md.
+SAML2_INTEGRATION_ENABLED = env_bool("SAML2_INTEGRATION_ENABLED", False)
+# The text on the SAML button, and what the profile calls the identifier.
+SAML_LOGIN_LABEL = os.environ.get("SAML_LOGIN_LABEL", "").strip() or "Log in with CWL"
+SAML_ID_LABEL = os.environ.get("SAML_ID_LABEL", "").strip() or "CWL"
+SAML_IDP_ENTITY_ID = ""
+_SAML_ORIGINS = []
+if SAML2_INTEGRATION_ENABLED:
+    from .saml_settings import *  # noqa: F401,F403
+
+    # form-action is enforced against redirect targets, not just a form's own
+    # action. Sign-in posts here and is then redirected to the identity
+    # provider, so without the provider's origin the browser blocks that
+    # navigation silently: the button appears to do nothing and the only
+    # trace is a console violation. Derived from the configured provider, so
+    # it allows that one and nothing more.
+    for _provider in SAML_PROVIDERS.values():
+        for _service in ("singleSignOnService", "singleLogoutService"):
+            _parts = urlsplit((_provider["idp"].get(_service) or {}).get("url", ""))
+            if _parts.scheme in {"https", "http"} and _parts.netloc:
+                _origin = f"{_parts.scheme}://{_parts.netloc}"
+                if _origin not in _SAML_ORIGINS:
+                    _SAML_ORIGINS.append(_origin)
+
 _CSP_DIRECTIVES = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'self'",
     "frame-src 'self'",
-    "form-action 'self'",
+    # Sign-in and sign-out with the SAML provider post here and are
+    # redirected there, and browsers apply form-action to that redirect too.
+    " ".join(["form-action 'self'", *_SAML_ORIGINS]),
     "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
     "font-src 'self' data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
@@ -498,7 +529,10 @@ CONTENT_SECURITY_POLICY = "; ".join(_CSP_DIRECTIVES)
 
 # Is the signup page enabled?
 # i.e. can students signup freely or do the course staff want to handle it
-SIGNUP_ENABLED = env_bool("SIGNUP_ENABLED", True)
+# Off unless the settings file says otherwise on the ubc-login branch, as on
+# main: at UBC people sign in with CWL, and a settings file that predates this
+# line must not open self-service accounts by surprise.
+SIGNUP_ENABLED = env_bool("SIGNUP_ENABLED", False)
 GUEST_SESSIONS_ENABLED = env_bool("GUEST_SESSIONS_ENABLED", False)
 OPEN_COURSE_CREATION = env_bool("OPEN_COURSE_CREATION", False)
 # Whether the terms prompt on the course list also offers a name box to

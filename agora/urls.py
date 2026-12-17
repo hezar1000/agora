@@ -21,10 +21,16 @@ from django.contrib import admin
 from django.conf.urls.static import static
 from django.conf import settings
 from agora import health
+from peer_account import saml
 
 urlpatterns = [
     path('health/live/', health.live, name='health-live'),
     path('health/ready/', health.ready, name='health-ready'),
+    # UBC sign-in (CWL). These paths are registered with UBC's identity
+    # provider, so they stay as they are; each answers 404 while SAML is off.
+    path('sso/custom_saml/login/<str:provider>/', saml.custom_saml_login, name='custom_saml_login'),
+    path('sso/saml/<str:provider>/acs/', saml.custom_saml_acs, name='custom_saml_acs'),
+    path('sso/saml/', saml.legacy_saml_root, name='legacy_saml_root'),
     re_path(r"^", include(("peer_home.urls", "peer_home"), namespace="home")),
     re_path(
         r"^account/",

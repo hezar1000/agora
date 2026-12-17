@@ -4,6 +4,37 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def _database_default(app_label, model_name, column, value_sql):
+    """Give ``column`` a default in the database itself, not only in Django.
+
+    On the ubc-login branch only. Django keeps a field's default to itself, so
+    the column is NOT NULL with no default in the database. main's code does
+    not know the column, so if a deploy were rolled back to main's release
+    without restoring the database, main could not insert a row there: every
+    first-time CWL sign-in (a new account makes a profile) and every new
+    course would fail. A database default lets main's code go on working.
+    Django's own inserts always give the value, so they are unaffected.
+    """
+
+    def forwards(apps, schema_editor):
+        if schema_editor.connection.vendor != "postgresql":
+            return  # SQLite cannot change a column default; it is only for development.
+        table = apps.get_model(app_label, model_name)._meta.db_table
+        q = schema_editor.quote_name
+        schema_editor.execute(
+            f"ALTER TABLE {q(table)} ALTER COLUMN {q(column)} SET DEFAULT {value_sql}"
+        )
+
+    def backwards(apps, schema_editor):
+        if schema_editor.connection.vendor != "postgresql":
+            return
+        table = apps.get_model(app_label, model_name)._meta.db_table
+        q = schema_editor.quote_name
+        schema_editor.execute(f"ALTER TABLE {q(table)} ALTER COLUMN {q(column)} DROP DEFAULT")
+
+    return migrations.RunPython(forwards, backwards)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -21,4 +52,5 @@ class Migration(migrations.Migration):
             model_name='profile',
             constraint=models.UniqueConstraint(condition=models.Q(('student_number', ''), _negated=True), fields=('student_number',), name='unique_profile_student_number'),
         ),
+        _database_default('peer_account', 'profile', 'student_number', "''"),
     ]

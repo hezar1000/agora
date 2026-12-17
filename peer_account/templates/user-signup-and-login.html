@@ -45,7 +45,36 @@
     {% endif %}
   </div>
 
-  {% if is_login %}
+  {% if show_choice %}
+    {% comment %}
+      Two ways in when SAML is configured. The institution's
+      sign-in comes first and is the primary button because most people here
+      have that account; the last leads to the username and password form,
+      where accounts are created too. SAML starts with a POST, so the request
+      it sends to the provider cannot be set off by another site.
+    {% endcomment %}
+    <div id="sign-in-choice" class="d-flex flex-column gap-3">
+      {% if sso_error %}
+        <div class="alert alert-danger m-0" role="alert"><span class="bi bi-x-octagon-fill" aria-hidden="true"></span><div>We couldn't sign you in that way. Please try again.</div></div>
+      {% endif %}
+      {% if saml_conflict %}
+        <div class="alert alert-danger m-0" role="alert"><span class="bi bi-x-octagon-fill" aria-hidden="true"></span><div>Your {{ SAML_ID_LABEL }} sign-in worked, but it matches an Agora account that has to be linked by an administrator first.{% if institution.support_email %} Please contact <a href="mailto:{{ institution.support_email }}">{{ institution.support_email }}</a>.{% endif %}</div></div>
+      {% endif %}
+      {% if SAML_ENABLED %}
+        <form id="saml-sign-in-form" method="post" action="{% url 'custom_saml_login' provider=SAML_PROVIDER %}" class="m-0">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <button id="saml-sign-in" type="submit" class="btn btn-primary btn-lg w-100">
+            <span class="bi bi-mortarboard" aria-hidden="true"></span> {{ SAML_LOGIN_LABEL }}
+          </button>
+        </form>
+      {% endif %}
+      <div class="auth-divider m-0">or, if you don't have one</div>
+      <a id="password-sign-in" class="btn btn-secondary btn-lg w-100" href="{% url 'account:login' %}?with=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}">
+        <span class="bi bi-person" aria-hidden="true"></span> Use an Agora account
+      </a>
+    </div>
+  {% elif is_login %}
     <form id="login-form" method="POST" action="{% url 'account:login' %}" class="d-flex flex-column gap-3">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
@@ -119,7 +148,12 @@
 
 {% block below %}
   {% if is_login %}
-    {% if SIGNUP_ENABLED %}
+    {% if SAML_ENABLED and not show_choice %}
+      <p class="auth-foot login-note">
+        <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"><span class="bi bi-arrow-left" aria-hidden="true"></span> Other ways to sign in</a>
+      </p>
+    {% endif %}
+    {% if SIGNUP_ENABLED and not show_choice %}
       <div class="auth-divider">New to Agora?</div>
       <div class="auth-links">
         <a class="local-login-toggle" href="{% url 'account:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
@@ -144,7 +178,7 @@
   {% else %}
     <p class="auth-foot login-note">
       Already have an Agora account?
-      <a href="{% url 'account:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
+      <a href="{% url 'account:login' %}{% if SAML_ENABLED %}?with=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}{% elif next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
     </p>
   {% endif %}
 {% endblock %}

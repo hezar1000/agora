@@ -12,6 +12,10 @@ def global_settings(request):
         "SIGNUP_ENABLED": settings.SIGNUP_ENABLED,
         "GUEST_SESSIONS_ENABLED": settings.GUEST_SESSIONS_ENABLED,
         "OPEN_COURSE_CREATION": settings.OPEN_COURSE_CREATION,
+        "SAML_ENABLED": settings.SAML2_INTEGRATION_ENABLED,
+        "SAML_LOGIN_LABEL": settings.SAML_LOGIN_LABEL,
+        "SAML_ID_LABEL": settings.SAML_ID_LABEL,
+        "SAML_PROVIDER": getattr(settings, "SAML_DEFAULT_PROVIDER", "ubc-ca"),
         # Read only by the pages that name the institution.
         "institution": SimpleLazyObject(Institution.current),
     }

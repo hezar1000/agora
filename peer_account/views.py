@@ -30,8 +30,8 @@ from peer_course.models import INSTRUCTOR_ROLES
 from peer_course import sandbox_guard
 
 from .forms import UserForm, UserEditForm, ProfileForm
-from .models import Profile
-from . import about_features, mfa
+from .models import FederatedIdentity, Profile
+from . import about_features, mfa, saml
 
 
 logger = logging.getLogger(__name__)
@@ -261,7 +261,11 @@ class AuthViews:
                     )
                 )
             else:
+                # "with=password" keeps a failed attempt on the password form
+                # rather than going back to the choice of sign-in methods.
                 query = {"success": "false"}
+                if saml.enabled():
+                    query["with"] = "password"
                 destination = _safe_next(
                     request,
                     request.POST.get("next", request.GET.get("next")),
@@ -272,11 +276,26 @@ class AuthViews:
                 return HttpResponseRedirect(
                     f"{reverse('account:login')}?{urlencode(query)}"
                 )
+        is_failure = str2bool(request.GET.get("success", None)) is False
+        is_success = str2bool(request.GET.get("success", None)) is True
         render_dict = {
             "is_login": True,
-            "is_failure": str2bool(request.GET.get("success", None)) is False,
-            "is_success": str2bool(request.GET.get("success", None)) is True,
-            "next": request.GET.get("next", "")
+            "is_failure": is_failure,
+            "is_success": is_success,
+            "next": request.GET.get("next", ""),
+            # With SAML on, the page first offers a choice of buttons; the
+            # password form is one of them, and is shown directly whenever
+            # the person has already chosen it.
+            "show_choice": (
+                saml.enabled()
+                and request.GET.get("with") != "password"
+                and not is_failure
+                and not is_success
+            ),
+            "sso_error": request.GET.get("error") == "saml",
+            # A CWL sign-in the provider vouched for that matched an account
+            # Agora would not hand over; an administrator has to link it.
+            "saml_conflict": request.GET.get("error") == "saml_conflict",
         }
         return djangoRender(request, "user-signup-and-login.html", render_dict)
 
@@ -336,6 +355,10 @@ class AuthViews:
                 CourseMember.objects.filter(user=user).delete()
                 user.delete()
 
+        if request.session.get(saml.SESSION_FLAG) and saml.enabled():
+            # Sign out here and at UBC's provider, or the CWL button lets the
+            # next person at a shared computer straight back in as this one.
+            return saml.logout(request)
         logout(request)
         request.session.flush()
         return HttpResponseRedirect("/")
@@ -348,6 +371,9 @@ class AuthViews:
         render_dict["user"] = user = get_object_or_404(User, pk=uid)
         if not _can_manage_user(request.user, user):
             raise Http404()
+        identity = FederatedIdentity.objects.filter(user=user).first()
+        render_dict["federated_id"] = identity.subject if identity else ""
+        render_dict["federated_id_label"] = identity.label if identity else ""
         return render(request, "user-view.html", render_dict)
 
     @staticmethod

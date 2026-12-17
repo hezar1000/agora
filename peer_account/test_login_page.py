@@ -4,9 +4,10 @@ import re
 from pathlib import Path
 
 from django.template.loader import render_to_string
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from peer_home.models import Institution
+from peer_home.testing import NeutralInstitutionTestCase
 
 PAGE = Path(__file__).resolve().parent / "templates" / "user-signup-and-login.html"
 
@@ -81,13 +82,20 @@ class LoginPageTests(SimpleTestCase):
 
 
 class SignupLinkTests(TestCase):
-    def test_the_sign_in_page_offers_signing_up_by_default(self):
+    # Off by default on the ubc-login branch, as on main: at UBC people sign
+    # in with CWL. A settings file can still turn it on.
+    def test_the_sign_in_page_does_not_offer_signing_up_by_default(self):
+        page = self.client.get("/account/login/").content.decode()
+        self.assertNotIn('href="/account/signup/"', page)
+
+    @override_settings(SIGNUP_ENABLED=True)
+    def test_the_sign_in_page_offers_signing_up_when_enabled(self):
         page = self.client.get("/account/login/").content.decode()
         self.assertIn('href="/account/signup/"', page)
         self.assertEqual(self.client.get("/account/signup/").status_code, 200)
 
 
-class InstitutionOnTheLoginPageTests(TestCase):
+class InstitutionOnTheLoginPageTests(NeutralInstitutionTestCase):
     def test_the_institution_name_and_colour_come_from_its_settings(self):
         institution = Institution.current()
         institution.name = "Example University"

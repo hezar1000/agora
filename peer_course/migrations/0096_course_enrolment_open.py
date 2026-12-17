@@ -3,6 +3,37 @@
 from django.db import migrations, models
 
 
+def _database_default(app_label, model_name, column, value_sql):
+    """Give ``column`` a default in the database itself, not only in Django.
+
+    On the ubc-login branch only. Django keeps a field's default to itself, so
+    the column is NOT NULL with no default in the database. main's code does
+    not know the column, so if a deploy were rolled back to main's release
+    without restoring the database, main could not insert a row there: every
+    first-time CWL sign-in (a new account makes a profile) and every new
+    course would fail. A database default lets main's code go on working.
+    Django's own inserts always give the value, so they are unaffected.
+    """
+
+    def forwards(apps, schema_editor):
+        if schema_editor.connection.vendor != "postgresql":
+            return  # SQLite cannot change a column default; it is only for development.
+        table = apps.get_model(app_label, model_name)._meta.db_table
+        q = schema_editor.quote_name
+        schema_editor.execute(
+            f"ALTER TABLE {q(table)} ALTER COLUMN {q(column)} SET DEFAULT {value_sql}"
+        )
+
+    def backwards(apps, schema_editor):
+        if schema_editor.connection.vendor != "postgresql":
+            return
+        table = apps.get_model(app_label, model_name)._meta.db_table
+        q = schema_editor.quote_name
+        schema_editor.execute(f"ALTER TABLE {q(table)} ALTER COLUMN {q(column)} DROP DEFAULT")
+
+    return migrations.RunPython(forwards, backwards)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -15,4 +46,5 @@ class Migration(migrations.Migration):
             name='enrolment_open',
             field=models.BooleanField(default=True, help_text='Students can join with the student code. Turn it off to stop new students joining; everyone already enrolled keeps their place.', verbose_name='Enrolment open'),
         ),
+        _database_default('peer_course', 'course', 'enrolment_open', 'true'),
     ]

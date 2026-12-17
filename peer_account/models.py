@@ -1,4 +1,5 @@
 # peer_account/models.py
+from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
@@ -7,6 +8,16 @@ from django.dispatch import receiver
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     photo = models.ImageField(upload_to='profile_photos/', null=True, blank=True)
+    # A CWL an administrator has verified belongs to this account, recorded
+    # with ``link_saml_identity`` before its holder first signs in with it.
+    # Only read by the SAML resolver, and only once the account's password
+    # is retired; after that sign-in the FederatedIdentity row decides.
+    cwl = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        help_text="CWL identifier from SAML login",
+    )
 
     # The name this person is called, as opposed to the name on their account.
     # Kept apart from User.first_name/last_name on purpose: those identify the
@@ -53,8 +64,8 @@ class Profile(models.Model):
         return f"{self.user.username}'s profile"
 
     @property
-    def computing_id(self):
-        """The CAS identifier this account signs in with, or "" if none."""
+    def institution_id(self):
+        """The CWL this account signs in with, or "" if none."""
         return (
             FederatedIdentity.objects.filter(user_id=self.user_id)
             .values_list("subject", flat=True)
@@ -64,12 +75,12 @@ class Profile(models.Model):
 
 
 class FederatedIdentity(models.Model):
-    """The account a central sign-in (CAS) identity belongs to.
+    """The account a central sign-in (SAML) identity belongs to.
 
     Bound once, when that identity first signs in, and looked up by
     (issuer, subject) from then on -- never by username or email. Both of
     those can be chosen by whoever signs up first, so matching on them would
-    hand somebody's computing ID to an account a stranger registered with
+    hand somebody's CWL to an account a stranger registered with
     that name.
     """
 
@@ -78,9 +89,11 @@ class FederatedIdentity(models.Model):
         on_delete=models.CASCADE,
         related_name="federated_identity",
     )
-    # The CAS server's URL, so identities from two servers never collide.
+    # The SAML provider's entity ID, so identities from two providers never
+    # collide.
     issuer = models.CharField(max_length=255)
-    # The identifier the server vouches for (an SFU computing ID), casefolded.
+    # The identifier the provider vouches for: a CWL, as the provider
+    # released it.
     subject = models.CharField(max_length=255)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -94,6 +107,11 @@ class FederatedIdentity(models.Model):
 
     def __str__(self):
         return f"{self.subject} at {self.issuer}"
+
+    @property
+    def label(self):
+        """What the institution calls this identifier, e.g. "CWL"."""
+        return getattr(settings, "SAML_ID_LABEL", "") or "Institution ID"
 
 
 @receiver(post_save, sender=User)

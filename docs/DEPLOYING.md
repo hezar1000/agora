@@ -1,5 +1,11 @@
 # Deploying Agora
 
+> **This is the `ubc-login` branch:** Agora as on `agora-2.0`, with sign-in
+> through UBC's CWL (SAML) switched on, and made safe to deploy over main's
+> database. See [Sign-in with UBC CWL](#sign-in-with-ubc-cwl) and, for the
+> server that ran `main`,
+> [Upgrading UBC's server from main](#upgrading-ubcs-server-from-main).
+
 This is how to run Agora in production for your institution. Everything here assumes one Ubuntu
 server; adjust paths if you like, but the files in `deploy/` assume the layout
 below.
@@ -15,7 +21,9 @@ below.
   scheduled lectures.
 - **PostgreSQL** (14 or newer) for data, **Redis** for WebSocket fan-out and
   shared rate-limit counters.
-- **SMTP** for password resets and exports.
+- **SMTP** for password resets and exports, and **UBC's SAML identity
+  provider** for CWL sign-in. The provider is only reached through the
+  person's browser, never by the server.
 
 ## Layout
 
@@ -28,12 +36,14 @@ below.
 | `/home/agora/agora-data/staticfiles` | collected static files, served by nginx |
 | `/home/agora/agora-data/media` | uploads (profile photos), served only through Django |
 | `/etc/agora/agora.env` | settings and secrets, root-owned |
+| `/etc/agora/saml/` | SAML key pair and UBC's certificate, `root:agora 0640` |
 | `/var/log/agora/` | application logs |
 
 ## 1. Prepare the host
 
 Install nginx, Redis, PostgreSQL, Python 3.11 or newer with `venv`, git and
-curl.
+curl. CWL sign-in uses `xmlsec`; if pip cannot use a prebuilt wheel for it,
+also install `libxmlsec1-dev` and `pkg-config`.
 
 ```sh
 sudo adduser --system --group --home /home/agora agora
@@ -98,12 +108,15 @@ Replace every placeholder. The ones that matter most:
 
 Sign-in options:
 
-- Everyone signs in with an Agora account: a username or email and a
+- With `SAML2_INTEGRATION_ENABLED=true` (this branch's default in
+  `.env.example`) the first button is UBC's CWL; see
+  [Sign-in with UBC CWL](#sign-in-with-ubc-cwl).
+- Otherwise everyone signs in with an Agora account: a username or email and a
   password. With `MFA_ENFORCED=true` (the default) each account must enrol an
   authenticator app.
 - An account with no password yet (one an administrator created without
   one) gets in through "Forgot your password?", which sets one by email.
-- `SIGNUP_ENABLED` (on unless set to false) puts a "Create an Agora
+- `SIGNUP_ENABLED` (off unless set to true on this branch) puts a "Create an Agora
   account" link on the sign-in page so people can make their own accounts,
   `GUEST_SESSIONS_ENABLED` offers a throwaway demonstration class on the
   sign-in page, and `OPEN_COURSE_CREATION` lets any account create a course
@@ -203,6 +216,119 @@ joins as an instructor, and from then on can create courses of their own.
 - Static files are collected with a content hash in each name, and nginx lets
   browsers cache those for a year. A release always produces new names for
   changed files, so nothing needs a manual cache-busting parameter.
+
+## Sign-in with UBC CWL
+
+With `SAML2_INTEGRATION_ENABLED=true` the sign-in page offers **Log in with
+CWL** first (`SAML_LOGIN_LABEL`) and an Agora account second. UBC's provider
+(`https://authentication.ubc.ca`), its endpoints, the attributes Agora reads
+and the signature rules are in `agora/saml_settings.py`.
+
+1. **Agora's own key pair**, which signs its requests to UBC and decrypts
+   the assertions UBC sends. The server that ran `main` already has one in
+   `/etc/agora/saml/`; keep it, because UBC has its certificate on file. For
+   a new server:
+
+   ```sh
+   sudo openssl req -x509 -newkey rsa:3072 -nodes -days 3650 \
+       -subj "/CN=<host>" -keyout /etc/agora/saml/sp.key -out /etc/agora/saml/sp.crt
+   sudo chown root:agora /etc/agora/saml/*
+   sudo chmod 0640 /etc/agora/saml/*
+   ```
+
+2. **UBC's signing certificate** in `/etc/agora/saml/idp.crt`, from UBC's
+   provider metadata.
+3. **Registration with UBC.** Entity ID `https://<host>/` (`SAML_ENTITY_ID`),
+   assertion consumer `https://<host>/sso/saml/?acs` (HTTP-POST), single
+   logout `https://<host>/sso/saml/?sls` (HTTP-Redirect), and the certificate
+   from step 1. These are the same URLs `main` used, so the registration for
+   `agora.students.cs.ubc.ca` carries over unchanged. Agora needs these
+   attributes released:
+
+   | Attribute | OID | Used as |
+   | --- | --- | --- |
+   | `uid` (CWL) | `urn:oid:0.9.2342.19200300.100.1.1` | the stable identity (required) |
+   | `givenName` | `urn:oid:2.5.4.42` | first name |
+   | `sn` | `urn:oid:2.5.4.4` | last name |
+   | `mail` | `urn:oid:0.9.2342.19200300.100.1.3` | email |
+   | `ubcEduStudentNumber` | `urn:mace:dir:attribute-def:ubcEduStudentNumber` | username and student number, students only |
+
+How accounts are matched:
+
+- An account is found by its CWL in the `FederatedIdentity` table, never by
+  username or email. A first sign-in creates an account named by student
+  number (staff: by CWL), with no password, and records the student number
+  on the profile. Names and email are refreshed from UBC at every sign-in.
+- A first sign-in whose student number matches an existing account (as its
+  username, or on its profile) adopts that account and retires its
+  password. The number is signed by UBC, so it cannot be claimed.
+- An instructor's account that predates CWL sign-in carries no student
+  number. Link it before they sign in, or the sign-in creates a second,
+  empty account:
+  `manage.py link_saml_identity --username <name> --cwl <cwl>`
+  (`--batch FILE` for a list, `--dry-run` to check first; run it like
+  `createsuperuser` in [First release](#4-first-release)). Linking retires
+  the account's password. `retire_password` reports, and with `--apply`
+  clears, the passwords of accounts with a CWL already on file.
+- A sign-in that matches an account Agora will not hand over (a student
+  number already bound to another CWL, or a linked account that still has a
+  password) is refused with a message to contact support, and the reason is
+  logged as a warning.
+- CWL accounts skip Agora's authenticator step (UBC asks for its own second
+  factor), "Forgot your password?" ignores them, and signing out also signs
+  out at UBC.
+- The CWL and student number are shown on the profile and cannot be edited
+  there. `FederatedIdentity` rows can be viewed and corrected in the admin.
+
+## Upgrading UBC's server from main
+
+This branch was rehearsed against a copy of main's database (CWL accounts in
+every state, a linked instructor, password accounts with authenticators,
+courses, lectures, polls and answers): after the upgrade every row main
+wrote was byte-for-byte unchanged, every returning CWL sign-in landed in its
+old account, and no page failed for any role.
+
+What the upgrade does to the data:
+
+- Migrations only add: new columns, a new table for Institution settings,
+  and anonymous poll answers. `peer_account` 0007 and 0009, which drop and
+  recreate the sign-in bindings on agora-2.0, do nothing here, so every
+  `FederatedIdentity` row and every recorded `Profile.cwl` stays.
+- `peer_home` 0003 fills the Institution settings with UBC's values (name,
+  `ubc.ca`, `agora.help@ubc.ca`, UBC Blue, and `America/Vancouver` for new
+  courses), leaving any value a superuser has already set.
+- A student's number is copied onto their profile at their next CWL
+  sign-in.
+
+What stays as it was on main, with main's settings file:
+
+- The server's time zone is `America/Vancouver` unless `DJANGO_TIME_ZONE`
+  says otherwise, and self-service sign-up stays off unless
+  `SIGNUP_ENABLED=true`.
+- The `mta2` package still exists, forwarding to `agora`, so the
+  installed systemd units that name `mta2.settings` and
+  `mta2.asgi:application` keep working. Installing the units from
+  `deploy/systemd/` (which name `agora`) is tidier, but not required.
+- Sessions are kept: people stay signed in through the deploy.
+
+What people will notice: everyone is asked once to accept the terms on the
+course list (main only asked accounts without a name, which no CWL account
+lacked), and the sign-in page and interface look new.
+
+Steps:
+
+1. Back up the database (`pg_dump`).
+2. Keep the existing settings file and `/etc/agora/saml/`. Compare the file
+   with `.env.example` for anything new; nothing new is required.
+3. Deploy as usual (`deploy/build-release.sh`, `deploy/activate-release.sh`).
+   `requirements_new.txt` installs `python3-saml` again.
+4. Open **Institution** as a superuser and check the values, adding the
+   link to UBC's policies.
+
+If the deploy has to be undone, switching back to main's release works on
+the upgraded database: the columns main does not know have defaults in the
+database itself, so main can still create accounts and courses. Restoring
+the backup from step 1 undoes the upgrade completely.
 
 ## Your institution
 

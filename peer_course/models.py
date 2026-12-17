@@ -528,8 +528,8 @@ class CourseMember(models.Model):
         )
 
     def get_user_id(self):
-        # The username: a CAS account's computing ID, or whatever a password
-        # account signed up with.
+        # The username: the one a CWL sign-in made the account with, or
+        # whatever a password account signed up with.
         return self.user.username
 
     def get_student_number(self):
